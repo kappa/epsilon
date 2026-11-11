@@ -1,0 +1,45 @@
+#ifndef EPSILON_AST_H
+#define EPSILON_AST_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "util.h"
+#include "diag.h"
+#include "profile.h"
+#include "token.h"
+
+/* Every name is a name_key result; compare with strcmp. Locations are copied
+   whole from tokens, so they keep their expansion index. */
+typedef struct { bool is_num; uint64_t num; const char *name; SrcLoc loc; } Atom;
+typedef struct { Atom a, b; TokKind op; } IndexExpr;            /* op: T_EOF (a only), T_PLUS, T_MINUS */
+typedef enum { PR_NUM, PR_CODE, PR_REF } PrimKind;
+typedef struct { PrimKind kind; uint64_t num; const char *name;  /* PR_CODE: code-name key */
+                 int nidx; IndexExpr idx[2]; SrcLoc loc; } Primary;
+typedef enum { EX_PRIM, EX_BIN, EX_SHIFT, EX_ADDR } ExprKind;
+typedef struct { ExprKind kind; TokKind op; Primary a, b; uint64_t count; } Expr;  /* EX_BIN: a op b; EX_SHIFT: a op count; EX_ADDR: a */
+typedef struct { unsigned nbits; uint64_t mask, lo, hi; bool simple; } CodeSet;    /* mask: 1 = compared bit; lo, hi already masked */
+typedef enum { ST_EMPTY, ST_ASSIGN, ST_GOTO, ST_COND, ST_STOP, ST_CONST, ST_CODE,
+               ST_WORD, ST_LIST, ST_WORDLIST, ST_PROC, ST_CALL, ST_MACHINE } StmtKind;
+typedef struct Stmt Stmt;
+typedef struct { Stmt *data; size_t len, cap; } StmtVec;
+struct Stmt {
+    StmtKind kind; const char *label; SrcLoc loc, label_loc;     /* label NULL if none */
+    const char *name; SrcLoc name_loc;       /* declared name, call target, jump target (ST_GOTO, ST_COND) */
+    Primary dst; Expr expr;                  /* ST_ASSIGN */
+    Primary lhs, rhs; TokKind relop;         /* ST_COND; for T_IN/T_NOTIN rhs.kind == PR_CODE */
+    uint64_t value;                          /* ST_CONST */
+    CodeSet code;                            /* ST_CODE */
+    unsigned nwidths, widths[48];            /* ST_WORD, ST_WORDLIST fields; ST_LIST: widths[0] = element width */
+    Atom length;                             /* ST_LIST, ST_WORDLIST */
+    Atom *formals; size_t nformals; StmtVec body;   /* ST_PROC (closed only) */
+    Primary *args; size_t nargs;             /* ST_CALL */
+    TokenVec raw;                            /* ST_MACHINE: tokens between the parentheses, no T_EOF */
+};
+typedef struct { StmtVec stmts; } Program;
+
+/* LS App. A. Fails through diag_fail; strict rejects `*` as `×`. */
+Program *parse(Arena *, Diag *, const Profile *, TokenVec, bool strict);
+
+#endif

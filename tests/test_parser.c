@@ -1,0 +1,81 @@
+#include <stdio.h>
+#include <string.h>
+
+#include "test.h"
+#include "helpers.h"
+#include "translate.h"
+
+#define P(body) "начало " body " конец*"
+
+TEST(example_7_12) {
+    Program *p = t_parse("начало i:=0; s:=0; М1: i:=i+1; s:=s+i; i<10? да М1; стоп конец*");
+    CHECK(p->stmts.len == 6);
+    Stmt *s = &p->stmts.data[2];
+    CHECK_STR(s->label, "М1"); CHECK(s->kind == ST_ASSIGN && s->expr.kind == EX_BIN && s->expr.op == T_PLUS);
+    CHECK(p->stmts.data[4].kind == ST_COND && p->stmts.data[4].relop == T_LT && p->stmts.data[4].rhs.num == 10);
+}
+TEST(constants) {
+    CHECK(t_parse(P("константа a=10 011"))->stmts.data[0].value == 19);
+    CHECK(t_parse(P("константа c='23'"))->stmts.data[0].value == 19);
+    CHECK(t_parse(P("x:=012"))->stmts.data[0].expr.a.num == 12);
+    CHECK(t_err(P("константа N=128"), "portable-45", STAGE_PARSE) == E_BAD_BITS);
+    CHECK(strstr(t_msg(), "binary") != NULL);
+    CHECK(t_err(P("константа c='89'"), "portable-45", STAGE_PARSE) == E_BAD_BITS);
+    CHECK(t_err(P("x:=35184372088832"), "portable-45", STAGE_PARSE) == E_NUM_RANGE);   /* 2^45 */
+}
+TEST(codes) {
+    CodeSet r = t_parse(P("код 'ц'=0100:1101"))->stmts.data[0].code;
+    CHECK(r.nbits == 4 && r.mask == 15 && r.lo == 4 && r.hi == 13 && !r.simple);
+    CodeSet w = t_parse(P("код 'пм'=10**"))->stmts.data[0].code;
+    CHECK(w.mask == 12 && w.lo == 8 && w.hi == 8 && !w.simple);
+    CHECK(t_parse(P("код '+'=1010"))->stmts.data[0].code.simple);
+    CHECK(t_err(P("код 'a'=01:011"), "portable-45", STAGE_PARSE) == E_CODE_RANGE);
+    CHECK(t_err(P("код 'a'=1*:11"), "portable-45", STAGE_PARSE) == E_CODE_RANGE);
+    CHECK(t_err(P("код 'a'=1101:0100"), "portable-45", STAGE_PARSE) == E_CODE_RANGE);
+}
+TEST(declarations) {
+    Program *p = t_parse(P("Л: списки A[100×45], Б[N×9]; слово W[3:6:13:20]; список слов L[10×3:6:12:12]"));
+    CHECK(p->stmts.len == 4 && p->stmts.data[1].kind == ST_LIST && p->stmts.data[1].label == NULL);
+    CHECK(!p->stmts.data[1].length.is_num && p->stmts.data[1].widths[0] == 9);
+    CHECK(p->stmts.data[2].nwidths == 4 && p->stmts.data[3].kind == ST_WORDLIST && p->stmts.data[3].nwidths == 4);
+}
+TEST(statements) {
+    Program *p = t_parse(P("замкнутая процедура НОД(a,b); пояснение начало Выход: конец;"
+                           " НОД(x,y); Мa:(50,2500,0,0); A[i]∈'буква'? да L; x:=L[i,j−1]; y:=↑A[2]; z:=z←2; Q"));
+    Stmt *s = p->stmts.data;
+    CHECK(s[0].kind == ST_PROC && s[0].nformals == 2 && s[0].body.len == 1 && s[0].body.data[0].kind == ST_EMPTY);
+    CHECK(s[1].kind == ST_CALL && s[1].nargs == 2);
+    CHECK(s[2].kind == ST_MACHINE && s[2].raw.len == 7);
+    CHECK(s[3].kind == ST_COND && s[3].relop == T_IN && s[3].rhs.kind == PR_CODE);
+    CHECK(s[4].expr.a.nidx == 2 && s[4].expr.a.idx[1].op == T_MINUS);
+    CHECK(s[5].expr.kind == EX_ADDR && s[6].expr.kind == EX_SHIFT && s[6].expr.count == 2);
+    CHECK(s[7].kind == ST_CALL && s[7].nargs == 0);
+}
+TEST(rejected_syntax) {
+    static const char *bad[] = { "A:=B+C×D", "A:=A←K", "A:=(B)", "x:=A[K+1+2]", "L: M: x:=1", "P(a+b)",
+                                 "x:=−1", "x+1", "12: стоп", "x:=1 y:=2" };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
+        char src[128]; snprintf(src, sizeof src, "начало %s конец*", bad[i]);
+        CHECK(t_err(src, "portable-45", STAGE_PARSE) == E_SYNTAX);
+    }
+    CHECK(t_err("", "portable-45", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err("начало стоп конец", "portable-45", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err("начало стоп конец* стоп", "portable-45", STAGE_PARSE) == E_TRAILING);
+}
+TEST(star_alias) {
+    CHECK(t_parse(P("x:=y*2; список A[4*9]")) != NULL);
+    Arena *a = arena_new(); Diag d = {0}; Translation t; const char *src = P("x:=y*2");
+    CHECK(!translate(a, &d, profile_find("portable-45"), src, strlen(src), true, STAGE_PARSE, &t) && d.code == E_SYNTAX);
+    arena_free(a);
+}
+
+int main(void) {
+    RUN(example_7_12);
+    RUN(constants);
+    RUN(codes);
+    RUN(declarations);
+    RUN(statements);
+    RUN(rejected_syntax);
+    RUN(star_alias);
+    return t_summary();
+}

@@ -5,7 +5,7 @@
 #include <string.h>
 
 /* The arena of the last run stays alive until the next one, because `last`
-   (its expansion chain) and the returned token texts point into it. */
+   (its expansion chain), the returned token texts and the AST point into it. */
 static Arena *last_arena;
 static Diag last;
 static char out_buf[8192];
@@ -57,6 +57,12 @@ const char *t_expanded(const char *src) {
     Translation t;
     if (!run(src, "portable-45", false, STAGE_EXPAND, &t)) return err_name(last.code);
     return join(&t.expanded.tokens, source_text);
+}
+
+Program *t_parse(const char *src) {
+    Translation t;
+    if (!run(src, "portable-45", false, STAGE_PARSE, &t)) return NULL;
+    return t.ast;
 }
 
 SrcLoc t_loc(void) { return last.loc; }

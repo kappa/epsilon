@@ -1,0 +1,415 @@
+#include "ast.h"
+
+#include <inttypes.h>
+#include <limits.h>
+
+enum { MAX_WIDTHS = sizeof ((Stmt *)0)->widths / sizeof ((Stmt *)0)->widths[0] };
+
+typedef struct {
+    Arena *a; Diag *d; const Profile *pr; bool strict;
+    TokenVec toks; size_t i;          /* toks.data[i] is the current token; never moves past T_EOF */
+    uint64_t max;                     /* largest word value */
+} Parser;
+
+static Token *cur(Parser *p) { return &p->toks.data[p->i]; }
+static TokKind ahead(Parser *p) { return cur(p)->kind == T_EOF ? T_EOF : p->toks.data[p->i + 1].kind; }
+
+static Token *next(Parser *p) {
+    Token *t = cur(p);
+    if (t->kind != T_EOF) p->i++;
+    return t;
+}
+
+static bool accept(Parser *p, TokKind k) {
+    if (cur(p)->kind != k) return false;
+    next(p);
+    return true;
+}
+
+static _Noreturn void syntax(Parser *p, const char *expected) {
+    Token *t = cur(p);
+    if (t->kind == T_EOF) diag_fail(p->d, E_SYNTAX, t->loc, "expected %s, found end of file", expected);
+    diag_fail(p->d, E_SYNTAX, t->loc, "expected %s, found '%s'", expected, t->text);
+}
+
+static Token *expect(Parser *p, TokKind k, const char *expected) {
+    if (cur(p)->kind != k) syntax(p, expected);
+    return next(p);
+}
+
+static bool is_program_name(TokKind k) { return k == T_NAME || k == T_PNAME; }
+
+static Token *expect_program_name(Parser *p) {
+    if (!is_program_name(cur(p)->kind)) syntax(p, "a program name");
+    return next(p);
+}
+
+static const char *key(Parser *p, const Token *t) { return name_key(p->a, p->pr, t->text, t->len); }
+
+/* LS §3.4: a decimal literal; it must fit in a word. */
+static uint64_t number(Parser *p, const Token *t) {
+    uint64_t v = 0;
+    for (uint32_t i = 0; i < t->len; i++) {
+        unsigned digit = (unsigned)(t->text[i] - '0');
+        if (v > (p->max - digit) / 10)
+            diag_fail(p->d, E_NUM_RANGE, t->loc, "number %s is larger than the largest %u-bit word, %" PRIu64,
+                      t->text, p->pr->word_bits, p->max);
+        v = v * 10 + digit;
+    }
+    return v;
+}
+
+static Atom parse_atom(Parser *p) {
+    Token *t = cur(p);
+    if (t->kind == T_NUMBER) { next(p); return (Atom){ true, number(p, t), NULL, t->loc }; }
+    if (t->kind == T_NAME) { next(p); return (Atom){ false, 0, key(p, t), t->loc }; }
+    syntax(p, "a number or value name");
+}
+
+static IndexExpr parse_index(Parser *p) {
+    IndexExpr x = { parse_atom(p), { 0 }, T_EOF };
+    if (cur(p)->kind == T_PLUS || cur(p)->kind == T_MINUS) {
+        x.op = next(p)->kind;
+        x.b = parse_atom(p);
+    }
+    return x;
+}
+
+static bool starts_primary(TokKind k) { return k == T_NUMBER || k == T_QUOTED || k == T_NAME; }
+
+static Primary parse_primary(Parser *p) {
+    Token *t = cur(p);
+    Primary x = { .loc = t->loc };
+    if (!starts_primary(t->kind)) syntax(p, "a number, code name or value name");
+    next(p);
+    if (t->kind == T_NUMBER) { x.kind = PR_NUM; x.num = number(p, t); return x; }
+    x.kind = t->kind == T_QUOTED ? PR_CODE : PR_REF;
+    x.name = key(p, t);
+    if (x.kind == PR_REF && accept(p, T_LBRACK)) {
+        x.idx[x.nidx++] = parse_index(p);
+        if (accept(p, T_COMMA)) x.idx[x.nidx++] = parse_index(p);
+        expect(p, T_RBRACK, "',' or ']'");
+    }
+    return x;
+}
+
+static bool is_times(Parser *p) { return cur(p)->kind == T_TIMES || (cur(p)->kind == T_STAR && !p->strict); }
+
+/* App. A `expression`: exactly one of its five alternatives. */
+static Expr parse_expr(Parser *p) {
+    Expr e = { .kind = EX_PRIM, .op = T_EOF };
+    if (cur(p)->kind == T_UP) {
+        next(p);
+        e.kind = EX_ADDR;
+        e.op = T_UP;
+        e.a = parse_primary(p);
+        return e;
+    }
+    e.a = parse_primary(p);
+    TokKind k = cur(p)->kind;
+    if (is_times(p) || k == T_PLUS || k == T_MINUS || k == T_SLASH || k == T_AND || k == T_OR || k == T_XOR) {
+        next(p);
+        e.kind = EX_BIN;
+        e.op = k == T_STAR ? T_TIMES : k;
+        e.b = parse_primary(p);
+    } else if (k == T_SHL || k == T_SHR) {
+        next(p);
+        e.kind = EX_SHIFT;
+        e.op = k;
+        e.count = number(p, expect(p, T_NUMBER, "a decimal shift count"));
+    }
+    return e;
+}
+
+static bool is_relop(TokKind k) {
+    return k == T_LT || k == T_LE || k == T_GT || k == T_GE || k == T_EQ || k == T_NE || k == T_IN || k == T_NOTIN;
+}
+
+/* Optional `( [primary {, primary}] )` after a call target. */
+static void parse_call_args(Parser *p, Stmt *s) {
+    s->kind = ST_CALL;
+    if (!accept(p, T_LPAREN)) return;
+    struct { Primary *data; size_t len, cap; } args = { 0 };
+    if (!accept(p, T_RPAREN)) {
+        do VEC_PUSH(p->a, args, parse_primary(p)); while (accept(p, T_COMMA));
+        expect(p, T_RPAREN, "',' or ')'");
+    }
+    s->args = args.data;
+    s->nargs = args.len;
+}
+
+/* Assignment, conditional or call starting with a primary. */
+static void parse_simple(Parser *p, Stmt *s) {
+    if (!starts_primary(cur(p)->kind)) syntax(p, "a statement");
+    Primary a = parse_primary(p);
+    TokKind k = cur(p)->kind;
+    if (k == T_ASSIGN) {
+        if (a.kind != PR_REF) diag_fail(p->d, E_SYNTAX, a.loc, "the destination of ':=' must be a value name");
+        next(p);
+        s->kind = ST_ASSIGN;
+        s->dst = a;
+        s->expr = parse_expr(p);
+    } else if (is_relop(k)) {
+        next(p);
+        s->kind = ST_COND;
+        s->lhs = a;
+        s->relop = k;
+        if ((k == T_IN || k == T_NOTIN) && cur(p)->kind != T_QUOTED) syntax(p, "a quoted code name");
+        s->rhs = parse_primary(p);
+        expect(p, T_QUESTION, "'?'");
+        expect(p, T_YES, "'да'");
+        Token *target = expect_program_name(p);
+        s->name = key(p, target);
+        s->name_loc = target->loc;
+    } else if (k == T_LPAREN || k == T_SEMI || k == T_END) {
+        if (a.kind != PR_REF || a.nidx) diag_fail(p->d, E_SYNTAX, a.loc, "a procedure call needs a bare program name");
+        s->name = a.name;
+        s->name_loc = a.loc;
+        parse_call_args(p, s);
+    } else {
+        syntax(p, "':=', a relation, '(' or ';'");
+    }
+}
+
+static void add_width(Parser *p, Stmt *s, const Token *t) {
+    uint64_t w = number(p, t);
+    if (s->nwidths == MAX_WIDTHS) diag_fail(p->d, E_WIDTH, t->loc, "more than %u fields", (unsigned)MAX_WIDTHS);
+    if (w > UINT_MAX) diag_fail(p->d, E_WIDTH, t->loc, "width %s is too large", t->text);
+    s->widths[s->nwidths++] = (unsigned)w;
+}
+
+/* Appends one bit to *v, failing with E_WIDTH once the value needs more than word_bits bits. */
+static void push_bits(Parser *p, uint64_t *v, unsigned shift, unsigned bits, const Token *t) {
+    if (*v > p->max >> shift)
+        diag_fail(p->d, E_WIDTH, t->loc, "constant needs more than %u bits", p->pr->word_bits);
+    *v = *v << shift | bits;
+}
+
+/* LS §3.4: consecutive binary numbers, or one quoted octal body. */
+static uint64_t parse_const_bits(Parser *p) {
+    uint64_t v = 0;
+    Token *t = cur(p);
+    if (t->kind == T_QUOTED) {
+        next(p);
+        if (t->len == 0 || t->text[0] == ' ')
+            diag_fail(p->d, E_BAD_BITS, t->loc, "quoted octal constant must start with an octal digit");
+        for (uint32_t i = 0; i < t->len; i++) {
+            char c = t->text[i];
+            if (c == ' ') continue;
+            if (c < '0' || c > '7')
+                diag_fail(p->d, E_BAD_BITS, t->loc, "'%c' is not an octal digit in quoted constant '%s'", c, t->text);
+            push_bits(p, &v, 3, (unsigned)(c - '0'), t);
+        }
+        return v;
+    }
+    if (t->kind != T_NUMBER) syntax(p, "binary digits or a quoted octal constant");
+    for (; t->kind == T_NUMBER; t = cur(p)) {
+        for (uint32_t i = 0; i < t->len; i++) {
+            if (t->text[i] != '0' && t->text[i] != '1')
+                diag_fail(p->d, E_BAD_BITS, t->loc, "constant bits are binary; write octal in quotes, e.g. '23'");
+            push_bits(p, &v, 1, (unsigned)(t->text[i] - '0'), t);
+        }
+        next(p);
+    }
+    return v;
+}
+
+typedef struct { unsigned nbits; uint64_t mask, bits; SrcLoc loc; } Pattern;
+
+/* LS §4.3: consecutive binary numbers and `*` wildcards. */
+static Pattern parse_pattern(Parser *p) {
+    Pattern pt = { .loc = cur(p)->loc };
+    for (Token *t = cur(p); t->kind == T_NUMBER || t->kind == T_STAR; t = cur(p)) {
+        for (uint32_t i = 0; i < t->len; i++) {
+            char c = t->text[i];
+            if (c != '0' && c != '1' && c != '*')
+                diag_fail(p->d, E_BAD_BITS, t->loc, "code pattern bits are binary: 0, 1 or *");
+            if (pt.nbits == p->pr->word_bits)
+                diag_fail(p->d, E_WIDTH, t->loc, "code pattern is longer than the %u-bit word", p->pr->word_bits);
+            pt.nbits++;
+            pt.mask = pt.mask << 1 | (c != '*');
+            pt.bits = pt.bits << 1 | (c == '1');
+        }
+        next(p);
+    }
+    if (pt.nbits == 0) syntax(p, "a code pattern");
+    return pt;
+}
+
+static void parse_code_tail(Parser *p, Stmt *s) {
+    Pattern lo = parse_pattern(p), hi = lo;
+    bool range = accept(p, T_COLON);
+    if (range) {
+        hi = parse_pattern(p);
+        if (hi.nbits != lo.nbits)
+            diag_fail(p->d, E_CODE_RANGE, hi.loc, "range endpoints have %u and %u bits", lo.nbits, hi.nbits);
+        if (hi.mask != lo.mask)
+            diag_fail(p->d, E_CODE_RANGE, hi.loc, "range endpoints have '*' in different positions");
+        if (lo.bits > hi.bits)
+            diag_fail(p->d, E_CODE_RANGE, hi.loc, "range low endpoint is above the high endpoint");
+    }
+    uint64_t all = lo.nbits == 64 ? UINT64_MAX : ((uint64_t)1 << lo.nbits) - 1;
+    s->code = (CodeSet){ lo.nbits, lo.mask, lo.bits, hi.bits, !range && lo.mask == all };
+}
+
+/* `[ length × width {: width} ]`; more than one width only for a word list. */
+static void parse_list_shape(Parser *p, Stmt *s, bool words) {
+    expect(p, T_LBRACK, "'['");
+    s->length = parse_atom(p);
+    if (!is_times(p)) syntax(p, "'×'");
+    next(p);
+    do add_width(p, s, expect(p, T_NUMBER, "an element width"));
+    while (words && accept(p, T_COLON));
+    expect(p, T_RBRACK, words ? "':' or ']'" : "']'");
+}
+
+static void parse_tail(Parser *p, Stmt *s, TokKind describer, bool words) {
+    Token *name = describer == T_CODE ? expect(p, T_QUOTED, "a quoted code name")
+                                      : expect(p, T_NAME, "a value name");
+    s->name = key(p, name);
+    s->name_loc = name->loc;
+    switch (describer) {
+    case T_CONST:
+        s->kind = ST_CONST;
+        expect(p, T_EQ, "'='");
+        s->value = parse_const_bits(p);
+        break;
+    case T_CODE:
+        s->kind = ST_CODE;
+        expect(p, T_EQ, "'='");
+        parse_code_tail(p, s);
+        break;
+    case T_WORD:
+        s->kind = ST_WORD;
+        expect(p, T_LBRACK, "'['");
+        do add_width(p, s, expect(p, T_NUMBER, "a field width"));
+        while (accept(p, T_COLON));
+        expect(p, T_RBRACK, "':' or ']'");
+        break;
+    default:
+        s->kind = words ? ST_WORDLIST : ST_LIST;
+        parse_list_shape(p, s, words);
+        break;
+    }
+}
+
+/* A describer with one or more comma-separated tails, one Stmt each; the label goes on the first. */
+static void parse_declarations(Parser *p, StmtVec *out, Stmt first) {
+    Token *d = next(p);
+    bool words = d->kind == T_LIST && accept(p, T_WORDS_OF);
+    Stmt s = first;
+    for (;;) {
+        parse_tail(p, &s, d->kind, words);
+        VEC_PUSH(p->a, *out, s);
+        if (!accept(p, T_COMMA)) return;
+        s = (Stmt){ .loc = d->loc };
+    }
+}
+
+static void parse_list(Parser *p, StmtVec *out);
+
+/* LS §7.8; the annotation was removed by the lexer. */
+static void parse_closed(Parser *p, Stmt *s) {
+    next(p);
+    expect(p, T_PROC, "'процедура'");
+    Token *name = expect_program_name(p);
+    s->kind = ST_PROC;
+    s->name = key(p, name);
+    s->name_loc = name->loc;
+    if (accept(p, T_LPAREN)) {
+        struct { Atom *data; size_t len, cap; } formals = { 0 };
+        do {
+            Token *f = expect_program_name(p);
+            VEC_PUSH(p->a, formals, (Atom){ false, 0, key(p, f), f->loc });
+        } while (accept(p, T_COMMA));
+        expect(p, T_RPAREN, "',' or ')'");
+        s->formals = formals.data;
+        s->nformals = formals.len;
+    }
+    expect(p, T_SEMI, "';'");
+    expect(p, T_BEGIN, "'начало'");
+    parse_list(p, &s->body);
+    expect(p, T_END, "';' or 'конец'");
+}
+
+/* LS §7.11: the tokens up to the matching `)`, kept unparsed. */
+static void parse_machine(Parser *p, Stmt *s) {
+    Token *open = next(p);
+    size_t start = p->i;
+    for (unsigned depth = 1;; next(p)) {
+        TokKind k = cur(p)->kind;
+        if (k == T_EOF)
+            diag_fail(p->d, E_SYNTAX, open->loc, "machine command '(' is not closed");
+        if (k == T_LPAREN) depth++;
+        if (k == T_RPAREN && --depth == 0) break;
+    }
+    s->kind = ST_MACHINE;
+    s->raw = (TokenVec){ &p->toks.data[start], p->i - start, p->i - start };
+    next(p);
+}
+
+static void parse_statement(Parser *p, StmtVec *out) {
+    Stmt s = { 0 };
+    if (is_program_name(cur(p)->kind) && ahead(p) == T_COLON) {
+        Token *label = next(p);
+        next(p);
+        s.label = key(p, label);
+        s.label_loc = label->loc;
+    }
+    Token *t = cur(p);
+    s.loc = t->loc;
+    switch (t->kind) {
+    case T_SEMI: case T_END:
+        s.kind = ST_EMPTY;
+        break;
+    case T_GOTO: {
+        next(p);
+        Token *target = expect_program_name(p);
+        s.kind = ST_GOTO;
+        s.name = key(p, target);
+        s.name_loc = target->loc;
+        break;
+    }
+    case T_STOP:
+        next(p);
+        s.kind = ST_STOP;
+        break;
+    case T_CONST: case T_CODE: case T_WORD: case T_LIST:
+        parse_declarations(p, out, s);
+        return;
+    case T_CLOSED:
+        parse_closed(p, &s);
+        break;
+    case T_LPAREN:
+        parse_machine(p, &s);
+        break;
+    case T_PNAME:
+        next(p);
+        s.name = key(p, t);
+        s.name_loc = t->loc;
+        parse_call_args(p, &s);
+        break;
+    default:
+        parse_simple(p, &s);
+        break;
+    }
+    VEC_PUSH(p->a, *out, s);
+}
+
+/* App. A `statementList`: every slot between separators is a statement, possibly empty. */
+static void parse_list(Parser *p, StmtVec *out) {
+    do parse_statement(p, out); while (accept(p, T_SEMI));
+}
+
+Program *parse(Arena *a, Diag *d, const Profile *pr, TokenVec toks, bool strict) {
+    Parser p = { a, d, pr, strict, toks, 0,
+                 pr->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << pr->word_bits) - 1 };
+    Program *prog = arena_alloc(a, sizeof *prog);
+    expect(&p, T_BEGIN, "'начало'");
+    parse_list(&p, &prog->stmts);
+    expect(&p, T_END, "';' or 'конец'");
+    expect(&p, T_STAR, "'*' after the final 'конец'");
+    if (cur(&p)->kind != T_EOF)
+        diag_fail(d, E_TRAILING, cur(&p)->loc, "text after 'конец*': '%s'", cur(&p)->text);
+    return prog;
+}

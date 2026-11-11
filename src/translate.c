@@ -17,5 +17,8 @@ bool translate(Arena *a, Diag *d, const Profile *p, const char *src, size_t n,
     out->expanded = expand_open(a, d, p, out->tokens);
     if (upto == STAGE_EXPAND) return true;
 
+    out->ast = parse(a, d, p, out->expanded.tokens, strict);
+    if (upto == STAGE_PARSE) return true;
+
     return true;
 }
