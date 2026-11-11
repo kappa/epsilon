@@ -4,7 +4,6 @@ enum { SOURCE_MAX = 16u * 1024 * 1024 };
 
 bool translate(Arena *a, Diag *d, const Profile *p, const char *src, size_t n,
                bool strict, Stage upto, Translation *out) {
-    (void)p;
     *out = (Translation){0};
     if (setjmp(d->jb)) return false;
 
@@ -14,6 +13,9 @@ bool translate(Arena *a, Diag *d, const Profile *p, const char *src, size_t n,
 
     out->tokens = lex(a, d, src, n, strict);
     if (upto == STAGE_LEX) return true;
+
+    out->expanded = expand_open(a, d, p, out->tokens);
+    if (upto == STAGE_EXPAND) return true;
 
     return true;
 }

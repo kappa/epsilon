@@ -1,0 +1,237 @@
+#include "expand.h"
+
+#include <string.h>
+
+enum { DEPTH_MAX = 256, SIZE_MAX_TOKENS = 4000000 };
+
+typedef struct {
+    MacroName id; size_t keylen;
+    const Token *name;
+    Token *formals; size_t nformals;
+    const Token *body; size_t nbody;       /* between the outer начало and конец */
+} Macro;
+
+typedef struct { const Token *data; size_t len; } Slice;
+
+typedef struct {
+    Arena *a; Diag *d; const Profile *p;
+    TokenVec out;
+    struct { Macro *data; size_t len, cap; } macros;
+    size_t *slots, nslots;                 /* open addressing: macro index + 1, 0 = empty */
+    size_t copied;                         /* tokens produced by substitution, emitted or not */
+} Expander;
+
+static bool is_name(const Token *t) { return t->kind == T_NAME || t->kind == T_PNAME; }
+
+/* Bytes of the significant prefix of a name (see name_key). */
+static size_t key_len(const Profile *p, const Token *t) {
+    if (p->sig_chars == 0) return t->len;
+    const char *s = t->text, *end = t->text + t->len;
+    for (unsigned n = 0; s < end && n < p->sig_chars; n++) {
+        uint32_t cp;
+        int used = utf8_decode(s, end, &cp);
+        s += used ? used : 1;
+    }
+    return (size_t)(s - t->text);
+}
+
+static bool same_key(const Profile *p, const Token *a, const Token *b) {
+    size_t n = key_len(p, a);
+    return n == key_len(p, b) && memcmp(a->text, b->text, n) == 0;
+}
+
+static size_t hash(const char *s, size_t n) {
+    size_t h = 2166136261u;
+    for (size_t i = 0; i < n; i++) h = (h ^ (unsigned char)s[i]) * 16777619u;
+    return h;
+}
+
+static Macro *find(Expander *x, const Token *t) {
+    if (!x->nslots) return NULL;
+    size_t n = key_len(x->p, t);
+    for (size_t i = hash(t->text, n) & (x->nslots - 1); x->slots[i]; i = (i + 1) & (x->nslots - 1)) {
+        Macro *m = &x->macros.data[x->slots[i] - 1];
+        if (m->keylen == n && memcmp(m->id.key, t->text, n) == 0) return m;
+    }
+    return NULL;
+}
+
+static void insert_slot(size_t *slots, size_t nslots, const Macro *m, size_t index) {
+    size_t i = hash(m->id.key, m->keylen) & (nslots - 1);
+    while (slots[i]) i = (i + 1) & (nslots - 1);
+    slots[i] = index + 1;
+}
+
+static void add_macro(Expander *x, Macro m) {
+    VEC_PUSH(x->a, x->macros, m);
+    if (x->macros.len * 2 > x->nslots) {
+        size_t n = x->nslots ? x->nslots * 2 : 64;
+        x->slots = arena_alloc(x->a, n * sizeof *x->slots);
+        x->nslots = n;
+        for (size_t i = 0; i < x->macros.len; i++) insert_slot(x->slots, n, &x->macros.data[i], i);
+    } else {
+        insert_slot(x->slots, x->nslots, &x->macros.data[x->macros.len - 1], x->macros.len - 1);
+    }
+}
+
+static void emit(Expander *x, const Token *t) {
+    if (x->out.len >= SIZE_MAX_TOKENS)
+        diag_fail(x->d, E_OPEN_SIZE, t->loc, "expanded program exceeds %u tokens", (unsigned)SIZE_MAX_TOKENS);
+    VEC_PUSH(x->a, x->out, *t);
+}
+
+static bool call_position(const Expander *x) {
+    if (!x->out.len) return false;
+    TokKind k = x->out.data[x->out.len - 1].kind;
+    return k == T_BEGIN || k == T_SEMI || k == T_COLON;
+}
+
+/* Location of s[j], or of `fallback` past the end of the sequence. */
+static SrcLoc loc_at(const Token *s, size_t n, size_t j, const Token *fallback) {
+    return j < n ? s[j].loc : fallback->loc;
+}
+
+/* Nested descriptions must not mention a formal of the enclosing one. */
+static void check_inner(Expander *x, const Macro *m) {
+    for (size_t i = 0; i < m->nbody; i++) {
+        if (m->body[i].kind != T_OPEN) continue;
+        unsigned depth = 0;
+        for (size_t j = i; j < m->nbody; j++) {
+            const Token *t = &m->body[j];
+            if (t->kind == T_BEGIN) depth++;
+            else if (t->kind == T_END && depth && --depth == 0) break;
+            else if (is_name(t))
+                for (size_t f = 0; f < m->nformals; f++)
+                    if (same_key(x->p, t, &m->formals[f]))
+                        diag_fail(x->d, E_OPEN_FORMAL_IN_INNER, t->loc,
+                                  "formal '%s' of open procedure '%s' is used inside a nested open procedure description",
+                                  t->text, m->name->text);
+        }
+    }
+}
+
+/* s[i] is T_OPEN. Records the description and returns the index after its конец. */
+static size_t define(Expander *x, const Token *s, size_t n, size_t i) {
+    const Token *open = &s[i];
+    size_t j = i + 1;
+    if (j >= n || s[j].kind != T_PROC)
+        diag_fail(x->d, E_OPEN_SYNTAX, loc_at(s, n, j, open), "expected 'процедура' after 'открытая'");
+    if (++j >= n || !is_name(&s[j]))
+        diag_fail(x->d, E_OPEN_SYNTAX, loc_at(s, n, j, open), "expected the name of the open procedure");
+    Macro m = { .name = &s[j++] };
+
+    struct { Token *data; size_t len, cap; } formals = { 0 };
+    if (j < n && s[j].kind == T_LPAREN) {
+        for (j++;; j++) {
+            if (j >= n || !is_name(&s[j]))
+                diag_fail(x->d, E_OPEN_SYNTAX, loc_at(s, n, j, open), "expected a formal parameter name");
+            VEC_PUSH(x->a, formals, s[j]);
+            if (++j < n && s[j].kind == T_COMMA) continue;
+            if (j < n && s[j].kind == T_RPAREN) { j++; break; }
+            diag_fail(x->d, E_OPEN_SYNTAX, loc_at(s, n, j, open), "expected ',' or ')' in the formal parameter list");
+        }
+    }
+    if (j >= n || s[j].kind != T_SEMI)
+        diag_fail(x->d, E_OPEN_SYNTAX, loc_at(s, n, j, open), "expected ';' after the open procedure header");
+    if (++j >= n || s[j].kind != T_BEGIN)
+        diag_fail(x->d, E_OPEN_SYNTAX, loc_at(s, n, j, open), "expected 'начало' to open the procedure body");
+    size_t body = ++j;
+    for (unsigned depth = 1;; j++) {
+        if (j >= n)
+            diag_fail(x->d, E_OPEN_SYNTAX, open->loc, "open procedure '%s' has no matching 'конец'", m.name->text);
+        if (s[j].kind == T_BEGIN) depth++;
+        else if (s[j].kind == T_END && --depth == 0) break;
+    }
+
+    if (find(x, m.name))
+        diag_fail(x->d, E_DUP_NAME, m.name->loc, "open procedure '%s' is already described", m.name->text);
+    m.id = (MacroName){ name_key(x->a, x->p, m.name->text, m.name->len), m.name->loc };
+    m.keylen = strlen(m.id.key);
+    m.formals = formals.data; m.nformals = formals.len;
+    m.body = s + body; m.nbody = j - body;
+    check_inner(x, &m);
+    add_macro(x, m);
+    return j + 1;
+}
+
+static void scan(Expander *x, const Token *s, size_t n, unsigned depth);
+
+static void push_copy(Expander *x, TokenVec *v, Token t, const Token *site) {
+    if (++x->copied > SIZE_MAX_TOKENS)
+        diag_fail(x->d, E_OPEN_SIZE, site->loc, "open procedure expansion produces more than %u tokens",
+                  (unsigned)SIZE_MAX_TOKENS);
+    VEC_PUSH(x->a, *v, t);
+}
+
+/* s[i] is a call of m. Splices the substituted body and returns the index after the call. */
+static size_t call(Expander *x, const Macro *m, const Token *s, size_t n, size_t i, unsigned depth) {
+    const Token *site = &s[i];
+    size_t j = i + 1;
+    struct { Slice *data; size_t len, cap; } actuals = { 0 };
+    if (j < n && s[j].kind == T_LPAREN) {
+        const Token *lparen = &s[j++];
+        if (j < n && s[j].kind == T_RPAREN) j++;
+        else for (size_t start = j, nest = 0;; j++) {
+            if (j >= n)
+                diag_fail(x->d, E_OPEN_SYNTAX, lparen->loc, "actual parameters of '%s' are not closed by ')'",
+                          site->text);
+            TokKind k = s[j].kind;
+            if (k == T_LPAREN || k == T_LBRACK) { nest++; continue; }
+            if ((k == T_RPAREN || k == T_RBRACK) && nest) { nest--; continue; }
+            if (k == T_RBRACK) diag_fail(x->d, E_OPEN_SYNTAX, s[j].loc, "unbalanced ']' in actual parameters");
+            if (nest || (k != T_RPAREN && k != T_COMMA)) continue;
+            VEC_PUSH(x->a, actuals, (Slice){ s + start, j - start });
+            start = j + 1;
+            if (k == T_RPAREN) { j++; break; }
+        }
+    }
+    if (depth >= DEPTH_MAX)
+        diag_fail(x->d, E_OPEN_DEPTH, site->loc, "open procedures nested deeper than %u levels", (unsigned)DEPTH_MAX);
+    if (actuals.len != m->nformals)
+        diag_fail(x->d, E_OPEN_ARITY, site->loc, "open procedure '%s' takes %zu parameters, %zu given",
+                  m->name->text, m->nformals, actuals.len);
+
+    uint32_t exp = (uint32_t)x->d->exps.len;
+    VEC_PUSH(x->a, x->d->exps, (Expansion){ site->loc, m->name->text });
+
+    TokenVec body = { 0 };
+    for (size_t b = 0; b < m->nbody; b++) {
+        const Token *t = &m->body[b];
+        size_t f = m->nformals;
+        if (is_name(t))
+            for (f = 0; f < m->nformals && !same_key(x->p, t, &m->formals[f]); f++) {}
+        if (f < m->nformals) {
+            for (size_t k = 0; k < actuals.data[f].len; k++) push_copy(x, &body, actuals.data[f].data[k], site);
+        } else {
+            Token c = *t;
+            c.loc.exp = exp;
+            push_copy(x, &body, c, site);
+        }
+    }
+    scan(x, body.data, body.len, depth + 1);
+    return j;
+}
+
+static void scan(Expander *x, const Token *s, size_t n, unsigned depth) {
+    for (size_t i = 0; i < n;) {
+        const Macro *m = NULL;
+        if (s[i].kind == T_OPEN) { i = define(x, s, n, i); continue; }
+        if (is_name(&s[i]) && call_position(x)) m = find(x, &s[i]);
+        if (m) { i = call(x, m, s, n, i, depth); continue; }
+        emit(x, &s[i++]);
+    }
+}
+
+Expanded expand_open(Arena *a, Diag *d, const Profile *p, TokenVec in) {
+    Expander x = { .a = a, .d = d, .p = p };
+    if (d->exps.len == 0) VEC_PUSH(a, d->exps, (Expansion){ { 0, 0, 0 }, NULL });
+    scan(&x, in.data, in.len - 1, 0);                      /* in.data[in.len - 1] is T_EOF */
+    VEC_PUSH(a, x.out, in.data[in.len - 1]);
+
+    Expanded e = { x.out, NULL, x.macros.len };
+    if (e.nmacros) {
+        e.macros = arena_alloc(a, e.nmacros * sizeof *e.macros);
+        for (size_t i = 0; i < e.nmacros; i++) e.macros[i] = x.macros.data[i].id;
+    }
+    return e;
+}
