@@ -65,6 +65,30 @@ Program *t_parse(const char *src) {
     return t.ast;
 }
 
+/* Address of the storage named by the len bytes at name; aborts if there is none. */
+static uint64_t sym_addr(const IrProgram *p, const char *name, size_t len) {
+    for (size_t i = 0; i < p->nsyms; i++)
+        if (strlen(p->syms[i].name) == len && memcmp(p->syms[i].name, name, len) == 0) return p->syms[i].addr;
+    fprintf(stderr, "helpers: no storage named '%.*s'\n", (int)len, name);
+    abort();
+}
+
+ErrCode t_run_with(const char *src, VmOpts o, const char *names, uint64_t *vals) {
+    Translation t;
+    if (!run(src, "portable-45", false, STAGE_LOWER, &t)) return last.code;
+    Vm *vm = vm_new(t.ir, o);
+    ErrCode code = vm_run(vm, &last);
+    for (size_t i = 0; *names; i++) {
+        size_t len = strcspn(names, ",");
+        if (!vm_peek(vm, sym_addr(t.ir, names, len), &vals[i])) vals[i] = UINT64_MAX;
+        names += len + (names[len] == ',');
+    }
+    vm_free(vm);
+    return code;
+}
+
+ErrCode t_run(const char *src, const char *names, uint64_t *vals) { return t_run_with(src, VM_DEFAULTS, names, vals); }
+
 SrcLoc t_loc(void) { return last.loc; }
 
 const char *t_msg(void) { return last.msg; }
