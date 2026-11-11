@@ -44,6 +44,13 @@ TEST(closed_calls) {
     CHECK(t_run(P("замкнутая процедура Р; начало Р конец; Р; стоп"), "", v) == R_CALL_DEPTH);
     CHECK(t_run(P("на В; замкнутая процедура Р; начало В: x:=1 конец; стоп"), "", v) == R_RETURN_WITHOUT_CALL);
 }
+TEST(jump_out_of_body_abandons_call) {                          /* LS §7.8 */
+    CHECK(t_run(P("замкнутая процедура П; начало на Д конец; i:=0; Ц: П; Д: i:=i+1; i<2000? да Ц; стоп"), "i", v) == E_OK);
+    CHECK_U64(v[0], 2000);
+    CHECK(t_run(P("замкнутая процедура A; начало замкнутая процедура B; начало на M конец; B; r:=1; M: s:=1 конец; A; стоп"),
+                "r,s", v) == E_OK);
+    CHECK(v[0] == UINT64_MAX && v[1] == 1);                     /* B's frame is dropped; A returns to the top level */
+}
 TEST(termination) {
     CHECK(t_run(P("x:=1"), "x", v) == R_FELL_OFF_END);                    /* LS §7.7: no implicit stop */
     CHECK(t_run(P("x:=y+1; стоп"), "", v) == R_UNINIT);
@@ -57,6 +64,7 @@ int main(void) {
     RUN(comparisons);
     RUN(membership);
     RUN(closed_calls);
+    RUN(jump_out_of_body_abandons_call);
     RUN(termination);
     return t_summary();
 }

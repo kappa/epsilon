@@ -38,7 +38,7 @@ usage error.
 | Uninitialised storage | Per-cell "defined" flag. Reading an undefined cell (whole or part) fails. Writing a field/element into an undefined cell defines it with the other bits zero | `R_UNINIT` |
 | `∈` on pattern of n bits | True iff value < 2ⁿ and `lo ≤ (value & mask) ≤ hi` | |
 | Evaluation order | Right-hand side operands left to right, then destination subscripts | |
-| Closed call | All actuals evaluated first, then assigned to formals left to right. Return stack depth 1024. Recursion runs mechanically on the shared global formals; no reentrancy is promised | `R_CALL_DEPTH`, `R_RETURN_WITHOUT_CALL` |
+| Closed call | All actuals evaluated first, then assigned to formals left to right. Return stack depth 1024. Recursion runs mechanically on the shared global formals; no reentrancy is promised. A taken `на` or conditional jump whose target lies outside the body of the procedure on top of the return stack abandons that call (LS §7.8), repeatedly, until the target is inside the top call's body or the stack is empty | `R_CALL_DEPTH`, `R_RETURN_WITHOUT_CALL` |
 | Reaching `конец*` | Failure | `R_FELL_OFF_END` |
 | Step limit | `--max-steps N`, default unlimited | `R_STEP_LIMIT` |
 | Raw machine commands, labels as data | Rejected at translation | `P_MACHINE_COMMAND`, `P_LABEL_AS_DATA` |

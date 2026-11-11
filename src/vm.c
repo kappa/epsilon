@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct { uint32_t ret, proc; } Frame;   /* return address; index into p->procs of the called body */
+
 struct Vm {
     const IrProgram *p;
     VmOpts o;
@@ -13,7 +15,7 @@ struct Vm {
     uint8_t *def;          /* one "defined" bit per cell */
     uint64_t cap;          /* cells held by mem and def */
     uint64_t top;          /* cells 1…top are in use: the static cells, then the heap */
-    uint32_t *stack;       /* return addresses */
+    Frame *stack;          /* return stack */
     unsigned depth;
     uint64_t word_mask, arith_max;
     Diag *d;
@@ -350,6 +352,29 @@ static bool member(const IrCodeSet *c, uint64_t v) {
     return v <= low_bits(c->nbits) && c->lo <= m && m <= c->hi;
 }
 
+/* The procedure whose body starts at entry. */
+static uint32_t proc_at(const Vm *vm, uint32_t entry) {
+    size_t lo = 0, hi = vm->p->nprocs;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (vm->p->procs[mid].entry < entry) lo = mid + 1;
+        else hi = mid;
+    }
+    if (lo == vm->p->nprocs || vm->p->procs[lo].entry != entry) bad_ir(vm, "call target is not a procedure entry");
+    return (uint32_t)lo;
+}
+
+/* LS §7.8: a transfer outside the body of the procedure on top of the return
+   stack abandons that call. Sets *pc to target. */
+static void transfer(Vm *vm, uint32_t *pc, uint32_t target) {
+    while (vm->depth) {
+        const IrProc *pr = &vm->p->procs[vm->stack[vm->depth - 1].proc];
+        if (target >= pr->entry && target <= pr->end) break;
+        vm->depth--;
+    }
+    *pc = target;
+}
+
 /* Executes the instruction at *pc, leaving the next one in *pc. E_OK continues;
    STOP_REACHED ends the run successfully; any other code is a recorded failure. */
 enum { STOP_REACHED = -1 };
@@ -374,27 +399,27 @@ static int step(Vm *vm, uint32_t *pc) {
         if ((e = read_opd(vm, &in->a, &a))) return e;
         return write_opd(vm, &in->dst, in->aux >= vm->p->word_bits ? 0 : a >> in->aux);
     case I_JUMP:
-        *pc = in->target;
+        transfer(vm, pc, in->target);
         return E_OK;
     case I_BR:
         if ((e = read_opd(vm, &in->a, &a)) || (e = read_opd(vm, &in->b, &b))) return e;
-        if (compare(vm, in->sub, a, b)) *pc = in->target;
+        if (compare(vm, in->sub, a, b)) transfer(vm, pc, in->target);
         return E_OK;
     case I_BR_IN:
         if ((e = read_opd(vm, &in->a, &a))) return e;
         if (in->aux >= vm->p->ncodesets) bad_ir(vm, "code set index out of range");
-        if (member(&vm->p->codesets[in->aux], a) != (in->sub == 'n')) *pc = in->target;
+        if (member(&vm->p->codesets[in->aux], a) != (in->sub == 'n')) transfer(vm, pc, in->target);
         return E_OK;
     case I_CALL:
         if (vm->depth >= vm->o.max_call_depth)
             return fail(vm, R_CALL_DEPTH, "closed call nesting exceeds the limit of %u", vm->o.max_call_depth);
-        vm->stack[vm->depth++] = *pc;
+        vm->stack[vm->depth++] = (Frame){ *pc, proc_at(vm, in->target) };
         *pc = in->target;
         return E_OK;
     case I_RET:
         if (vm->depth == 0)
             return fail(vm, R_RETURN_WITHOUT_CALL, "end of a closed procedure reached without a call to return to");
-        *pc = vm->stack[--vm->depth];
+        *pc = vm->stack[--vm->depth].ret;
         return E_OK;
     case I_STOP:
         return STOP_REACHED;

@@ -37,12 +37,14 @@ typedef struct {
     SrcLoc loc;        /* the whole location of the statement, expansion index included */
 } Instr;
 typedef struct { const char *name; uint64_t addr; } IrSym;
+typedef struct { uint32_t entry, end; } IrProc;   /* closed procedure body: first instruction, index of its I_RET */
 typedef struct {
     const char *profile_id; unsigned word_bits, arith_bits;
     Instr *instrs; size_t ninstrs;
     Layout *layouts; size_t nlayouts;
     IrCodeSet *codesets; size_t ncodesets;
     IrSym *syms; size_t nsyms;         /* named storage in address order */
+    IrProc *procs; size_t nprocs;      /* in ascending entry order */
     uint64_t static_cells;             /* cells 1…static_cells are static; the heap starts at static_cells+1 */
     Expansion *exps; size_t nexps;     /* copied so runtime failures can print expansion notes */
 } IrProgram;

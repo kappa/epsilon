@@ -14,6 +14,7 @@ typedef struct {
     struct { Instr *data; size_t len, cap; } code;
     struct { Mark *data; size_t len, cap; } marks;
     struct { Fixup *data; size_t len, cap; } fixups;
+    struct { IrProc *data; size_t len, cap; } procs;
 } Lowerer;
 
 static uint64_t addr(const Symbol *s) { return 1 + (uint64_t)s->storage; }
@@ -150,6 +151,7 @@ static void lower_list(Lowerer *l, const StmtVec *v);
 
 static void lower_stmt(Lowerer *l, const Stmt *s) {
     uint32_t jump;
+    size_t proc;
     switch (s->kind) {
     case ST_EMPTY: case ST_CONST: case ST_CODE: case ST_WORD: case ST_MACHINE:
         break;
@@ -172,8 +174,10 @@ static void lower_stmt(Lowerer *l, const Stmt *s) {
     case ST_PROC:
         jump = push(l, (Instr){ .op = I_JUMP, .loc = s->loc });
         mark(l, s->name, jump + 1);
+        proc = l->procs.len;
+        VEC_PUSH(l->a, l->procs, (IrProc){ jump + 1, 0 });
         lower_list(l, &s->body);
-        push(l, (Instr){ .op = I_RET, .loc = s->loc });
+        l->procs.data[proc].end = push(l, (Instr){ .op = I_RET, .loc = s->loc });
         l->code.data[jump].target = (uint32_t)l->code.len;
         break;
     case ST_CALL:
@@ -260,6 +264,8 @@ IrProgram *lower(Arena *a, Diag *d, const Profile *pr, const Program *prog, cons
     resolve(&l);
     p->instrs = l.code.data;
     p->ninstrs = l.code.len;
+    p->procs = l.procs.data;
+    p->nprocs = l.procs.len;
     p->static_cells = s->nstorage + l.ntemps;
     copy_tables(a, d, s, p);
     return p;

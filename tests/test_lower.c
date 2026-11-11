@@ -39,6 +39,7 @@ TEST(procedures) {
     CHECK(p->instrs[0].op == I_JUMP && p->instrs[0].target == 2 && p->instrs[1].op == I_RET);
     CHECK(p->instrs[6].op == I_CALL && p->instrs[6].target == 1 && p->static_cells == 5);
     CHECK(p->instrs[2].dst.v == 4 && p->instrs[4].a.v == 4 && p->instrs[4].dst.v == 1);
+    CHECK(p->nprocs == 1 && p->procs[0].entry == 1 && p->procs[0].end == 1);
 }
 TEST(codes_and_print) {
     IrProgram *p = L("код 'пм'=10**; x:=9; x∉'пм'? да Д; Д: стоп");
