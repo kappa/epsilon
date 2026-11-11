@@ -47,6 +47,13 @@ TEST(codes_and_print) {
     char buf[64] = {0}; FILE *f = tmpfile(); ir_print(p, f); rewind(f); fgets(buf, sizeof buf, f); fclose(f);
     CHECK_STR(buf, "0000 move @1 <- #9\n");
 }
+TEST(machine_command_not_lowered) {      /* unreachable under portable-45; a profile that allowed it must not drop it */
+    Profile pr = *profile_find("portable-45");
+    pr.machine_commands = true;
+    Arena *a = arena_new(); Diag d = {0}; Translation t; const char *src = P("(50,2500,0,0); стоп");
+    CHECK(!translate(a, &d, &pr, src, strlen(src), false, STAGE_LOWER, &t) && d.code == P_MACHINE_COMMAND);
+    arena_free(a);
+}
 TEST(check_only_profile) { CHECK(t_err(P("стоп"), "m220", STAGE_LOWER) == P_NO_BACKEND); }
 
 int main(void) {
@@ -55,6 +62,7 @@ int main(void) {
     RUN(lists);
     RUN(procedures);
     RUN(codes_and_print);
+    RUN(machine_command_not_lowered);
     RUN(check_only_profile);
     return t_summary();
 }

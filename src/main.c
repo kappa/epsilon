@@ -8,7 +8,7 @@
 #include "backend.h"
 #include "translate.h"
 
-enum { EXIT_TRANSLATION = 1, EXIT_USAGE = 64 };
+enum { EXIT_TRANSLATION = 1, EXIT_WRITE_ERROR = 2, EXIT_USAGE = 64 };
 
 static const char usage_text[] =
     "usage: epsilon check  [options] FILE      translate and check; print nothing on success\n"
@@ -148,7 +148,7 @@ static void print_config(const Profile *p, bool profile_given, const Backend *b)
            "extensions: (none)\n"
            "services: (none)\n"
            "libraries: (none)\n"
-           "backend: %s\n", p->id, profile_given ? "" : " (default)", b->name);
+           "backend: %s\n", p->id, profile_given ? "" : " (default)", p->executable ? b->name : "(none)");
 }
 
 static int translate_file(const Args *a, Command cmd, const Profile *p, const Backend *b, RunOpts *ro, Arena *arena) {
@@ -180,7 +180,7 @@ static int translate_file(const Args *a, Command cmd, const Profile *p, const Ba
     return status;
 }
 
-int main(int argc, char **argv) {
+static int run_cli(int argc, char **argv) {
     Args a;
     int e = parse_args(argc, argv, &a);
     if (e) return e;
@@ -219,4 +219,13 @@ int main(int argc, char **argv) {
     e = translate_file(&a, (Command)cmd, p, b, &ro, arena);
     arena_free(arena);
     return e;
+}
+
+int main(int argc, char **argv) {
+    int status = run_cli(argc, argv);
+    if (fflush(stdout) != 0 || ferror(stdout)) {
+        fputs("epsilon: write error on standard output\n", stderr);
+        return EXIT_WRITE_ERROR;
+    }
+    return status;
 }

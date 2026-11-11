@@ -324,7 +324,7 @@ static void parse_closed(Parser *p, Stmt *s) {
     if (accept(p, T_LPAREN)) {
         struct { Atom *data; size_t len, cap; } formals = { 0 };
         do {
-            Token *f = expect_program_name(p);
+            Token *f = expect(p, T_NAME, "a value name as a formal parameter");
             VEC_PUSH(p->a, formals, (Atom){ false, 0, key(p, f), f->loc });
         } while (accept(p, T_COMMA));
         expect(p, T_RPAREN, "',' or ')'");

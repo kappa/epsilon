@@ -63,6 +63,9 @@ TEST(rejected_syntax) {
     CHECK(t_err("начало стоп конец", "portable-45", STAGE_PARSE) == E_SYNTAX);
     CHECK(t_err("начало стоп конец* стоп", "portable-45", STAGE_PARSE) == E_TRAILING);
 }
+TEST(closed_formals_are_value_names) {
+    CHECK(t_err(P("замкнутая процедура P(2x); начало конец; стоп"), "portable-45", STAGE_PARSE) == E_SYNTAX);
+}
 TEST(star_alias) {
     CHECK(t_parse(P("x:=y*2; список A[4*9]")) != NULL);
     Arena *a = arena_new(); Diag d = {0}; Translation t; const char *src = P("x:=y*2");
@@ -95,6 +98,7 @@ int main(void) {
     RUN(declarations);
     RUN(statements);
     RUN(rejected_syntax);
+    RUN(closed_formals_are_value_names);
     RUN(star_alias);
     RUN(closed_nesting_limit);
     return t_summary();

@@ -43,12 +43,12 @@ neg.eps:1:11: error[E_SYNTAX]: expected a number, code name or value name, found
 ```
 
 Exit codes: 0 `стоп` reached or check passed, 1 translation error, 2 runtime
-failure, 64 usage error.
+failure (or a write error on standard output), 64 usage error.
 
 ## Usage
 
 ```
-epsilon check  [options] FILE     translate through STAGE_SEMA; print nothing on success
+epsilon check  [options] FILE     translate and run every static check, without executing; print nothing on success
 epsilon run    [options] FILE     translate, execute on the selected backend
 epsilon ir     [options] FILE     print the IR
 epsilon tokens [--expanded] [options] FILE    one token per line: LINE:COL KIND text

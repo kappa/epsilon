@@ -59,6 +59,25 @@ services: (none)
 libraries: (none)
 backend: vm'
 
+expect print-config-check-only 0 --print-config --profile m220 &&
+    stdout_is print-config-check-only 'specification: epsilon-1972-draft-0.1
+profile: m220@0.1
+extensions: (none)
+services: (none)
+libraries: (none)
+backend: (none)'
+
+if [ -e /dev/full ]; then
+    "$bin" run --dump s "$sum" > /dev/full 2> "$tmp/err"
+    status=$?
+    if [ "$status" = 2 ] && grep -q "write error on standard output" "$tmp/err"; then
+        passed=$((passed + 1))
+    else
+        echo "FAIL stdout-write-error: exit $status, want 2 and a write error message"
+        failed=$((failed + 1))
+    fi
+fi
+
 printf "начало код 'x'=1; стоп конец*\n" > "$tmp/quoted.eps"
 if expect tokens-quoted 0 tokens "$tmp/quoted.eps"; then
     if grep -qx "1:[0-9]* QUOTED 'x'" "$tmp/out"; then

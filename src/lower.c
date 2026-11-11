@@ -7,7 +7,7 @@ typedef struct { const char *key; uint32_t at; } Mark;      /* label or closed-p
 typedef struct { const char *key; uint32_t instr; } Fixup;  /* instruction whose target is key */
 
 typedef struct {
-    Arena *a; const Sema *s;
+    Arena *a; Diag *d; const Sema *s;
     uint32_t *layout_of;              /* by storage ordinal: layout index of a word or word list */
     uint64_t temp_base;               /* address of the first call temporary */
     size_t ntemps;
@@ -153,8 +153,10 @@ static void lower_stmt(Lowerer *l, const Stmt *s) {
     uint32_t jump;
     size_t proc;
     switch (s->kind) {
-    case ST_EMPTY: case ST_CONST: case ST_CODE: case ST_WORD: case ST_MACHINE:
+    case ST_EMPTY: case ST_CONST: case ST_CODE: case ST_WORD:
         break;
+    case ST_MACHINE:
+        diag_fail(l->d, P_MACHINE_COMMAND, s->loc, "raw machine commands cannot be executed by this backend");
     case ST_ASSIGN:
         lower_assign(l, s);
         break;
@@ -257,7 +259,7 @@ IrProgram *lower(Arena *a, Diag *d, const Profile *pr, const Program *prog, cons
     p->profile_id = pr->id;
     p->word_bits = pr->word_bits;
     p->arith_bits = pr->arith_bits;
-    Lowerer l = { .a = a, .s = s, .temp_base = 1 + (uint64_t)s->nstorage };
+    Lowerer l = { .a = a, .d = d, .s = s, .temp_base = 1 + (uint64_t)s->nstorage };
     lower_storage(&l, p, pr->word_bits);
     lower_list(&l, &prog->stmts);
     push(&l, (Instr){ .op = I_TRAP, .loc = prog->end_loc, .aux = R_FELL_OFF_END });

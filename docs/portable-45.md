@@ -108,7 +108,7 @@ COL are 1-based; COL counts code points. The first error ends translation.
 |---|---|
 | 0 | `стоп` reached, or the check passed |
 | 1 | translation error (core or profile) |
-| 2 | runtime failure |
+| 2 | runtime failure, or a write error on standard output (`epsilon: write error on standard output` on stderr) |
 | 64 | usage error: unknown subcommand, option, profile, backend, extension or dump name; bad option value; unreadable file |
 
 ## Historical profiles: check only
@@ -116,8 +116,13 @@ COL are 1-based; COL counts code points. The first error ends translation.
 `--profile m220`, `besm6` and `minsk22` enforce the static restrictions below
 and the core-language checks with their own word size (which bounds number
 literals, constants, code patterns, field widths and shift counts). They do not
-execute: `run` and `ir` fail with `P_NO_BACKEND`, exit 1. No historical
-instruction set, I/O or memory layout is emulated.
+execute: `run` and `ir` fail with `P_NO_BACKEND`, exit 1, and `--print-config`
+reports `backend: (none)`. No historical instruction set, I/O or memory layout
+is emulated.
+
+The historical profiles do not enforce their source alphabets: every profile
+reads source through the source adapter above. For example `minsk22` accepts
+Cyrillic names although LS §2.1 lists uppercase Latin letters only for it.
 
 | Profile | Word / arithmetic bits | Significant name length | Subscript `i+j`, `i−j` | Closed-procedure formals | `список слов` | Raw machine commands |
 |---|---|---|---|---|---|---|
