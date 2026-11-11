@@ -20,16 +20,24 @@ static const char *class_word(ErrCode code) {
     }
 }
 
+enum { MAX_NOTES = 8 };   /* expansion notes printed before the rest are summarised */
+
 static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, const char *msg) {
     fprintf(out, "%s:%lu:%lu: %s[%s]: %s\n", d->file, (unsigned long)loc.line,
             (unsigned long)loc.col, class_word(code), err_name(code), msg);
     size_t steps = 0;
-    for (uint32_t i = loc.exp; i != 0 && i < d->exps.len && steps++ < d->exps.len;
-         i = d->exps.data[i].call.exp) {
+    const Expansion *first_unprinted = NULL;
+    for (uint32_t i = loc.exp; i != 0 && i < d->exps.len && steps < d->exps.len; i = d->exps.data[i].call.exp) {
         const Expansion *e = &d->exps.data[i];
+        if (steps++ == MAX_NOTES) first_unprinted = e;
+        if (steps > MAX_NOTES) continue;
         fprintf(out, "%s:%lu:%lu: note: in expansion of open procedure '%s'\n", d->file,
                 (unsigned long)e->call.line, (unsigned long)e->call.col, e->macro);
     }
+    if (first_unprinted)
+        fprintf(out, "%s:%lu:%lu: note: … and %zu more expansion level%s\n", d->file,
+                (unsigned long)first_unprinted->call.line, (unsigned long)first_unprinted->call.col,
+                steps - MAX_NOTES, steps - MAX_NOTES == 1 ? "" : "s");
 }
 
 static void record(Diag *d, ErrCode code, SrcLoc loc, const char *fmt, va_list ap) {

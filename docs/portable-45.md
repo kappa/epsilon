@@ -97,7 +97,11 @@ FILE:LINE:COL: error[E_DUP_NAME]: message
 FILE:LINE:COL: note: in expansion of open procedure 'NAME'
 ```
 
-One note line per open-procedure expansion level, innermost first. LINE and
+One note line per open-procedure expansion level, innermost first, for at
+most 8 levels; deeper chains end with one line
+`FILE:LINE:COL: note: … and N more expansion levels` at the next unprinted
+level. A duplicate name whose earlier declaration was copied by an expansion
+cites the call of that expansion. LINE and
 COL are 1-based; COL counts code points. The first error ends translation.
 
 | Exit | Meaning |

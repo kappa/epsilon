@@ -39,11 +39,30 @@ TEST(diag_format) {
     CHECK_STR(err_name(R_UNINIT), "R_UNINIT");
     free(d.exps.data);
 }
+TEST(expansion_notes_capped) {
+    Diag d = {0}; d.file = "t.eps"; char buf[2048] = {0};
+    VEC_PUSH(NULL, d.exps, ((Expansion){ { 0, 0, 0 }, NULL }));
+    for (uint32_t i = 1; i <= 10; i++) VEC_PUSH(NULL, d.exps, ((Expansion){ { i, 1, i - 1 }, "r" }));
+    diag_set(&d, E_OPEN_DEPTH, (SrcLoc){ 20, 1, 10 }, "deep");
+    FILE *f = tmpfile(); diag_print(&d, f); rewind(f); fread(buf, 1, sizeof buf - 1, f); fclose(f);
+    CHECK_STR(buf, "t.eps:20:1: error[E_OPEN_DEPTH]: deep\n"
+                   "t.eps:10:1: note: in expansion of open procedure 'r'\n"
+                   "t.eps:9:1: note: in expansion of open procedure 'r'\n"
+                   "t.eps:8:1: note: in expansion of open procedure 'r'\n"
+                   "t.eps:7:1: note: in expansion of open procedure 'r'\n"
+                   "t.eps:6:1: note: in expansion of open procedure 'r'\n"
+                   "t.eps:5:1: note: in expansion of open procedure 'r'\n"
+                   "t.eps:4:1: note: in expansion of open procedure 'r'\n"
+                   "t.eps:3:1: note: in expansion of open procedure 'r'\n"
+                   "t.eps:2:1: note: … and 2 more expansion levels\n");
+    free(d.exps.data);
+}
 
 int main(void) {
     RUN(utf8);
     RUN(profiles);
     RUN(name_keys);
     RUN(diag_format);
+    RUN(expansion_notes_capped);
     return t_summary();
 }

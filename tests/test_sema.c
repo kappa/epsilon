@@ -61,6 +61,10 @@ TEST(machine_commands) {
     CHECK(S("Ма:(50,2500,0,0)", PO) == P_MACHINE_COMMAND);
     CHECK(S("Ма:(50,2500,0,0); список A[4×9]; x:=A[Ма]", "m220") == E_KIND);
 }
+TEST(expanded_duplicate_cites_call) {
+    CHECK(t_err("начало открытая процедура ц; начало М: x:=1 конец;\nц;\nц; стоп конец*", PO, STAGE_SEMA) == E_DUP_NAME);
+    CHECK(strstr(t_msg(), "by the expansion of 'ц' called at 2:1") != NULL);
+}
 TEST(confusable_warning) {
     Arena *a = arena_new(); Diag d = {0}; Translation t;
     const char *src = "начало список А[4×9]; A:=1 конец*";      /* Cyrillic А, then Latin A */
@@ -86,6 +90,7 @@ int main(void) {
     RUN(procedures);
     RUN(profile_m220);
     RUN(machine_commands);
+    RUN(expanded_duplicate_cites_call);
     RUN(confusable_warning);
     RUN(storage_order);
     return t_summary();

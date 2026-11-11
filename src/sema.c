@@ -111,7 +111,13 @@ static void check_name(Checker *c, const char *key, SrcLoc loc, bool program_nam
         diag_fail(c->d, E_BAD_NAME, loc, "program name '%s' has no letter among its significant characters", key);
 }
 
+/* A name copied by an open-procedure expansion is cited by the call that produced it. */
 static _Noreturn void duplicate(Checker *c, const char *key, SrcLoc loc, const Symbol *old) {
+    if (old->loc.exp != 0 && old->loc.exp < c->d->exps.len) {
+        const Expansion *e = &c->d->exps.data[old->loc.exp];
+        diag_fail(c->d, E_DUP_NAME, loc, "'%s' is already declared by the expansion of '%s' called at %" PRIu32 ":%" PRIu32
+                  " (%s)", key, e->macro, e->call.line, e->call.col, kind_word(old->kind));
+    }
     diag_fail(c->d, E_DUP_NAME, loc, "'%s' is already declared at %" PRIu32 ":%" PRIu32 " (%s)",
               key, old->loc.line, old->loc.col, kind_word(old->kind));
 }
