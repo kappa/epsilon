@@ -1,0 +1,4 @@
+source: LS §3.6
+args: check
+exit: 1
+stderr: E_SYNTAX

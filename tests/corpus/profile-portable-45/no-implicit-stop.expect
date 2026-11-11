@@ -1,0 +1,4 @@
+source: KR72 pp. 7, 22
+args: run --dump A
+exit: 2
+stderr: R_FELL_OFF_END

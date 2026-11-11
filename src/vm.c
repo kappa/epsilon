@@ -33,13 +33,6 @@ static void *xcalloc(size_t n, size_t size) {
     return p;
 }
 
-static void *xrealloc(void *p, uint64_t n, size_t size) {
-    if (n > SIZE_MAX / size) host_oom();
-    p = realloc(p, (size_t)n * size);
-    if (!p) host_oom();
-    return p;
-}
-
 Vm *vm_new(const IrProgram *p, VmOpts o) {
     Vm *vm = xcalloc(1, sizeof *vm);
     vm->p = p;
@@ -86,8 +79,24 @@ _Noreturn static void bad_ir(const Vm *vm, const char *what) {
     abort();
 }
 
+/* Gives mem and def room for cells 0…cap-1; false if the host refuses. On
+   failure vm->cap is unchanged, so the VM stays consistent. */
+static bool grow(Vm *vm, uint64_t cap) {
+    if (cap > SIZE_MAX / sizeof *vm->mem) return false;
+    uint64_t *mem = realloc(vm->mem, (size_t)cap * sizeof *mem);
+    if (!mem) return false;
+    vm->mem = mem;
+    uint8_t *def = realloc(vm->def, (size_t)((cap + 7) / 8));
+    if (!def) return false;
+    vm->def = def;
+    memset(vm->def + (vm->cap + 7) / 8, 0, (size_t)((cap + 7) / 8 - (vm->cap + 7) / 8));
+    vm->cap = cap;
+    return true;
+}
+
 /* Puts n more cells in use, undefined. The limit is checked before any host
-   memory is taken; capacity grows geometrically up to cells 0…memory_words. */
+   memory is taken; capacity grows geometrically up to cells 0…memory_words,
+   falling back to the exact need. A host refusal is R_OUT_OF_MEMORY too. */
 static ErrCode extend(Vm *vm, uint64_t n, const char *what) {
     uint64_t limit = vm->o.memory_words;
     if (n > limit - vm->top)
@@ -97,10 +106,9 @@ static ErrCode extend(Vm *vm, uint64_t n, const char *what) {
     if (need > vm->cap) {
         uint64_t cap = vm->cap > limit / 2 ? limit + 1 : vm->cap * 2;
         if (cap < need) cap = need;
-        vm->mem = xrealloc(vm->mem, cap, sizeof *vm->mem);
-        vm->def = xrealloc(vm->def, (cap + 7) / 8, 1);
-        memset(vm->def + (vm->cap + 7) / 8, 0, (size_t)((cap + 7) / 8 - (vm->cap + 7) / 8));
-        vm->cap = cap;
+        if (!grow(vm, cap) && (cap == need || !grow(vm, need)))
+            return fail(vm, R_OUT_OF_MEMORY, "%s needs %" PRIu64 " cells with %" PRIu64
+                        " in use; the host cannot provide that much memory", what, n, vm->top);
     }
     for (uint64_t a = vm->top + 1; a < need; a++) vm->def[a / 8] &= (uint8_t)~(1u << (a % 8));
     vm->top += n;

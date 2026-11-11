@@ -1,0 +1,5 @@
+source: KR72 pp. 32–35
+args: check
+exit: 1
+stderr: E_DUP_NAME
+stderr: in expansion of open procedure 'ц'

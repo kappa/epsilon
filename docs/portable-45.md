@@ -1,0 +1,132 @@
+# The portable-45@0.1 profile
+
+Choices of the portable-45@0.1 profile. None of this is a claim about historical EPSILON.
+
+This document is the resource and behaviour disclosure that LS §9.4 asks of an
+implementation. It fills the "TBD" rows of PE §2 for the `epsilon` translator.
+"LS" is `EPSILON-Language-Specification-v0.1.md`, "PE" is
+`EPSILON-Profiles-and-Extensions-v0.1.md`, both in the repository root.
+
+`epsilon --print-config` reports the resolved configuration (PE §6):
+
+```
+specification: epsilon-1972-draft-0.1
+profile: portable-45@0.1 (default)
+extensions: (none)
+services: (none)
+libraries: (none)
+backend: vm
+```
+
+No extensions, services or libraries exist yet; `--extension ID` is always a
+usage error.
+
+## Decisions
+
+| Area | Decision | Failure code |
+|---|---|---|
+| Word | 45 bits in a `uint64_t`; upper 19 bits always zero | |
+| `+ − × /` | Both operands and the result must be ≤ 2³⁶−1 = 68719476735 | `R_ARITH_RANGE` |
+| `−` below zero | Failure | `R_NEGATIVE` |
+| `/` by zero | Failure; otherwise integer part of the quotient | `R_DIV_ZERO` |
+| `& ∨ ⊕`, comparisons | Full 45-bit unsigned | |
+| `← →` | Literal count 0…45 (larger is a translation error `E_SHIFT_COUNT`); bits leaving the word are dropped, zeros enter | |
+| Value too wide for a field / list element | Failure | `R_FIELD_OVERFLOW` |
+| Memory | Word-addressed. Address 0 is never valid. Cells 1…S are static: one per scalar, word and list header, in textual order of first appearance (destination before right-hand side), then call temporaries. Heap starts at S+1, bump-allocated, never freed. Default limit 1 048 576 words (`--memory`) | `R_OUT_OF_MEMORY` |
+| List declaration | Allocates ⌈len / ⌊45/width⌋⌉ fresh cells each execution. Zero cells needed ⇒ header := 0 | |
+| Element / field access | Element number 0 fails; the computed cell must lie in 1…heap top. No per-list bounds check (headers are freely reassignable, LS §2.6) | `R_INDEX_ZERO`, `R_BAD_ADDRESS`, `R_FIELD_INDEX` |
+| Uninitialised storage | Per-cell "defined" flag. Reading an undefined cell (whole or part) fails. Writing a field/element into an undefined cell defines it with the other bits zero | `R_UNINIT` |
+| `∈` on pattern of n bits | True iff value < 2ⁿ and `lo ≤ (value & mask) ≤ hi` | |
+| Evaluation order | Right-hand side operands left to right, then destination subscripts | |
+| Closed call | All actuals evaluated first, then assigned to formals left to right. Return stack depth 1024. Recursion runs mechanically on the shared global formals; no reentrancy is promised | `R_CALL_DEPTH`, `R_RETURN_WITHOUT_CALL` |
+| Reaching `конец*` | Failure | `R_FELL_OFF_END` |
+| Step limit | `--max-steps N`, default unlimited | `R_STEP_LIMIT` |
+| Raw machine commands, labels as data | Rejected at translation | `P_MACHINE_COMMAND`, `P_LABEL_AS_DATA` |
+| Significant name length | Whole name | |
+| `список слов` | Supported (LS §4.5 documents it for Minsk-22; enabling it here is a profile choice) | |
+| Limits | Source ≤ 16 MiB; open-procedure nesting ≤ 256; expanded program ≤ 4 000 000 tokens | `E_SOURCE_TOO_BIG`, `E_OPEN_DEPTH`, `E_OPEN_SIZE` |
+
+Further facts of this implementation:
+
+- `--memory N` makes cells 1…N usable. N must be a positive decimal number.
+  A host allocation failure while growing memory within that limit is also
+  `R_OUT_OF_MEMORY`, not a crash.
+- `--max-steps N` fails on the instruction after the N-th; `--max-steps 0`
+  means unlimited, the default.
+- Field number 0 is `R_FIELD_INDEX`, like a field number above the word's
+  field count.
+- Subscript sums and differences (`A[i+j]`, `A[i−j]`) are not subject to the
+  36-bit arithmetic range. Only `R_NEGATIVE` (for a difference below zero) and
+  the address check (`R_BAD_ADDRESS`) apply.
+- `E_OPEN_SIZE` also caps the total number of tokens copied during
+  substitution, not only the size of the expanded program, so chains of
+  empty-bodied open procedures cannot run for unbounded time.
+- A code or constant literal on the left of `:=` (`'+':=1`) is `E_SYNTAX`:
+  the grammar requires a variable reference there.
+- Names are case-sensitive and never normalised. Latin `A` and Cyrillic `А` are
+  different names; `W_CONFUSABLE` warns when a new implicit scalar looks
+  identical to an existing name.
+
+## Source adapter
+
+LS §3.2–3.3 leave the source encoding implementation-defined. Source files are UTF-8.
+
+- Whitespace (space, tab, CR, LF) separates tokens and never occurs inside a name or number. A leading UTF-8 BOM is skipped.
+- Letters: Latin `A–Z a–z`, Cyrillic U+0410–U+044F plus `Ё ё`, Greek U+0391–U+03A9 and U+03B1–U+03C9.
+- Reserved words (exact lowercase spelling): `начало конец стоп на да слово список константа код процедура замкнутая открытая слов`, plus plural describers `слова списки константы коды`, which lex to the same token kind as their singular.
+- Invalid UTF-8 anywhere in the source, including inside quoted code names and
+  annotations, is `E_BAD_UTF8`.
+- ASCII aliases, rejected with `E_ALIAS_IN_STRICT` under `--strict-1972`:
+
+| Canonical | `−` | `×` | `∨` | `⊕` | `←` | `→` | `↑` | `≤` | `≥` | `≠` | `∈` | `∉` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Alias | `-` | `*` | `\|` | `^` | `<<` | `>>` | `@` | `<=` | `>=` | `!=` | `~` | `!~` |
+
+`*` always lexes as `T_STAR`; the parser accepts it as `×` in expressions and list declarations unless strict.
+
+No extension syntax is accepted: no comments, no nested expressions, no
+negative literals, no strings (LS §3.6, App. A item 5; PE §3).
+
+## Diagnostics and exit codes
+
+Every diagnostic carries a stable code: `E_…` core error, `P_…` profile error,
+`R_…` runtime failure, `W_…` warning.
+
+```
+FILE:LINE:COL: error[E_DUP_NAME]: message
+FILE:LINE:COL: note: in expansion of open procedure 'NAME'
+```
+
+One note line per open-procedure expansion level, innermost first. LINE and
+COL are 1-based; COL counts code points. The first error ends translation.
+
+| Exit | Meaning |
+|---|---|
+| 0 | `стоп` reached, or the check passed |
+| 1 | translation error (core or profile) |
+| 2 | runtime failure |
+| 64 | usage error: unknown subcommand, option, profile, backend, extension or dump name; bad option value; unreadable file |
+
+## Historical profiles: check only
+
+`--profile m220`, `besm6` and `minsk22` enforce the static restrictions below
+and the core-language checks with their own word size (which bounds number
+literals, constants, code patterns, field widths and shift counts). They do not
+execute: `run` and `ir` fail with `P_NO_BACKEND`, exit 1. No historical
+instruction set, I/O or memory layout is emulated.
+
+| Profile | Word / arithmetic bits | Significant name length | Subscript `i+j`, `i−j` | Closed-procedure formals | `список слов` | Raw machine commands |
+|---|---|---|---|---|---|---|
+| `m220@0.1` | 45 / 36 | first 5 code points | rejected, `P_INDEX_FORM` | must be new names, `P_FORMAL` | rejected, `P_WORD_LIST` | accepted; their labels may be used as data |
+| `besm6@0.1` | 48 / 40 | first 6 code points | allowed | any kind | rejected, `P_WORD_LIST` | accepted; their labels may be used as data |
+| `minsk22@0.1` | 36 / 36 | first 6 code points | allowed | any kind | allowed | accepted; their labels may be used as data |
+
+Using any other label as data is `P_LABEL_AS_DATA` under every profile.
+
+## Testing
+
+Unit tests are built with clang and `-fsanitize=address,undefined`
+(`TEST_CC ?= clang` in the Makefile; `make test TEST_CC=gcc` works where gcc's
+sanitizer runtimes are installed). `make test` also runs the conformance corpus
+in `tests/corpus/` against the normal build of `build/epsilon`. Each corpus
+case records the KR72 page or LS/PE section it is derived from.

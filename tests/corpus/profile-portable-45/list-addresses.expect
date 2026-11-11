@@ -1,0 +1,8 @@
+source: KR72 pp. 13–17
+args: run --dump u,h,w,p,q
+exit: 0
+stdout: u=1
+stdout: h=7
+stdout: w=7
+stdout: p=7
+stdout: q=8

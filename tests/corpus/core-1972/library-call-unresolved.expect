@@ -1,0 +1,5 @@
+source: KR72 pp. 35–36
+args: check
+exit: 1
+stderr: E_UNDECLARED
+stderr: no library catalog

@@ -1,0 +1,4 @@
+source: KR72 p. 13
+args: check --profile m220
+exit: 1
+stderr: profile error[P_INDEX_FORM]

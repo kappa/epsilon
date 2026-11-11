@@ -13,6 +13,8 @@
 #include "sema.h"
 #include "ir.h"
 
+enum { TRANSLATE_SOURCE_MAX = 16u * 1024 * 1024 };   /* bytes; larger is E_SOURCE_TOO_BIG */
+
 /* Stages in pipeline order; translate stops after `upto`. */
 typedef enum { STAGE_LEX, STAGE_EXPAND, STAGE_PARSE, STAGE_SEMA, STAGE_LOWER } Stage;
 

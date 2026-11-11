@@ -1,0 +1,4 @@
+source: PE §2
+args: run --max-steps 1000
+exit: 2
+stderr: R_STEP_LIMIT

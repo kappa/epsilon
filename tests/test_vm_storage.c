@@ -41,6 +41,15 @@ TEST(storage_failures) {
     CHECK(t_run(P("список A[4×9]; i:=1; j:=2; A[i−j]:=1; стоп"), "", v) == R_NEGATIVE);
     CHECK(t_run_with(P("список A[1000×45]; стоп"), (VmOpts){ 64, 0, 1024 }, "", v) == R_OUT_OF_MEMORY);
 }
+/* A list larger than the host address space but within --memory: the host
+   allocation fails and is reported, not aborted. ASan must return NULL
+   (it still prints one "failed to allocate" warning). */
+const char *__asan_default_options(void);
+const char *__asan_default_options(void) { return "allocator_may_return_null=1"; }
+TEST(host_allocation_failure) {
+    CHECK(t_run_with(P("список A[30000000000000×45]; стоп"), (VmOpts){ (uint64_t)1 << 50, 0, 1024 }, "", v)
+          == R_OUT_OF_MEMORY);
+}
 TEST(failure_location) {
     CHECK(t_run("начало\n x:=1;\n y:=x−5;\n стоп\nконец*", "", v) == R_NEGATIVE);
     CHECK(t_loc().line == 3);
@@ -55,6 +64,7 @@ int main(void) {
     RUN(fictitious_header_aliases);
     RUN(word_lists);
     RUN(storage_failures);
+    RUN(host_allocation_failure);
     RUN(failure_location);
     return t_summary();
 }

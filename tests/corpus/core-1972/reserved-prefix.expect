@@ -1,0 +1,4 @@
+source: KR72 p. 36
+args: check
+exit: 1
+stderr: E_RESERVED_NAME

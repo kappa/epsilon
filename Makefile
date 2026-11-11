@@ -23,8 +23,10 @@ $(BUILD)/epsilon: src/main.c $(SRCS) $(HDRS) | $(BUILD)
 $(BUILD)/test_%: tests/test_%.c $(SRCS) $(SUPPORT) $(HDRS) | $(BUILD)
 	$(TEST_CC) $(CFLAGS) $(SAN) -Isrc -Itests -o $@ $< $(SRCS) $(SUPPORT)
 
-test: $(TEST_BINS)
-	@fail=0; for t in $(TEST_BINS); do echo "== $$t"; ./$$t || fail=1; done; exit $$fail
+# The corpus runs against the normal build of build/epsilon, and only when T is unset.
+test: $(TEST_BINS) $(if $(T),,$(BUILD)/epsilon)
+	@fail=0; for t in $(TEST_BINS); do echo "== $$t"; ./$$t || fail=1; done; \
+	$(if $(T),,echo "== corpus"; sh tests/run_corpus.sh $(BUILD)/epsilon || fail=1;) exit $$fail
 
 clean:
 	rm -rf $(BUILD)

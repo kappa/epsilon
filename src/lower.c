@@ -1,4 +1,4 @@
-#include "ir.h"
+#include "lower.h"
 
 #include <stdlib.h>
 #include <string.h>

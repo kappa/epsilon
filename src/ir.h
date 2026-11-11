@@ -6,14 +6,12 @@
 #include <stdint.h>
 #include <stdio.h>
 
-#include "util.h"
 #include "diag.h"
-#include "profile.h"
-#include "ast.h"
-#include "sema.h"
 
 /* The backend-neutral program. Nothing in an IrProgram points into the AST,
-   Sema or Diag; everything it holds lives in the arena passed to lower. */
+   Sema or Diag, and this header includes no AST or Sema header: backends see
+   the IR alone.
+   Everything it holds lives in the arena passed to lower (lower.h). */
 
 typedef struct { bool is_cell; uint64_t v; } IxAtom;              /* literal, or static address whose cell is read */
 typedef struct { IxAtom a, b; char op; } Index;                   /* op: 0 (a only), '+', '-' */
@@ -48,10 +46,6 @@ typedef struct {
     uint64_t static_cells;             /* cells 1…static_cells are static; the heap starts at static_cells+1 */
     Expansion *exps; size_t nexps;     /* copied so runtime failures can print expansion notes */
 } IrProgram;
-
-/* Lowers a checked program. A check-only profile fails with P_NO_BACKEND
-   through diag_fail; the checked input is otherwise assumed valid. */
-IrProgram *lower(Arena *, Diag *, const Profile *, const Program *, const Sema *);
 
 /* One line per instruction, in the format of the plan's Task 6. */
 void ir_print(const IrProgram *, FILE *);

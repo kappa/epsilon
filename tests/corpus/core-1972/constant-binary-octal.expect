@@ -1,0 +1,5 @@
+source: KR72 p. 9
+args: run --dump x,y
+exit: 0
+stdout: x=19
+stdout: y=19

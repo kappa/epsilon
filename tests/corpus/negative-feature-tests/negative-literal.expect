@@ -1,0 +1,4 @@
+source: PE §4.1
+args: check
+exit: 1
+stderr: E_SYNTAX

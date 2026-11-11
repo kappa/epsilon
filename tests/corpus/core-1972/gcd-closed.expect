@@ -1,0 +1,4 @@
+source: KR72 pp. 26–29
+args: run --dump r
+exit: 0
+stdout: r=6

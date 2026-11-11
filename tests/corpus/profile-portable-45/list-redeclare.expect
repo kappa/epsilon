@@ -1,0 +1,5 @@
+source: KR72 p. 41
+args: run --dump p,q
+exit: 0
+stdout: p=5
+stdout: q=6
