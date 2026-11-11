@@ -4,13 +4,15 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 struct Vm {
     const IrProgram *p;
     VmOpts o;
-    uint64_t *mem;         /* cells 0…ncells-1; cell 0 is never valid */
+    uint64_t *mem;         /* cells 0…cap-1; cell 0 is never valid */
     uint8_t *def;          /* one "defined" bit per cell */
-    uint64_t ncells;
+    uint64_t cap;          /* cells held by mem and def */
+    uint64_t top;          /* cells 1…top are in use: the static cells, then the heap */
     uint32_t *stack;       /* return addresses */
     unsigned depth;
     uint64_t word_mask, arith_max;
@@ -20,9 +22,21 @@ struct Vm {
 
 static uint64_t low_bits(unsigned n) { return n >= 64 ? UINT64_MAX : ((uint64_t)1 << n) - 1; }
 
+_Noreturn static void host_oom(void) {
+    fputs("epsilon: out of host memory\n", stderr);
+    abort();
+}
+
 static void *xcalloc(size_t n, size_t size) {
     void *p = calloc(n ? n : 1, size);
-    if (!p) { fputs("epsilon: out of host memory\n", stderr); abort(); }
+    if (!p) host_oom();
+    return p;
+}
+
+static void *xrealloc(void *p, uint64_t n, size_t size) {
+    if (n > SIZE_MAX / size) host_oom();
+    p = realloc(p, (size_t)n * size);
+    if (!p) host_oom();
     return p;
 }
 
@@ -30,9 +44,6 @@ Vm *vm_new(const IrProgram *p, VmOpts o) {
     Vm *vm = xcalloc(1, sizeof *vm);
     vm->p = p;
     vm->o = o;
-    vm->ncells = p->static_cells + 1;
-    vm->mem = xcalloc((size_t)vm->ncells, sizeof *vm->mem);
-    vm->def = xcalloc((size_t)(vm->ncells + 7) / 8, 1);
     vm->stack = xcalloc(o.max_call_depth, sizeof *vm->stack);
     vm->word_mask = low_bits(p->word_bits);
     vm->arith_max = low_bits(p->arith_bits);
@@ -50,7 +61,7 @@ void vm_free(Vm *vm) {
 static bool defined(const Vm *vm, uint64_t a) { return vm->def[a / 8] >> (a % 8) & 1; }
 
 bool vm_peek(const Vm *vm, uint64_t addr, uint64_t *value) {
-    if (addr == 0 || addr >= vm->ncells || !defined(vm, addr)) return false;
+    if (addr == 0 || addr > vm->top || !defined(vm, addr)) return false;
     *value = vm->mem[addr];
     return true;
 }
@@ -66,22 +77,37 @@ static ErrCode fail(Vm *vm, ErrCode code, const char *fmt, ...) {
     return code;
 }
 
-/* Operand kinds and instructions that Task 8 (packed fields, lists,
-   addresses, allocation) adds. Lowered programs using them stop here. */
-_Noreturn static void not_implemented(const Vm *vm, const char *what) {
-    fprintf(stderr, "epsilon: vm: %s is not implemented yet (instruction %zu)\n",
-            what, (size_t)(vm->in - vm->p->instrs));
-    abort();
-}
-
 /* An IrProgram that lowering cannot produce. */
 _Noreturn static void bad_ir(const Vm *vm, const char *what) {
-    fprintf(stderr, "epsilon: vm: malformed IR: %s (instruction %zu)\n",
-            what, (size_t)(vm->in - vm->p->instrs));
+    if (vm->in)
+        fprintf(stderr, "epsilon: vm: malformed IR: %s (instruction %zu)\n", what, (size_t)(vm->in - vm->p->instrs));
+    else
+        fprintf(stderr, "epsilon: vm: malformed IR: %s\n", what);
     abort();
 }
 
-/* "'x' (cell 3)" for named storage, "cell 5" for call temporaries. */
+/* Puts n more cells in use, undefined. The limit is checked before any host
+   memory is taken; capacity grows geometrically up to cells 0…memory_words. */
+static ErrCode extend(Vm *vm, uint64_t n, const char *what) {
+    uint64_t limit = vm->o.memory_words;
+    if (n > limit - vm->top)
+        return fail(vm, R_OUT_OF_MEMORY, "%s needs %" PRIu64 " cells with %" PRIu64 " in use; the memory limit is %"
+                    PRIu64 " words", what, n, vm->top, limit);
+    uint64_t need = vm->top + n + 1;
+    if (need > vm->cap) {
+        uint64_t cap = vm->cap > limit / 2 ? limit + 1 : vm->cap * 2;
+        if (cap < need) cap = need;
+        vm->mem = xrealloc(vm->mem, cap, sizeof *vm->mem);
+        vm->def = xrealloc(vm->def, (cap + 7) / 8, 1);
+        memset(vm->def + (vm->cap + 7) / 8, 0, (size_t)((cap + 7) / 8 - (vm->cap + 7) / 8));
+        vm->cap = cap;
+    }
+    for (uint64_t a = vm->top + 1; a < need; a++) vm->def[a / 8] &= (uint8_t)~(1u << (a % 8));
+    vm->top += n;
+    return E_OK;
+}
+
+/* "'x' (cell 3)" for named storage, "cell 5" for call temporaries and the heap. */
 static const char *cell_name(const Vm *vm, uint64_t a, char *buf, size_t n) {
     const IrProgram *p = vm->p;
     if (a >= 1 && a <= p->nsyms && p->syms[a - 1].addr == a)
@@ -91,10 +117,16 @@ static const char *cell_name(const Vm *vm, uint64_t a, char *buf, size_t n) {
     return buf;
 }
 
+static ErrCode check_address(Vm *vm, uint64_t a) {
+    if (a == 0 || a > vm->top)
+        return fail(vm, R_BAD_ADDRESS, "address %" PRIu64 " is outside memory 1…%" PRIu64, a, vm->top);
+    return E_OK;
+}
+
 static ErrCode read_cell(Vm *vm, uint64_t a, uint64_t *out) {
     char name[256];
-    if (a == 0 || a >= vm->ncells)
-        return fail(vm, R_BAD_ADDRESS, "address %" PRIu64 " is outside memory 1…%" PRIu64, a, vm->ncells - 1);
+    ErrCode e;
+    if ((e = check_address(vm, a))) return e;
     if (!defined(vm, a))
         return fail(vm, R_UNINIT, "%s is read before it is assigned", cell_name(vm, a, name, sizeof name));
     *out = vm->mem[a];
@@ -102,47 +134,161 @@ static ErrCode read_cell(Vm *vm, uint64_t a, uint64_t *out) {
 }
 
 static ErrCode write_cell(Vm *vm, uint64_t a, uint64_t v) {
-    if (a == 0 || a >= vm->ncells)
-        return fail(vm, R_BAD_ADDRESS, "address %" PRIu64 " is outside memory 1…%" PRIu64, a, vm->ncells - 1);
+    ErrCode e;
+    if ((e = check_address(vm, a))) return e;
     vm->mem[a] = v;
     vm->def[a / 8] |= (uint8_t)(1u << (a % 8));
     return E_OK;
 }
 
+static ErrCode index_atom(Vm *vm, IxAtom x, uint64_t *out) {
+    if (!x.is_cell) { *out = x.v; return E_OK; }
+    return read_cell(vm, x.v, out);
+}
+
+static ErrCode eval_index(Vm *vm, const Index *ix, uint64_t *out) {
+    uint64_t a, b;
+    ErrCode e;
+    if ((e = index_atom(vm, ix->a, &a))) return e;
+    if (ix->op == 0) { *out = a; return E_OK; }
+    if ((e = index_atom(vm, ix->b, &b))) return e;
+    switch (ix->op) {
+    case '+': *out = a + b; return E_OK;
+    case '-':
+        if (a < b) return fail(vm, R_NEGATIVE, "subscript %" PRIu64 " − %" PRIu64 " is negative", a, b);
+        *out = a - b;
+        return E_OK;
+    }
+    bad_ir(vm, "unknown subscript operator");
+}
+
+/* Where an operand lives: a whole cell (width 0) or width bits of it starting at shift. */
+typedef struct { uint64_t cell; unsigned shift, width; } Place;
+
+static const Layout *layout(const Vm *vm, const Operand *o) {
+    if (o->layout >= vm->p->nlayouts) bad_ir(vm, "layout index out of range");
+    return &vm->p->layouts[o->layout];
+}
+
+static ErrCode element_number(Vm *vm, const Index *ix, uint64_t *k) {
+    ErrCode e;
+    if ((e = eval_index(vm, ix, k))) return e;
+    if (*k == 0) return fail(vm, R_INDEX_ZERO, "element number 0; elements are numbered from 1");
+    return E_OK;
+}
+
+static ErrCode select_field(Vm *vm, const Layout *l, const Index *ix, Place *pl) {
+    uint64_t f;
+    ErrCode e;
+    if ((e = eval_index(vm, ix, &f))) return e;
+    if (f == 0 || f > l->nfields)
+        return fail(vm, R_FIELD_INDEX, "field number %" PRIu64 " is outside 1…%u", f, l->nfields);
+    pl->shift = l->shift[f - 1];
+    pl->width = l->width[f - 1];
+    return E_OK;
+}
+
+/* Global constraints, element / field access: header defined → element number
+   non-zero → field number in range → cell in 1…heap top. */
+static ErrCode locate(Vm *vm, const Operand *o, Place *pl) {
+    unsigned wb = vm->p->word_bits;
+    uint64_t h, k;
+    ErrCode e;
+    *pl = (Place){ o->v, 0, 0 };
+    switch (o->kind) {
+    case OPD_CELL:
+        break;
+    case OPD_FIELD:
+        if ((e = select_field(vm, layout(vm, o), &o->ix, pl))) return e;
+        break;
+    case OPD_ELEM: {
+        unsigned w = o->layout;
+        if (w == 0 || w > wb) bad_ir(vm, "element width outside 1…word size");
+        unsigned per = wb / w;
+        if ((e = read_cell(vm, o->v, &h)) || (e = element_number(vm, &o->ix, &k))) return e;
+        pl->cell = h + (k - 1) / per;
+        pl->shift = wb - (unsigned)((k - 1) % per + 1) * w;
+        pl->width = w;
+        break;
+    }
+    case OPD_WCELL: case OPD_WFIELD:
+        if ((e = read_cell(vm, o->v, &h)) || (e = element_number(vm, &o->ix, &k))) return e;
+        if (o->kind == OPD_WFIELD && (e = select_field(vm, layout(vm, o), &o->ix2, pl))) return e;
+        pl->cell = h + k - 1;
+        break;
+    case OPD_NONE: case OPD_IMM:
+        bad_ir(vm, "operand is not storage");
+    }
+    return check_address(vm, pl->cell);
+}
+
 static ErrCode read_opd(Vm *vm, const Operand *o, uint64_t *out) {
-    switch (o->kind) {
-    case OPD_IMM:  *out = o->v; return E_OK;
-    case OPD_CELL: return read_cell(vm, o->v, out);
-    case OPD_FIELD: case OPD_ELEM: case OPD_WCELL: case OPD_WFIELD:
-        not_implemented(vm, "reading a field, element or word-list operand");
-    case OPD_NONE: break;
-    }
-    bad_ir(vm, "operand without a kind");
+    Place pl;
+    ErrCode e;
+    if (o->kind == OPD_IMM) { *out = o->v; return E_OK; }
+    if ((e = locate(vm, o, &pl)) || (e = read_cell(vm, pl.cell, out))) return e;
+    if (pl.width) *out = *out >> pl.shift & low_bits(pl.width);
+    return E_OK;
 }
 
+/* Writing part of an undefined cell defines it with the other bits zero. */
 static ErrCode write_opd(Vm *vm, const Operand *o, uint64_t v) {
-    switch (o->kind) {
-    case OPD_CELL: return write_cell(vm, o->v, v);
-    case OPD_FIELD: case OPD_ELEM: case OPD_WCELL: case OPD_WFIELD:
-        not_implemented(vm, "writing a field, element or word-list operand");
-    case OPD_NONE: case OPD_IMM: break;
-    }
-    bad_ir(vm, "destination is not storage");
+    char name[256];
+    Place pl;
+    ErrCode e;
+    if (o->kind == OPD_IMM) bad_ir(vm, "destination is not storage");
+    if ((e = locate(vm, o, &pl))) return e;
+    if (!pl.width) return write_cell(vm, pl.cell, v);
+    uint64_t mask = low_bits(pl.width);
+    if (v > mask)
+        return fail(vm, R_FIELD_OVERFLOW, "value %" PRIu64 " does not fit in a %u-bit field of %s", v, pl.width,
+                    cell_name(vm, pl.cell, name, sizeof name));
+    uint64_t old = defined(vm, pl.cell) ? vm->mem[pl.cell] : 0;
+    return write_cell(vm, pl.cell, (old & ~(mask << pl.shift)) | v << pl.shift);
 }
 
-static const char *arith_sign(char op) {
+/* ↑: the static address of a scalar or word, otherwise the computed cell; its contents need not be defined. */
+static ErrCode address_of(Vm *vm, const Operand *o, uint64_t *out) {
+    Place pl;
+    ErrCode e;
+    if (o->kind == OPD_CELL || o->kind == OPD_FIELD) { *out = o->v; return E_OK; }
+    if ((e = locate(vm, o, &pl))) return e;
+    *out = pl.cell;
+    return E_OK;
+}
+
+/* A list declaration: ⌈len / ⌊word_bits/width⌋⌉ fresh cells (len cells for a word list); none ⇒ header := 0. */
+static ErrCode allocate(Vm *vm, const Instr *in) {
+    uint64_t len, cells;
+    ErrCode e;
+    if ((e = read_opd(vm, &in->a, &len))) return e;
+    if (in->aux) {
+        if (in->aux > vm->p->word_bits) bad_ir(vm, "element width above the word size");
+        uint64_t per = vm->p->word_bits / in->aux;
+        cells = len / per + (len % per != 0);
+    } else {
+        cells = len;
+    }
+    if (cells == 0) return write_opd(vm, &in->dst, 0);
+    uint64_t first = vm->top + 1;
+    if ((e = extend(vm, cells, "the list declaration"))) return e;
+    return write_opd(vm, &in->dst, first);
+}
+
+static const char *arith_sign(const Vm *vm, char op) {
     switch (op) {
     case '+': return "+";
     case '-': return "−";
     case '*': return "×";
-    default:  return "/";
+    case '/': return "/";
     }
+    bad_ir(vm, "unknown arithmetic operator");
 }
 
 /* portable-45: both operands and the result of + − × / lie in 0…2^arith_bits−1. */
 static ErrCode arith(Vm *vm, char op, uint64_t a, uint64_t b, uint64_t *r) {
     uint64_t max = vm->arith_max;
-    const char *s = arith_sign(op);
+    const char *s = arith_sign(vm, op);
     if (a > max || b > max)
         return fail(vm, R_ARITH_RANGE, "operand %" PRIu64 " of %" PRIu64 " %s %" PRIu64
                     " exceeds the arithmetic range 0…%" PRIu64, a > max ? a : b, a, s, b, max);
@@ -161,11 +307,12 @@ static ErrCode arith(Vm *vm, char op, uint64_t a, uint64_t b, uint64_t *r) {
             return fail(vm, R_ARITH_RANGE, "%" PRIu64 " × %" PRIu64 " exceeds the arithmetic range 0…%" PRIu64, a, b, max);
         *r = a * b;
         return E_OK;
-    default:
+    case '/':
         if (b == 0) return fail(vm, R_DIV_ZERO, "%" PRIu64 " / 0: division by zero", a);
         *r = a / b;
         return E_OK;
     }
+    bad_ir(vm, "unknown arithmetic operator");
 }
 
 static ErrCode binary(Vm *vm, char op, uint64_t a, uint64_t b, uint64_t *r) {
@@ -177,15 +324,16 @@ static ErrCode binary(Vm *vm, char op, uint64_t a, uint64_t b, uint64_t *r) {
     }
 }
 
-static bool compare(char rel, uint64_t a, uint64_t b) {
+static bool compare(const Vm *vm, char rel, uint64_t a, uint64_t b) {
     switch (rel) {
     case '<': return a < b;
     case '>': return a > b;
     case '=': return a == b;
     case 'n': return a != b;
     case 'l': return a <= b;
-    default:  return a >= b;      /* 'g' */
+    case 'g': return a >= b;
     }
+    bad_ir(vm, "unknown comparison");
 }
 
 /* portable-45 ∈: the value has no bits above the pattern and its masked bits lie in lo…hi. */
@@ -216,13 +364,13 @@ static int step(Vm *vm, uint32_t *pc) {
         return write_opd(vm, &in->dst, in->aux >= vm->p->word_bits ? 0 : (a << in->aux) & vm->word_mask);
     case I_SHR:
         if ((e = read_opd(vm, &in->a, &a))) return e;
-        return write_opd(vm, &in->dst, in->aux >= 64 ? 0 : a >> in->aux);
+        return write_opd(vm, &in->dst, in->aux >= vm->p->word_bits ? 0 : a >> in->aux);
     case I_JUMP:
         *pc = in->target;
         return E_OK;
     case I_BR:
         if ((e = read_opd(vm, &in->a, &a)) || (e = read_opd(vm, &in->b, &b))) return e;
-        if (compare(in->sub, a, b)) *pc = in->target;
+        if (compare(vm, in->sub, a, b)) *pc = in->target;
         return E_OK;
     case I_BR_IN:
         if ((e = read_opd(vm, &in->a, &a))) return e;
@@ -247,9 +395,10 @@ static int step(Vm *vm, uint32_t *pc) {
             return fail(vm, R_FELL_OFF_END, "execution reached the end of the program without 'стоп'");
         return fail(vm, (ErrCode)in->aux, "trap %s", err_name((ErrCode)in->aux));
     case I_ADDR:
-        not_implemented(vm, "address-of (↑)");
+        if ((e = address_of(vm, &in->a, &a))) return e;
+        return write_opd(vm, &in->dst, a);
     case I_ALLOC:
-        not_implemented(vm, "list allocation");
+        return allocate(vm, in);
     }
     bad_ir(vm, "unknown opcode");
 }
@@ -260,11 +409,12 @@ ErrCode vm_run(Vm *vm, Diag *d) {
     uint32_t pc = 0;
     vm->d = d;
     vm->depth = 0;
-    vm->in = p->instrs;
+    vm->in = NULL;
     if (p->ninstrs == 0) bad_ir(vm, "no instructions");
-    if (p->static_cells > vm->o.memory_words)
-        return fail(vm, R_OUT_OF_MEMORY, "the program needs %" PRIu64 " static cells; the memory limit is %" PRIu64
-                    " words", p->static_cells, vm->o.memory_words);
+    vm->in = p->instrs;
+    vm->top = 0;
+    ErrCode e = extend(vm, p->static_cells, "the program's static storage");
+    if (e) return e;
     for (;;) {
         if (pc >= p->ninstrs) bad_ir(vm, "control left the instruction array");
         if (vm->o.max_steps && steps == vm->o.max_steps) {
