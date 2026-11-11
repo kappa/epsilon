@@ -23,5 +23,8 @@ bool translate(Arena *a, Diag *d, const Profile *p, const char *src, size_t n,
     out->sema = sema_check(a, d, p, out->ast, out->expanded.macros, out->expanded.nmacros);
     if (upto == STAGE_SEMA) return true;
 
+    out->ir = lower(a, d, p, out->ast, out->sema);
+    if (upto == STAGE_LOWER) return true;
+
     return true;
 }

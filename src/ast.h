@@ -37,7 +37,7 @@ struct Stmt {
     Primary *args; size_t nargs;             /* ST_CALL */
     TokenVec raw;                            /* ST_MACHINE: tokens between the parentheses, no T_EOF */
 };
-typedef struct { StmtVec stmts; } Program;
+typedef struct { StmtVec stmts; SrcLoc end_loc; } Program;   /* end_loc: the final `конец` */
 
 /* LS App. A. Fails through diag_fail; strict rejects `*` as `×`. */
 Program *parse(Arena *, Diag *, const Profile *, TokenVec, bool strict);

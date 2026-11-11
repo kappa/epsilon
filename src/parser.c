@@ -407,7 +407,7 @@ Program *parse(Arena *a, Diag *d, const Profile *pr, TokenVec toks, bool strict)
     Program *prog = arena_alloc(a, sizeof *prog);
     expect(&p, T_BEGIN, "'начало'");
     parse_list(&p, &prog->stmts);
-    expect(&p, T_END, "';' or 'конец'");
+    prog->end_loc = expect(&p, T_END, "';' or 'конец'")->loc;
     expect(&p, T_STAR, "'*' after the final 'конец'");
     if (cur(&p)->kind != T_EOF)
         diag_fail(d, E_TRAILING, cur(&p)->loc, "text after 'конец*': '%s'", cur(&p)->text);

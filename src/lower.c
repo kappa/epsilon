@@ -1,0 +1,266 @@
+#include "ir.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct { const char *key; uint32_t at; } Mark;      /* label or closed-procedure entry */
+typedef struct { const char *key; uint32_t instr; } Fixup;  /* instruction whose target is key */
+
+typedef struct {
+    Arena *a; const Sema *s;
+    uint32_t *layout_of;              /* by storage ordinal: layout index of a word or word list */
+    uint64_t temp_base;               /* address of the first call temporary */
+    size_t ntemps;
+    struct { Instr *data; size_t len, cap; } code;
+    struct { Mark *data; size_t len, cap; } marks;
+    struct { Fixup *data; size_t len, cap; } fixups;
+} Lowerer;
+
+static uint64_t addr(const Symbol *s) { return 1 + (uint64_t)s->storage; }
+
+static const Symbol *sym(const Lowerer *l, const char *key) { return sema_lookup(l->s, key); }
+
+static Operand imm(uint64_t v) { return (Operand){ .kind = OPD_IMM, .v = v }; }
+static Operand cell(uint64_t a) { return (Operand){ .kind = OPD_CELL, .v = a }; }
+
+static IxAtom ix_atom(const Lowerer *l, const Atom *x) {
+    if (x->is_num) return (IxAtom){ false, x->num };
+    const Symbol *s = sym(l, x->name);
+    if (s->kind == SY_CONST) return (IxAtom){ false, s->value };
+    return (IxAtom){ true, addr(s) };
+}
+
+static Index index_of(const Lowerer *l, const IndexExpr *x) {
+    Index ix = { ix_atom(l, &x->a), { false, 0 }, 0 };
+    if (x->op != T_EOF) {
+        ix.op = x->op == T_PLUS ? '+' : '-';
+        ix.b = ix_atom(l, &x->b);
+    }
+    return ix;
+}
+
+static Operand atom_operand(const Lowerer *l, const Atom *x) {
+    IxAtom v = ix_atom(l, x);
+    return v.is_cell ? cell(v.v) : imm(v.v);
+}
+
+static Operand operand(const Lowerer *l, const Primary *x) {
+    if (x->kind == PR_NUM) return imm(x->num);
+    if (x->kind == PR_CODE) return imm(sema_code(l->s, x->name)->set.lo);   /* simple: lo is the value */
+    const Symbol *s = sym(l, x->name);
+    if (s->kind == SY_CONST) return imm(s->value);
+    Operand o = cell(addr(s));
+    if (x->nidx == 0) return o;
+    o.ix = index_of(l, &x->idx[0]);
+    if (s->kind == SY_WORD) {
+        o.kind = OPD_FIELD;
+        o.layout = l->layout_of[s->storage];
+    } else if (s->kind == SY_LIST) {
+        o.kind = OPD_ELEM;
+        o.layout = s->widths[0];
+    } else if (x->nidx == 1) {
+        o.kind = OPD_WCELL;
+    } else {
+        o.kind = OPD_WFIELD;
+        o.layout = l->layout_of[s->storage];
+        o.ix2 = index_of(l, &x->idx[1]);
+    }
+    return o;
+}
+
+static uint32_t push(Lowerer *l, Instr in) {
+    VEC_PUSH(l->a, l->code, in);
+    return (uint32_t)(l->code.len - 1);
+}
+
+static void mark(Lowerer *l, const char *key, uint32_t at) { VEC_PUSH(l->a, l->marks, (Mark){ key, at }); }
+
+/* Pushes in, whose target is resolved from key once every label is known. */
+static void push_to(Lowerer *l, Instr in, const char *key) {
+    VEC_PUSH(l->a, l->fixups, (Fixup){ key, push(l, in) });
+}
+
+static char bin_sub(TokKind k) {
+    switch (k) {
+    case T_PLUS:  return '+';
+    case T_MINUS: return '-';
+    case T_TIMES: return '*';
+    case T_SLASH: return '/';
+    case T_AND:   return '&';
+    case T_OR:    return '|';
+    default:      return '^';     /* T_XOR */
+    }
+}
+
+static char rel_sub(TokKind k) {
+    switch (k) {
+    case T_LT: return '<';
+    case T_GT: return '>';
+    case T_EQ: return '=';
+    case T_NE: return 'n';
+    case T_LE: return 'l';
+    default:   return 'g';        /* T_GE */
+    }
+}
+
+static void lower_assign(Lowerer *l, const Stmt *s) {
+    const Expr *e = &s->expr;
+    Instr in = { .loc = s->loc, .a = operand(l, &e->a) };
+    switch (e->kind) {
+    case EX_PRIM:  in.op = I_MOVE; break;
+    case EX_ADDR:  in.op = I_ADDR; break;
+    case EX_SHIFT: in.op = e->op == T_SHL ? I_SHL : I_SHR; in.aux = (uint32_t)e->count; break;
+    case EX_BIN:   in.op = I_BIN; in.sub = bin_sub(e->op); in.b = operand(l, &e->b); break;
+    }
+    in.dst = operand(l, &s->dst);
+    push(l, in);
+}
+
+static void lower_cond(Lowerer *l, const Stmt *s) {
+    Instr in = { .loc = s->loc, .a = operand(l, &s->lhs) };
+    if (s->relop == T_IN || s->relop == T_NOTIN) {
+        in.op = I_BR_IN;
+        in.sub = s->relop == T_NOTIN ? 'n' : 0;
+        in.aux = (uint32_t)(sema_code(l->s, s->rhs.name) - l->s->codes);
+    } else {
+        in.op = I_BR;
+        in.sub = rel_sub(s->relop);
+        in.b = operand(l, &s->rhs);
+    }
+    push_to(l, in, s->name);
+}
+
+/* Global constraints, closed call: every actual is evaluated before any formal
+   is assigned, through the temporaries when there are two or more. */
+static void lower_call(Lowerer *l, const Stmt *s) {
+    const Stmt *proc = sym(l, s->name)->decl;
+    size_t n = s->nargs;
+    bool via_temps = n >= 2;
+    if (via_temps && n > l->ntemps) l->ntemps = n;
+    for (size_t i = 0; via_temps && i < n; i++)
+        push(l, (Instr){ .op = I_MOVE, .loc = s->loc, .dst = cell(l->temp_base + i), .a = operand(l, &s->args[i]) });
+    for (size_t i = 0; i < n; i++) {
+        Operand actual = via_temps ? cell(l->temp_base + i) : operand(l, &s->args[i]);
+        push(l, (Instr){ .op = I_MOVE, .loc = s->loc, .dst = cell(addr(sym(l, proc->formals[i].name))), .a = actual });
+    }
+    push_to(l, (Instr){ .op = I_CALL, .loc = s->loc }, s->name);
+}
+
+static void lower_list(Lowerer *l, const StmtVec *v);
+
+static void lower_stmt(Lowerer *l, const Stmt *s) {
+    uint32_t jump;
+    switch (s->kind) {
+    case ST_EMPTY: case ST_CONST: case ST_CODE: case ST_WORD: case ST_MACHINE:
+        break;
+    case ST_ASSIGN:
+        lower_assign(l, s);
+        break;
+    case ST_GOTO:
+        push_to(l, (Instr){ .op = I_JUMP, .loc = s->loc }, s->name);
+        break;
+    case ST_COND:
+        lower_cond(l, s);
+        break;
+    case ST_STOP:
+        push(l, (Instr){ .op = I_STOP, .loc = s->loc });
+        break;
+    case ST_LIST: case ST_WORDLIST:
+        push(l, (Instr){ .op = I_ALLOC, .loc = s->loc, .dst = cell(addr(sym(l, s->name))),
+                         .a = atom_operand(l, &s->length), .aux = s->kind == ST_LIST ? s->widths[0] : 0 });
+        break;
+    case ST_PROC:
+        jump = push(l, (Instr){ .op = I_JUMP, .loc = s->loc });
+        mark(l, s->name, jump + 1);
+        lower_list(l, &s->body);
+        push(l, (Instr){ .op = I_RET, .loc = s->loc });
+        l->code.data[jump].target = (uint32_t)l->code.len;
+        break;
+    case ST_CALL:
+        lower_call(l, s);
+        break;
+    }
+}
+
+static void lower_list(Lowerer *l, const StmtVec *v) {
+    for (size_t i = 0; i < v->len; i++) {
+        const Stmt *s = &v->data[i];
+        if (s->label) mark(l, s->label, (uint32_t)l->code.len);
+        lower_stmt(l, s);
+    }
+}
+
+static int mark_cmp(const void *x, const void *y) {
+    return strcmp(((const Mark *)x)->key, ((const Mark *)y)->key);
+}
+
+static void resolve(Lowerer *l) {
+    if (!l->fixups.len) return;
+    qsort(l->marks.data, l->marks.len, sizeof *l->marks.data, mark_cmp);
+    for (size_t i = 0; i < l->fixups.len; i++) {
+        Mark want = { l->fixups.data[i].key, 0 };
+        const Mark *m = bsearch(&want, l->marks.data, l->marks.len, sizeof *l->marks.data, mark_cmp);
+        l->code.data[l->fixups.data[i].instr].target = m->at;
+    }
+}
+
+static bool has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_LIST || k == SY_WORDLIST; }
+
+/* Named storage in address order, and one layout per word or word list in declaration order. */
+static void lower_storage(Lowerer *l, IrProgram *p, unsigned word_bits) {
+    const Sema *s = l->s;
+    p->syms = arena_alloc(l->a, (s->nstorage ? s->nstorage : 1) * sizeof *p->syms);
+    p->nsyms = s->nstorage;
+    p->layouts = arena_alloc(l->a, (s->nstorage ? s->nstorage : 1) * sizeof *p->layouts);
+    l->layout_of = arena_alloc(l->a, (s->nstorage ? s->nstorage : 1) * sizeof *l->layout_of);
+    for (size_t i = 0; i < s->nsyms; i++) {
+        const Symbol *y = s->syms[i];
+        if (!has_storage(y->kind)) continue;
+        p->syms[y->storage] = (IrSym){ arena_strndup(l->a, y->key, strlen(y->key)), addr(y) };
+        if (y->kind != SY_WORD && y->kind != SY_WORDLIST) continue;
+        Layout *lay = &p->layouts[p->nlayouts];
+        unsigned sum = 0;
+        lay->nfields = y->nwidths;
+        for (unsigned j = 0; j < y->nwidths; j++) {
+            sum += y->widths[j];
+            lay->shift[j] = (uint8_t)(word_bits - sum);
+            lay->width[j] = (uint8_t)y->widths[j];
+        }
+        l->layout_of[y->storage] = (uint32_t)p->nlayouts++;
+    }
+}
+
+static void copy_tables(Arena *a, const Diag *d, const Sema *s, IrProgram *p) {
+    p->ncodesets = s->ncodes;
+    p->codesets = arena_alloc(a, (s->ncodes ? s->ncodes : 1) * sizeof *p->codesets);
+    for (size_t i = 0; i < s->ncodes; i++) {
+        const CodeSet *c = &s->codes[i].set;
+        p->codesets[i] = (IrCodeSet){ c->nbits, c->mask, c->lo, c->hi };
+    }
+    p->nexps = d->exps.len;
+    p->exps = arena_alloc(a, (d->exps.len ? d->exps.len : 1) * sizeof *p->exps);
+    for (size_t i = 0; i < d->exps.len; i++) {
+        const Expansion *e = &d->exps.data[i];
+        p->exps[i] = (Expansion){ e->call, e->macro ? arena_strndup(a, e->macro, strlen(e->macro)) : NULL };
+    }
+}
+
+IrProgram *lower(Arena *a, Diag *d, const Profile *pr, const Program *prog, const Sema *s) {
+    if (!pr->executable)
+        diag_fail(d, P_NO_BACKEND, (SrcLoc){ 1, 1, 0 },
+                  "profile '%s' is check-only; it has no backend to run the program", pr->name);
+    IrProgram *p = arena_alloc(a, sizeof *p);
+    p->profile_id = pr->id;
+    p->word_bits = pr->word_bits;
+    p->arith_bits = pr->arith_bits;
+    Lowerer l = { .a = a, .s = s, .temp_base = 1 + (uint64_t)s->nstorage };
+    lower_storage(&l, p, pr->word_bits);
+    lower_list(&l, &prog->stmts);
+    push(&l, (Instr){ .op = I_TRAP, .loc = prog->end_loc, .aux = R_FELL_OFF_END });
+    resolve(&l);
+    p->instrs = l.code.data;
+    p->ninstrs = l.code.len;
+    p->static_cells = s->nstorage + l.ntemps;
+    copy_tables(a, d, s, p);
+    return p;
+}

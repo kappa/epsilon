@@ -1,0 +1,59 @@
+#include <stdio.h>
+#include <string.h>
+
+#include "test.h"
+#include "helpers.h"
+#include "translate.h"
+#include "ir.h"
+
+#define P(body) "начало " body " конец*"
+
+static IrProgram *L(const char *body) {
+    static Arena *a; if (!a) a = arena_new();
+    static Diag d; static Translation t; char *src = arena_alloc(a, strlen(body) + 64);
+    sprintf(src, "начало %s конец*", body);
+    return translate(a, &d, profile_find("portable-45"), src, strlen(src), false, STAGE_LOWER, &t) ? t.ir : NULL;
+}
+TEST(example_7_12) {
+    IrProgram *p = L("i:=0; s:=0; М1: i:=i+1; s:=s+i; i<10? да М1; стоп");
+    CHECK(p->ninstrs == 7 && p->static_cells == 2);
+    CHECK_STR(p->syms[0].name, "i"); CHECK(p->syms[0].addr == 1 && p->syms[1].addr == 2);
+    CHECK(p->instrs[2].op == I_BIN && p->instrs[2].sub == '+' && p->instrs[2].dst.v == 1 && p->instrs[2].b.kind == OPD_IMM);
+    CHECK(p->instrs[4].op == I_BR && p->instrs[4].sub == '<' && p->instrs[4].target == 2);
+    CHECK(p->instrs[5].op == I_STOP && p->instrs[6].op == I_TRAP && p->instrs[6].aux == R_FELL_OFF_END);
+}
+TEST(layout_and_fields) {
+    IrProgram *p = L("слово A[3:6:13:20]; A[4]:=1");
+    CHECK(p->layouts[0].nfields == 4 && p->layouts[0].shift[0] == 42 && p->layouts[0].shift[3] == 3 && p->layouts[0].width[2] == 13);
+    CHECK(p->instrs[0].dst.kind == OPD_FIELD && !p->instrs[0].dst.ix.a.is_cell && p->instrs[0].dst.ix.a.v == 4);
+}
+TEST(lists) {
+    IrProgram *p = L("список A[n×9]; A[k+1]:=7; список слов W[3×5:5]; x:=W[2,1]");
+    CHECK(p->instrs[0].op == I_ALLOC && p->instrs[0].aux == 9 && p->instrs[0].a.kind == OPD_CELL);
+    CHECK(p->instrs[1].dst.kind == OPD_ELEM && p->instrs[1].dst.layout == 9 && p->instrs[1].dst.ix.op == '+' && p->instrs[1].dst.ix.a.is_cell);
+    CHECK(p->instrs[2].op == I_ALLOC && p->instrs[2].aux == 0 && p->instrs[3].a.kind == OPD_WFIELD);
+}
+TEST(procedures) {
+    IrProgram *p = L("замкнутая процедура П(a,b); начало конец; П(x,5); стоп");
+    /* 0 jump->2, 1 ret, 2 t1←x, 3 t2←5, 4 a←t1, 5 b←t2, 6 call->1, 7 stop, 8 trap */
+    CHECK(p->instrs[0].op == I_JUMP && p->instrs[0].target == 2 && p->instrs[1].op == I_RET);
+    CHECK(p->instrs[6].op == I_CALL && p->instrs[6].target == 1 && p->static_cells == 5);
+    CHECK(p->instrs[2].dst.v == 4 && p->instrs[4].a.v == 4 && p->instrs[4].dst.v == 1);
+}
+TEST(codes_and_print) {
+    IrProgram *p = L("код 'пм'=10**; x:=9; x∉'пм'? да Д; Д: стоп");
+    CHECK(p->codesets[0].mask == 12 && p->instrs[1].op == I_BR_IN && p->instrs[1].sub == 'n' && p->instrs[1].target == 2);
+    char buf[64] = {0}; FILE *f = tmpfile(); ir_print(p, f); rewind(f); fgets(buf, sizeof buf, f); fclose(f);
+    CHECK_STR(buf, "0000 move @1 <- #9\n");
+}
+TEST(check_only_profile) { CHECK(t_err(P("стоп"), "m220", STAGE_LOWER) == P_NO_BACKEND); }
+
+int main(void) {
+    RUN(example_7_12);
+    RUN(layout_and_fields);
+    RUN(lists);
+    RUN(procedures);
+    RUN(codes_and_print);
+    RUN(check_only_profile);
+    return t_summary();
+}
