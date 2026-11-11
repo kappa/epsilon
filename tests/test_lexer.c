@@ -1,0 +1,46 @@
+#include "test.h"
+#include "helpers.h"
+#include "translate.h"
+
+#define P(body) "начало " body " конец*"
+
+TEST(basic)    { CHECK_STR(t_kinds(P("A:=1; стоп"), false), "BEGIN NAME ASSIGN NUMBER SEMI STOP END STAR"); }
+TEST(names)    { CHECK_STR(t_kinds("2М Σ1 012 'плюсы и минусы' списки слов", false), "PNAME NAME NUMBER QUOTED LIST WORDS_OF"); }
+TEST(unicode_ops) {
+    CHECK_STR(t_kinds("+ − × / & ∨ ⊕ ← → ↑ < ≤ > ≥ = ≠ ∈ ∉ ? :", true),
+              "PLUS MINUS TIMES SLASH AND OR XOR SHL SHR UP LT LE GT GE EQ NE IN NOTIN QUESTION COLON");
+}
+TEST(aliases) {
+    CHECK_STR(t_kinds("- | ^ << >> @ <= >= != ~ !~ *", false), "MINUS OR XOR SHL SHR UP LE GE NE IN NOTIN STAR");
+    CHECK_STR(t_kinds("a-b", true), "E_ALIAS_IN_STRICT");
+}
+TEST(annotation) {
+    CHECK_STR(t_kinds("замкнутая процедура НОД(a,b); делитель: 100% #! 'x; начало конец", false),
+              "CLOSED PROC NAME LPAREN NAME COMMA NAME RPAREN SEMI BEGIN END");
+    CHECK_STR(t_kinds("замкнутая процедура Р; текст без конца", false), "E_SYNTAX");
+}
+TEST(no_comments) { CHECK_STR(t_kinds("// x", false), "SLASH SLASH NAME"); CHECK_STR(t_kinds("# x", false), "E_BAD_CHAR"); }
+TEST(damaged_input) {
+    CHECK_STR(t_kinds("\xEF\xBB\xBF" "стоп\r\n", false), "STOP");
+    CHECK_STR(t_kinds("x:=\xff", false), "E_BAD_UTF8");
+    CHECK_STR(t_kinds("'abc", false), "E_UNTERMINATED_QUOTE");
+    CHECK(t_err("стоп\n  $", "portable-45", STAGE_LEX) == E_BAD_CHAR);
+    CHECK(t_loc().line == 2 && t_loc().col == 3);
+}
+TEST(nul_byte) {    /* cannot go through the C-string helpers */
+    Arena *a = arena_new(); Diag d = {0}; Translation t;
+    CHECK(!translate(a, &d, profile_find("portable-45"), "x\0y", 3, false, STAGE_LEX, &t) && d.code == E_BAD_CHAR);
+    arena_free(a);
+}
+
+int main(void) {
+    RUN(basic);
+    RUN(names);
+    RUN(unicode_ops);
+    RUN(aliases);
+    RUN(annotation);
+    RUN(no_comments);
+    RUN(damaged_input);
+    RUN(nul_byte);
+    return t_summary();
+}

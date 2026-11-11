@@ -1,0 +1,19 @@
+#include "translate.h"
+
+enum { SOURCE_MAX = 16u * 1024 * 1024 };
+
+bool translate(Arena *a, Diag *d, const Profile *p, const char *src, size_t n,
+               bool strict, Stage upto, Translation *out) {
+    (void)p;
+    *out = (Translation){0};
+    if (setjmp(d->jb)) return false;
+
+    if (n > SOURCE_MAX)
+        diag_fail(d, E_SOURCE_TOO_BIG, (SrcLoc){1, 1, 0},
+                  "source is %zu bytes; the limit is %u", n, (unsigned)SOURCE_MAX);
+
+    out->tokens = lex(a, d, src, n, strict);
+    if (upto == STAGE_LEX) return true;
+
+    return true;
+}
