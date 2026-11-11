@@ -59,11 +59,22 @@ TEST(profile_m220) {
 TEST(machine_commands) {
     CHECK(S("Ма:(50,2500,0,0); Ма:=Ма+a", "m220") == E_OK);                                   /* KR72 p. 37 */
     CHECK(S("Ма:(50,2500,0,0)", PO) == P_MACHINE_COMMAND);
+    CHECK(S("Ма:(50,2500,0,0); список A[4×9]; x:=A[Ма]", "m220") == E_KIND);
 }
 TEST(confusable_warning) {
     Arena *a = arena_new(); Diag d = {0}; Translation t;
     const char *src = "начало список А[4×9]; A:=1 конец*";      /* Cyrillic А, then Latin A */
     CHECK(translate(a, &d, profile_find(PO), src, strlen(src), false, STAGE_SEMA, &t) && d.warnings == 1);
+    arena_free(a);
+}
+
+TEST(storage_order) {
+    Arena *a = arena_new(); Diag d = {0}; Translation t;
+    const char *src = "начало список z[n×9]; z[i]:=a+b; замкнутая процедура П(f,g); начало h:=f конец; П(z,q) конец*";
+    static const char *const names[] = { "z", "n", "i", "a", "b", "f", "g", "h", "q" };
+    CHECK(translate(a, &d, profile_find(PO), src, strlen(src), false, STAGE_SEMA, &t));
+    for (unsigned i = 0; t.sema && i < sizeof names / sizeof *names; i++)
+        CHECK(sema_lookup(t.sema, names[i]) && sema_lookup(t.sema, names[i])->storage == i);
     arena_free(a);
 }
 
@@ -76,5 +87,6 @@ int main(void) {
     RUN(profile_m220);
     RUN(machine_commands);
     RUN(confusable_warning);
+    RUN(storage_order);
     return t_summary();
 }

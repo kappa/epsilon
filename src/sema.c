@@ -147,14 +147,20 @@ static Symbol *value_name(Checker *c, const char *key, SrcLoc loc) {
     return s;
 }
 
-/* Scalar, constant, unsubscripted word, or a label allowed as data. */
-static bool scalar_like(const Symbol *s) { return s->kind != SY_LIST && s->kind != SY_WORDLIST; }
+/* LS: a subscript atom is a scalar, a constant or an unsubscripted word; a list
+   length may also be a label allowed as data. */
+static bool atom_kind_ok(const Symbol *s, bool subscript) {
+    if (s->kind == SY_SCALAR || s->kind == SY_CONST || s->kind == SY_WORD) return true;
+    return !subscript && s->kind == SY_LABEL;
+}
 
 /* A subscript or list-length atom. Returns true with *v set if its value is static. */
-static bool check_atom(Checker *c, const Atom *x, const char *what, uint64_t *v) {
+static bool check_atom(Checker *c, const Atom *x, bool subscript, uint64_t *v) {
     if (x->is_num) { *v = x->num; return true; }
     Symbol *s = value_name(c, x->name, x->loc);
-    if (!scalar_like(s)) diag_fail(c->d, E_KIND, x->loc, "%s '%s' cannot be a %s", kind_word(s->kind), x->name, what);
+    if (!atom_kind_ok(s, subscript))
+        diag_fail(c->d, E_KIND, x->loc, "%s '%s' cannot be a %s", kind_word(s->kind), x->name,
+                  subscript ? "subscript" : "list length");
     *v = s->value;
     return s->kind == SY_CONST;
 }
@@ -176,8 +182,8 @@ static void check_ref(Checker *c, const Primary *x, bool dest) {
         if (ix->op != T_EOF && !c->p->index_sum)
             diag_fail(c->d, P_INDEX_FORM, ix->a.loc, "this profile allows only a single number or name as a subscript");
         uint64_t v;
-        bool known = check_atom(c, &ix->a, "subscript", &v);
-        if (ix->op != T_EOF) check_atom(c, &ix->b, "subscript", &(uint64_t){0});
+        bool known = check_atom(c, &ix->a, true, &v);
+        if (ix->op != T_EOF) check_atom(c, &ix->b, true, &(uint64_t){0});
         else if (i == field && known && (v < 1 || v > s->nwidths))
             diag_fail(c->d, E_FIELD_INDEX, ix->a.loc, "field %" PRIu64 " of '%s' does not exist; it has fields 1 to %u",
                       v, x->name, s->nwidths);
@@ -296,7 +302,7 @@ static void check_stmt(Checker *c, const Stmt *s) {
         /* fall through */
     case ST_LIST:
         sym = declare(c, s->name, s->name_loc, s->kind == ST_LIST ? SY_LIST : SY_WORDLIST, false);
-        check_atom(c, &s->length, "list length", &v);
+        check_atom(c, &s->length, false, &v);
         check_widths(c, s, sym, s->kind == ST_WORDLIST);
         break;
     case ST_PROC:
