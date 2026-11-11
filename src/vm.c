@@ -12,7 +12,7 @@ struct Vm {
     const IrProgram *p;
     VmOpts o;
     uint64_t *mem;         /* cells 0…cap-1; cell 0 is never valid */
-    uint8_t *def;          /* one "defined" bit per cell */
+    uint64_t *def;         /* per cell: mask of the bits that have been assigned */
     uint64_t cap;          /* cells held by mem and def */
     uint64_t top;          /* cells 1…top are in use: the static cells, then the heap */
     Frame *stack;          /* return stack */
@@ -53,7 +53,8 @@ void vm_free(Vm *vm) {
     free(vm);
 }
 
-static bool defined(const Vm *vm, uint64_t a) { return vm->def[a / 8] >> (a % 8) & 1; }
+/* A cell counts as defined, for whole-word reads and vm_peek, if any bit of it is. */
+static bool defined(const Vm *vm, uint64_t a) { return vm->def[a] != 0; }
 
 bool vm_peek(const Vm *vm, uint64_t addr, uint64_t *value) {
     if (addr == 0 || addr > vm->top || !defined(vm, addr)) return false;
@@ -88,10 +89,10 @@ static bool grow(Vm *vm, uint64_t cap) {
     uint64_t *mem = realloc(vm->mem, (size_t)cap * sizeof *mem);
     if (!mem) return false;
     vm->mem = mem;
-    uint8_t *def = realloc(vm->def, (size_t)((cap + 7) / 8));
+    uint64_t *def = realloc(vm->def, (size_t)cap * sizeof *def);
     if (!def) return false;
     vm->def = def;
-    memset(vm->def + (vm->cap + 7) / 8, 0, (size_t)((cap + 7) / 8 - (vm->cap + 7) / 8));
+    memset(vm->def + vm->cap, 0, (size_t)(cap - vm->cap) * sizeof *def);
     vm->cap = cap;
     return true;
 }
@@ -112,7 +113,7 @@ static ErrCode extend(Vm *vm, uint64_t n, const char *what) {
             return fail(vm, R_OUT_OF_MEMORY, "%s needs %" PRIu64 " cells with %" PRIu64
                         " in use; the host cannot provide that much memory", what, n, vm->top);
     }
-    for (uint64_t a = vm->top + 1; a < need; a++) vm->def[a / 8] &= (uint8_t)~(1u << (a % 8));
+    for (uint64_t a = vm->top + 1; a < need; a++) vm->def[a] = 0;
     vm->top += n;
     return E_OK;
 }
@@ -133,6 +134,7 @@ static ErrCode check_address(Vm *vm, uint64_t a) {
     return E_OK;
 }
 
+/* A whole-word read: some bit must be defined; undefined bits read as zero. */
 static ErrCode read_cell(Vm *vm, uint64_t a, uint64_t *out) {
     char name[256];
     ErrCode e;
@@ -147,7 +149,7 @@ static ErrCode write_cell(Vm *vm, uint64_t a, uint64_t v) {
     ErrCode e;
     if ((e = check_address(vm, a))) return e;
     vm->mem[a] = v;
-    vm->def[a / 8] |= (uint8_t)(1u << (a % 8));
+    vm->def[a] = vm->word_mask;
     return E_OK;
 }
 
@@ -232,16 +234,23 @@ static ErrCode locate(Vm *vm, const Operand *o, Place *pl) {
     return check_address(vm, pl->cell);
 }
 
+/* A read narrower than the word needs all of its bits defined. */
 static ErrCode read_opd(Vm *vm, const Operand *o, uint64_t *out) {
+    char name[256];
     Place pl;
     ErrCode e;
     if (o->kind == OPD_IMM) { *out = o->v; return E_OK; }
-    if ((e = locate(vm, o, &pl)) || (e = read_cell(vm, pl.cell, out))) return e;
-    if (pl.width) *out = *out >> pl.shift & low_bits(pl.width);
+    if ((e = locate(vm, o, &pl))) return e;
+    if (!pl.width || pl.width >= vm->p->word_bits) return read_cell(vm, pl.cell, out);
+    uint64_t mask = low_bits(pl.width);
+    if ((vm->def[pl.cell] >> pl.shift & mask) != mask)
+        return fail(vm, R_UNINIT, "bits %u…%u of %s are read before they are all assigned", pl.shift,
+                    pl.shift + pl.width - 1, cell_name(vm, pl.cell, name, sizeof name));
+    *out = vm->mem[pl.cell] >> pl.shift & mask;
     return E_OK;
 }
 
-/* Writing part of an undefined cell defines it with the other bits zero. */
+/* Writing part of a cell defines only those bits; undefined bits stay zero in mem. */
 static ErrCode write_opd(Vm *vm, const Operand *o, uint64_t v) {
     char name[256];
     Place pl;
@@ -253,8 +262,10 @@ static ErrCode write_opd(Vm *vm, const Operand *o, uint64_t v) {
     if (v > mask)
         return fail(vm, R_FIELD_OVERFLOW, "value %" PRIu64 " does not fit in a %u-bit field of %s", v, pl.width,
                     cell_name(vm, pl.cell, name, sizeof name));
-    uint64_t old = defined(vm, pl.cell) ? vm->mem[pl.cell] : 0;
-    return write_cell(vm, pl.cell, (old & ~(mask << pl.shift)) | v << pl.shift);
+    uint64_t bits = mask << pl.shift;
+    vm->mem[pl.cell] = (vm->mem[pl.cell] & vm->def[pl.cell] & ~bits) | v << pl.shift;
+    vm->def[pl.cell] |= bits;
+    return E_OK;
 }
 
 /* ↑: the static address of a scalar or word, otherwise the computed cell; its contents need not be defined. */

@@ -41,6 +41,12 @@ TEST(storage_failures) {
     CHECK(t_run(P("список A[4×9]; i:=1; j:=2; A[i−j]:=1; стоп"), "", v) == R_NEGATIVE);
     CHECK(t_run_with(P("список A[1000×45]; стоп"), (VmOpts){ 64, 0, 1024 }, "", v) == R_OUT_OF_MEMORY);
 }
+TEST(definedness_per_bit) {                                     /* LS §6.1 */
+    CHECK(t_run(P("список A[10×9]; A[1]:=1; x:=A[2]; стоп"), "", v) == R_UNINIT);
+    CHECK(t_run(P("слово W[3:6]; W[1]:=1; x:=W[2]; стоп"), "", v) == R_UNINIT);
+    CHECK(t_run(P("слово W[3:6]; W[1]:=1; W[2]:=2; x:=W[2]; стоп"), "x", v) == E_OK);
+    CHECK_U64(v[0], 2);
+}
 TEST(failure_location) {
     CHECK(t_run("начало\n x:=1;\n y:=x−5;\n стоп\nконец*", "", v) == R_NEGATIVE);
     CHECK(t_loc().line == 3);
@@ -55,6 +61,7 @@ int main(void) {
     RUN(fictitious_header_aliases);
     RUN(word_lists);
     RUN(storage_failures);
+    RUN(definedness_per_bit);
     RUN(failure_location);
     return t_summary();
 }
