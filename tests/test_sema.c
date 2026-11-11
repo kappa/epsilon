@@ -1,0 +1,80 @@
+#include <stdio.h>
+#include <string.h>
+
+#include "test.h"
+#include "helpers.h"
+#include "translate.h"
+
+static ErrCode S(const char *body, const char *profile) {
+    char src[512]; snprintf(src, sizeof src, "начало %s конец*", body);
+    return t_err(src, profile, STAGE_SEMA);
+}
+#define PO "portable-45"
+TEST(names) {
+    CHECK(S("слово A[3]; слово A[4]", PO) == E_DUP_NAME);
+    CHECK(S("L: x:=1; L: стоп", PO) == E_DUP_NAME);
+    CHECK(S("x:=1; слово x[3]", PO) == E_USE_BEFORE_DECL);
+    CHECK(S("x:=1; x: стоп", PO) == P_LABEL_AS_DATA);
+    CHECK(S("на Нет", PO) == E_UNDEF_LABEL);
+    CHECK(S("Ьx:=1", PO) == E_RESERVED_NAME);
+    CHECK(S("Ъx:=1", PO) == E_OK);
+    CHECK(S("на 2М; 2М: стоп", PO) == E_OK);
+}
+TEST(declared_before_use) {
+    CHECK(S("x∈'к'? да L; L: стоп", PO) == E_UNDECLARED);
+    CHECK(S("ТЕКСТ(x)", PO) == E_UNDECLARED);
+    CHECK(S("П; замкнутая процедура П; начало конец", PO) == E_UNDECLARED);
+}
+TEST(kinds) {
+    CHECK(S("константа c=101; c:=1", PO) == E_KIND);
+    CHECK(S("x:=1; y:=x[2]", PO) == E_KIND);
+    CHECK(S("код 'м'=10**; x:='м'", PO) == E_KIND);
+    CHECK(S("код '+'=1010; x:='+'", PO) == E_OK);
+    CHECK(S("x:=↑5", PO) == E_KIND);
+    CHECK(S("константа c=1; замкнутая процедура П(c); начало конец", PO) == E_KIND);
+}
+TEST(layouts) {
+    CHECK(S("слово A[3:6:13:20]", PO) == E_OK);
+    CHECK(S("слово A[40:6]", PO) == E_WIDTH);
+    CHECK(S("слово A[0:3]", PO) == E_WIDTH);
+    CHECK(S("список A[5×46]", PO) == E_WIDTH);
+    CHECK(S("слово A[3:6]; x:=A[3]", PO) == E_FIELD_INDEX);
+    CHECK(S("x:=x←46", PO) == E_SHIFT_COUNT);
+}
+TEST(procedures) {
+    CHECK(S("замкнутая процедура П(a,b); начало конец; П(1)", PO) == E_ARITY);
+    CHECK(S("замкнутая процедура П(a,a); начало конец", PO) == E_DUP_NAME);
+    CHECK(S("список Ф[0×7]; замкнутая процедура П(Ф); начало конец", PO) == E_OK);
+}
+TEST(profile_m220) {
+    CHECK(S("список A[4×9]; x:=A[K+1]", "m220") == P_INDEX_FORM);
+    CHECK(S("список A[4×9]; x:=A[K+1]", PO) == E_OK);
+    CHECK(S("список Ф[0×7]; замкнутая процедура П(Ф); начало конец", "m220") == P_FORMAL);   /* KR72 p. 30 */
+    CHECK(S("список слов L[4×3:6]", "m220") == P_WORD_LIST);
+    CHECK(S("список слов L[4×3:6]", "minsk22") == E_OK);
+    CHECK(S("Выборка1:=1; слово Выборка2[3]", "m220") == E_USE_BEFORE_DECL);                 /* 5 significant chars */
+    CHECK(S("Выборка1:=1; слово Выборка2[3]", PO) == E_OK);
+    CHECK(S("12345А: стоп", "m220") == E_BAD_NAME);
+}
+TEST(machine_commands) {
+    CHECK(S("Ма:(50,2500,0,0); Ма:=Ма+a", "m220") == E_OK);                                   /* KR72 p. 37 */
+    CHECK(S("Ма:(50,2500,0,0)", PO) == P_MACHINE_COMMAND);
+}
+TEST(confusable_warning) {
+    Arena *a = arena_new(); Diag d = {0}; Translation t;
+    const char *src = "начало список А[4×9]; A:=1 конец*";      /* Cyrillic А, then Latin A */
+    CHECK(translate(a, &d, profile_find(PO), src, strlen(src), false, STAGE_SEMA, &t) && d.warnings == 1);
+    arena_free(a);
+}
+
+int main(void) {
+    RUN(names);
+    RUN(declared_before_use);
+    RUN(kinds);
+    RUN(layouts);
+    RUN(procedures);
+    RUN(profile_m220);
+    RUN(machine_commands);
+    RUN(confusable_warning);
+    return t_summary();
+}

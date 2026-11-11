@@ -20,5 +20,8 @@ bool translate(Arena *a, Diag *d, const Profile *p, const char *src, size_t n,
     out->ast = parse(a, d, p, out->expanded.tokens, strict);
     if (upto == STAGE_PARSE) return true;
 
+    out->sema = sema_check(a, d, p, out->ast, out->expanded.macros, out->expanded.nmacros);
+    if (upto == STAGE_SEMA) return true;
+
     return true;
 }

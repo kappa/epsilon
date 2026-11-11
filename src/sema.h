@@ -1,0 +1,32 @@
+#ifndef EPSILON_SEMA_H
+#define EPSILON_SEMA_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "util.h"
+#include "diag.h"
+#include "profile.h"
+#include "expand.h"
+#include "ast.h"
+
+typedef enum { SY_SCALAR, SY_CONST, SY_WORD, SY_LIST, SY_WORDLIST, SY_LABEL, SY_CLOSED, SY_OPEN } SymKind;
+typedef struct {
+    const char *key; SymKind kind; SrcLoc loc;
+    uint32_t storage;                    /* SCALAR, WORD, LIST, WORDLIST: 0-based ordinal in creation order */
+    uint64_t value;                      /* SY_CONST */
+    unsigned nwidths, widths[48];        /* WORD, WORDLIST fields; LIST: widths[0] */
+    const Stmt *decl;                    /* SY_CLOSED: its ST_PROC; SY_LABEL: the labelled statement */
+} Symbol;
+typedef struct { const char *key; CodeSet set; } CodeSym;
+typedef struct { Symbol **syms; size_t nsyms; CodeSym *codes; size_t ncodes; uint32_t nstorage; } Sema;
+
+/* LS §2.3: value names, labels and procedure names share one namespace; code
+   names have their own. syms is in creation order: macros, labels, then the
+   textual walk (destination before right-hand side, formals at their
+   description). Fails through diag_fail; W_CONFUSABLE goes to diag_warn. */
+Sema *sema_check(Arena *, Diag *, const Profile *, const Program *, const MacroName *, size_t nmacros);
+const Symbol  *sema_lookup(const Sema *, const char *key);   /* NULL if absent */
+const CodeSym *sema_code(const Sema *, const char *key);     /* NULL if absent */
+
+#endif

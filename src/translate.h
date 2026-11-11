@@ -10,11 +10,12 @@
 #include "token.h"
 #include "expand.h"
 #include "ast.h"
+#include "sema.h"
 
 /* Stages in pipeline order; translate stops after `upto`. */
-typedef enum { STAGE_LEX, STAGE_EXPAND, STAGE_PARSE } Stage;
+typedef enum { STAGE_LEX, STAGE_EXPAND, STAGE_PARSE, STAGE_SEMA } Stage;
 
-typedef struct { TokenVec tokens; Expanded expanded; Program *ast; } Translation;
+typedef struct { TokenVec tokens; Expanded expanded; Program *ast; Sema *sema; } Translation;
 
 /* Owns the setjmp; false => d->code is set. All results live in the arena. */
 bool translate(Arena *, Diag *, const Profile *, const char *src, size_t n,

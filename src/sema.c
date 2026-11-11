@@ -1,0 +1,350 @@
+#include "sema.h"
+
+#include <inttypes.h>
+#include <string.h>
+
+/* Open addressing from a key to an index; slots hold index + 1, 0 = empty. */
+typedef struct { const char **keys; size_t *vals; size_t cap, len; } Map;
+
+static size_t hash(const char *s) {
+    size_t h = 2166136261u;
+    for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619u;
+    return h;
+}
+
+static size_t map_get(const Map *m, const char *key) {   /* index + 1, 0 if absent */
+    if (!m->cap) return 0;
+    for (size_t i = hash(key) & (m->cap - 1); m->vals[i]; i = (i + 1) & (m->cap - 1))
+        if (strcmp(m->keys[i], key) == 0) return m->vals[i];
+    return 0;
+}
+
+static void map_slot(Map *m, const char *key, size_t val) {
+    size_t i = hash(key) & (m->cap - 1);
+    while (m->vals[i]) i = (i + 1) & (m->cap - 1);
+    m->keys[i] = key;
+    m->vals[i] = val;
+}
+
+/* key must be absent. */
+static void map_put(Arena *a, Map *m, const char *key, size_t index) {
+    if (2 * (m->len + 1) > m->cap) {
+        Map old = *m;
+        m->cap = old.cap ? 2 * old.cap : 64;
+        m->keys = arena_alloc(a, m->cap * sizeof *m->keys);
+        m->vals = arena_alloc(a, m->cap * sizeof *m->vals);
+        for (size_t i = 0; i < old.cap; i++)
+            if (old.vals[i]) map_slot(m, old.keys[i], old.vals[i]);
+    }
+    map_slot(m, key, index + 1);
+    m->len++;
+}
+
+/* pub comes first so a Sema * is a Table *. */
+typedef struct {
+    Sema pub;
+    Map syms, codes, skeletons;          /* skeletons: look-alike skeleton -> first symbol with it */
+    struct { Symbol **data; size_t len, cap; } symv;
+    struct { CodeSym *data; size_t len, cap; } codev;
+} Table;
+
+typedef struct { Arena *a; Diag *d; const Profile *p; Table *t; } Checker;
+
+const Symbol *sema_lookup(const Sema *s, const char *key) {
+    const Table *t = (const Table *)s;
+    size_t i = map_get(&t->syms, key);
+    return i ? t->pub.syms[i - 1] : NULL;
+}
+
+const CodeSym *sema_code(const Sema *s, const char *key) {
+    const Table *t = (const Table *)s;
+    size_t i = map_get(&t->codes, key);
+    return i ? &t->pub.codes[i - 1] : NULL;
+}
+
+static Symbol *find(Checker *c, const char *key) { return (Symbol *)sema_lookup(&c->t->pub, key); }
+
+/* Cyrillic letters that look like Latin ones, folded to Latin (Review Focus 1). */
+static const char *skeleton(Arena *a, const char *key) {
+    static const char *const cyr[] = { "А", "В", "Е", "К", "М", "Н", "О", "Р", "С", "Т", "Х",
+                                       "а", "е", "о", "р", "с", "у", "х" };
+    static const char lat[] = "ABEKMHOPCTXaeopcyx";
+    size_t n = strlen(key), used = 0;
+    char *out = arena_alloc(a, n + 1);
+    for (size_t i = 0; i < n;) {
+        size_t k = 0;
+        while (k < sizeof cyr / sizeof *cyr && strncmp(key + i, cyr[k], 2) != 0) k++;
+        if (k < sizeof cyr / sizeof *cyr) { out[used++] = lat[k]; i += 2; }
+        else out[used++] = key[i++];
+    }
+    out[used] = '\0';
+    return out;
+}
+
+static bool has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_LIST || k == SY_WORDLIST; }
+
+static Symbol *add_sym(Checker *c, const char *key, SymKind kind, SrcLoc loc, const char *skel) {
+    Table *t = c->t;
+    Symbol *s = arena_alloc(c->a, sizeof *s);
+    s->key = key; s->kind = kind; s->loc = loc;
+    if (has_storage(kind)) s->storage = t->pub.nstorage++;
+    map_put(c->a, &t->syms, key, t->symv.len);
+    if (!skel) skel = skeleton(c->a, key);
+    if (!map_get(&t->skeletons, skel)) map_put(c->a, &t->skeletons, skel, t->symv.len);
+    VEC_PUSH(c->a, t->symv, s);
+    t->pub.syms = t->symv.data;
+    t->pub.nsyms = t->symv.len;
+    return s;
+}
+
+static const char *kind_word(SymKind k) {
+    static const char *const words[] = { "scalar", "constant", "word", "list", "word list", "label",
+                                         "closed procedure", "open procedure" };
+    return words[k];
+}
+
+/* LS §2.3: reserved prefix; profile keys of program names must keep a letter. */
+static void check_name(Checker *c, const char *key, SrcLoc loc, bool program_name) {
+    if (strncmp(key, "Ь", 2) == 0 || strncmp(key, "ь", 2) == 0)
+        diag_fail(c->d, E_RESERVED_NAME, loc, "names beginning with 'Ь' or 'ь' are reserved for library internals: '%s'", key);
+    if (program_name && key[strspn(key, "0123456789")] == '\0')
+        diag_fail(c->d, E_BAD_NAME, loc, "program name '%s' has no letter among its significant characters", key);
+}
+
+static _Noreturn void duplicate(Checker *c, const char *key, SrcLoc loc, const Symbol *old) {
+    diag_fail(c->d, E_DUP_NAME, loc, "'%s' is already declared at %" PRIu32 ":%" PRIu32 " (%s)",
+              key, old->loc.line, old->loc.col, kind_word(old->kind));
+}
+
+static Symbol *declare(Checker *c, const char *key, SrcLoc loc, SymKind kind, bool program_name) {
+    check_name(c, key, loc, program_name);
+    Symbol *old = find(c, key);
+    if (old && old->kind == SY_SCALAR)
+        diag_fail(c->d, E_USE_BEFORE_DECL, loc, "'%s' is declared here but was already used as a scalar at %" PRIu32 ":%" PRIu32,
+                  key, old->loc.line, old->loc.col);
+    if (old) duplicate(c, key, loc, old);
+    return add_sym(c, key, kind, loc, NULL);
+}
+
+static Symbol *new_scalar(Checker *c, const char *key, SrcLoc loc) {
+    const char *skel = skeleton(c->a, key);
+    size_t i = map_get(&c->t->skeletons, skel);
+    if (i) diag_warn(c->d, W_CONFUSABLE, loc, "new scalar '%s' looks like the existing name '%s'",
+                     key, c->t->pub.syms[i - 1]->key);
+    return add_sym(c, key, SY_SCALAR, loc, skel);
+}
+
+/* A name used as a value: created as a scalar if unknown. */
+static Symbol *value_name(Checker *c, const char *key, SrcLoc loc) {
+    check_name(c, key, loc, false);
+    Symbol *s = find(c, key);
+    if (!s) return new_scalar(c, key, loc);
+    if (s->kind == SY_LABEL && !(c->p->machine_commands && s->decl->kind == ST_MACHINE))
+        diag_fail(c->d, P_LABEL_AS_DATA, loc, "label '%s' is used as data; %s", key,
+                  c->p->machine_commands ? "only labels of machine commands may be" : "this profile allows no label as data");
+    if (s->kind == SY_CLOSED || s->kind == SY_OPEN)
+        diag_fail(c->d, E_KIND, loc, "%s '%s' is used as a value", kind_word(s->kind), key);
+    return s;
+}
+
+/* Scalar, constant, unsubscripted word, or a label allowed as data. */
+static bool scalar_like(const Symbol *s) { return s->kind != SY_LIST && s->kind != SY_WORDLIST; }
+
+/* A subscript or list-length atom. Returns true with *v set if its value is static. */
+static bool check_atom(Checker *c, const Atom *x, const char *what, uint64_t *v) {
+    if (x->is_num) { *v = x->num; return true; }
+    Symbol *s = value_name(c, x->name, x->loc);
+    if (!scalar_like(s)) diag_fail(c->d, E_KIND, x->loc, "%s '%s' cannot be a %s", kind_word(s->kind), x->name, what);
+    *v = s->value;
+    return s->kind == SY_CONST;
+}
+
+static unsigned max_subscripts(SymKind k) { return k == SY_WORDLIST ? 2 : k == SY_WORD || k == SY_LIST ? 1 : 0; }
+
+static void check_ref(Checker *c, const Primary *x, bool dest) {
+    Symbol *s = value_name(c, x->name, x->loc);
+    if (dest && s->kind == SY_CONST) diag_fail(c->d, E_KIND, x->loc, "constant '%s' cannot be assigned", x->name);
+    unsigned most = max_subscripts(s->kind);
+    if ((unsigned)x->nidx > most) {
+        if (!most) diag_fail(c->d, E_KIND, x->loc, "%s '%s' takes no subscript", kind_word(s->kind), x->name);
+        diag_fail(c->d, E_KIND, x->loc, "%s '%s' takes at most %u subscript, not %d",
+                  kind_word(s->kind), x->name, most, x->nidx);
+    }
+    int field = s->kind == SY_WORD ? 0 : s->kind == SY_WORDLIST ? 1 : -1;
+    for (int i = 0; i < x->nidx; i++) {
+        const IndexExpr *ix = &x->idx[i];
+        if (ix->op != T_EOF && !c->p->index_sum)
+            diag_fail(c->d, P_INDEX_FORM, ix->a.loc, "this profile allows only a single number or name as a subscript");
+        uint64_t v;
+        bool known = check_atom(c, &ix->a, "subscript", &v);
+        if (ix->op != T_EOF) check_atom(c, &ix->b, "subscript", &(uint64_t){0});
+        else if (i == field && known && (v < 1 || v > s->nwidths))
+            diag_fail(c->d, E_FIELD_INDEX, ix->a.loc, "field %" PRIu64 " of '%s' does not exist; it has fields 1 to %u",
+                      v, x->name, s->nwidths);
+    }
+}
+
+static void check_code_name(Checker *c, const Primary *x, bool operand) {
+    const CodeSym *k = sema_code(&c->t->pub, x->name);
+    if (!k) diag_fail(c->d, E_UNDECLARED, x->loc, "code '%s' is not declared before this use", x->name);
+    if (operand && !k->set.simple)
+        diag_fail(c->d, E_KIND, x->loc, "code '%s' has wildcards or a range, so it has no single value", x->name);
+}
+
+static void check_operand(Checker *c, const Primary *x) {
+    if (x->kind == PR_CODE) check_code_name(c, x, true);
+    else if (x->kind == PR_REF) check_ref(c, x, false);
+}
+
+static void check_expr(Checker *c, const Expr *e) {
+    switch (e->kind) {
+    case EX_ADDR:
+        if (e->a.kind != PR_REF) diag_fail(c->d, E_KIND, e->a.loc, "'↑' needs a value name");
+        check_ref(c, &e->a, false);
+        if (find(c, e->a.name)->kind == SY_CONST)
+            diag_fail(c->d, E_KIND, e->a.loc, "'↑' cannot be applied to constant '%s'", e->a.name);
+        break;
+    case EX_BIN:
+        check_operand(c, &e->a);
+        check_operand(c, &e->b);
+        break;
+    case EX_SHIFT:
+        check_operand(c, &e->a);
+        if (e->count > c->p->word_bits)
+            diag_fail(c->d, E_SHIFT_COUNT, e->a.loc, "shift count %" PRIu64 " is larger than the %u-bit word",
+                      e->count, c->p->word_bits);
+        break;
+    case EX_PRIM:
+        check_operand(c, &e->a);
+        break;
+    }
+}
+
+static void check_widths(Checker *c, const Stmt *s, Symbol *sym, bool fields) {
+    uint64_t sum = 0;
+    for (unsigned i = 0; i < s->nwidths; i++) {
+        if (s->widths[i] == 0) diag_fail(c->d, E_WIDTH, s->name_loc, "width %u of '%s' is zero", i + 1, s->name);
+        sum += s->widths[i];
+    }
+    if (sum > c->p->word_bits)
+        diag_fail(c->d, E_WIDTH, s->name_loc, "%s of '%s' %s %" PRIu64 " bits; the word has %u",
+                  fields ? "fields" : "element", s->name, fields ? "total" : "is", sum, c->p->word_bits);
+    sym->nwidths = s->nwidths;
+    memcpy(sym->widths, s->widths, sizeof s->widths);
+}
+
+static void check_target(Checker *c, const Stmt *s) {
+    Symbol *t = find(c, s->name);
+    if (!t || t->kind != SY_LABEL) diag_fail(c->d, E_UNDEF_LABEL, s->name_loc, "'%s' is not a label", s->name);
+}
+
+static void check_formals(Checker *c, const Stmt *s) {
+    for (size_t i = 0; i < s->nformals; i++) {
+        const Atom *f = &s->formals[i];
+        check_name(c, f->name, f->loc, true);
+        for (size_t j = 0; j < i; j++)
+            if (strcmp(s->formals[j].name, f->name) == 0)
+                diag_fail(c->d, E_DUP_NAME, f->loc, "formal '%s' is repeated", f->name);
+        Symbol *old = find(c, f->name);
+        if (!old) new_scalar(c, f->name, f->loc);
+        else if (!c->p->formal_any_kind)
+            diag_fail(c->d, P_FORMAL, f->loc, "formal '%s' must be a new name under this profile; it is a %s",
+                      f->name, kind_word(old->kind));
+        else if (!has_storage(old->kind))
+            diag_fail(c->d, E_KIND, f->loc, "%s '%s' cannot be a formal", kind_word(old->kind), f->name);
+    }
+}
+
+static void check_list(Checker *c, const StmtVec *v);
+
+static void check_stmt(Checker *c, const Stmt *s) {
+    Symbol *sym;
+    uint64_t v;
+    switch (s->kind) {
+    case ST_EMPTY: case ST_STOP:
+        break;
+    case ST_ASSIGN:
+        check_ref(c, &s->dst, true);
+        check_expr(c, &s->expr);
+        break;
+    case ST_GOTO:
+        check_target(c, s);
+        break;
+    case ST_COND:
+        check_operand(c, &s->lhs);
+        if (s->relop == T_IN || s->relop == T_NOTIN) check_code_name(c, &s->rhs, false);
+        else check_operand(c, &s->rhs);
+        check_target(c, s);
+        break;
+    case ST_CONST:
+        declare(c, s->name, s->name_loc, SY_CONST, false)->value = s->value;
+        break;
+    case ST_CODE:
+        if (sema_code(&c->t->pub, s->name))
+            diag_fail(c->d, E_DUP_NAME, s->name_loc, "code '%s' is already declared", s->name);
+        map_put(c->a, &c->t->codes, s->name, c->t->codev.len);
+        VEC_PUSH(c->a, c->t->codev, (CodeSym){ s->name, s->code });
+        c->t->pub.codes = c->t->codev.data;
+        c->t->pub.ncodes = c->t->codev.len;
+        break;
+    case ST_WORD:
+        check_widths(c, s, declare(c, s->name, s->name_loc, SY_WORD, false), true);
+        break;
+    case ST_WORDLIST:
+        if (!c->p->word_lists)
+            diag_fail(c->d, P_WORD_LIST, s->loc, "'список слов' is not available under this profile");
+        /* fall through */
+    case ST_LIST:
+        sym = declare(c, s->name, s->name_loc, s->kind == ST_LIST ? SY_LIST : SY_WORDLIST, false);
+        check_atom(c, &s->length, "list length", &v);
+        check_widths(c, s, sym, s->kind == ST_WORDLIST);
+        break;
+    case ST_PROC:
+        declare(c, s->name, s->name_loc, SY_CLOSED, true)->decl = s;
+        check_formals(c, s);
+        check_list(c, &s->body);
+        break;
+    case ST_CALL:
+        sym = find(c, s->name);
+        if (!sym || sym->kind != SY_CLOSED)
+            diag_fail(c->d, E_UNDECLARED, s->name_loc,
+                      "procedure '%s' is not declared before this call and no library catalog is selected", s->name);
+        if (s->nargs != sym->decl->nformals)
+            diag_fail(c->d, E_ARITY, s->name_loc, "'%s' takes %zu arguments, not %zu",
+                      s->name, sym->decl->nformals, s->nargs);
+        for (size_t i = 0; i < s->nargs; i++) check_operand(c, &s->args[i]);
+        break;
+    case ST_MACHINE:
+        if (!c->p->machine_commands)
+            diag_fail(c->d, P_MACHINE_COMMAND, s->loc, "raw machine commands are not available under this profile");
+        break;
+    }
+}
+
+static void check_list(Checker *c, const StmtVec *v) {
+    for (size_t i = 0; i < v->len; i++) check_stmt(c, &v->data[i]);
+}
+
+static void register_name(Checker *c, const char *key, SrcLoc loc, SymKind kind, const Stmt *decl) {
+    check_name(c, key, loc, true);
+    Symbol *old = find(c, key);
+    if (old) duplicate(c, key, loc, old);
+    add_sym(c, key, kind, loc, NULL)->decl = decl;
+}
+
+static void register_labels(Checker *c, const StmtVec *v) {
+    for (size_t i = 0; i < v->len; i++) {
+        const Stmt *s = &v->data[i];
+        if (s->label) register_name(c, s->label, s->label_loc, SY_LABEL, s);
+        if (s->kind == ST_PROC) register_labels(c, &s->body);
+    }
+}
+
+Sema *sema_check(Arena *a, Diag *d, const Profile *p, const Program *prog, const MacroName *macros, size_t nmacros) {
+    Table *t = arena_alloc(a, sizeof *t);
+    Checker c = { a, d, p, t };
+    for (size_t i = 0; i < nmacros; i++) register_name(&c, macros[i].key, macros[i].loc, SY_OPEN, NULL);
+    register_labels(&c, &prog->stmts);
+    check_list(&c, &prog->stmts);
+    return &t->pub;
+}
