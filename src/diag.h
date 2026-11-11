@@ -1,0 +1,44 @@
+#ifndef EPSILON_DIAG_H
+#define EPSILON_DIAG_H
+
+#include <setjmp.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+
+typedef struct { uint32_t line, col, exp; } SrcLoc;          /* exp: 0 = written by the user, else index into Diag.exps */
+typedef struct { SrcLoc call; const char *macro; } Expansion; /* call.exp links to the enclosing expansion */
+
+/* The prefix of each code selects its class word: E_ error, P_ profile error,
+   R_ runtime failure, W_ warning. */
+#define ERR_CODES(X) \
+    X(E_OK) \
+    X(E_SOURCE_TOO_BIG) X(E_BAD_UTF8) X(E_BAD_CHAR) X(E_UNTERMINATED_QUOTE) X(E_ALIAS_IN_STRICT) \
+    X(E_OPEN_SYNTAX) X(E_OPEN_ARITY) X(E_OPEN_DEPTH) X(E_OPEN_SIZE) X(E_OPEN_FORMAL_IN_INNER) \
+    X(E_SYNTAX) X(E_TRAILING) X(E_NUM_RANGE) X(E_BAD_BITS) X(E_CODE_RANGE) X(E_WIDTH) \
+    X(E_DUP_NAME) X(E_UNDEF_LABEL) X(E_UNDECLARED) X(E_USE_BEFORE_DECL) X(E_KIND) X(E_BAD_NAME) \
+    X(E_RESERVED_NAME) X(E_ARITY) X(E_FIELD_INDEX) X(E_SHIFT_COUNT) \
+    X(P_INDEX_FORM) X(P_FORMAL) X(P_WORD_LIST) X(P_MACHINE_COMMAND) X(P_LABEL_AS_DATA) X(P_NO_BACKEND) \
+    X(R_ARITH_RANGE) X(R_NEGATIVE) X(R_DIV_ZERO) X(R_FIELD_OVERFLOW) X(R_UNINIT) X(R_BAD_ADDRESS) \
+    X(R_INDEX_ZERO) X(R_FIELD_INDEX) X(R_OUT_OF_MEMORY) X(R_CALL_DEPTH) X(R_RETURN_WITHOUT_CALL) \
+    X(R_FELL_OFF_END) X(R_STEP_LIMIT) \
+    X(W_CONFUSABLE)
+
+#define ERR_ENUM_ITEM(name) name,
+typedef enum { ERR_CODES(ERR_ENUM_ITEM) } ErrCode;
+#undef ERR_ENUM_ITEM
+
+typedef struct {
+    const char *file; jmp_buf jb; FILE *warn_out;            /* warn_out NULL = count only */
+    ErrCode code; SrcLoc loc; char msg[512];
+    struct { Expansion *data; size_t len, cap; } exps;       /* index 0 is unused */
+    int warnings;
+} Diag;
+
+const char *err_name(ErrCode);                               /* "E_DUP_NAME" */
+_Noreturn void diag_fail(Diag *, ErrCode, SrcLoc, const char *fmt, ...);  /* records, then longjmp(jb, 1) */
+void diag_set (Diag *, ErrCode, SrcLoc, const char *fmt, ...);            /* records without jumping (VM) */
+void diag_warn(Diag *, ErrCode, SrcLoc, const char *fmt, ...);
+void diag_print(const Diag *, FILE *);                       /* the recorded failure, in the Global Constraints format */
+
+#endif

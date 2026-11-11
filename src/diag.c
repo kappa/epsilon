@@ -1,0 +1,68 @@
+#include "diag.h"
+
+#include <stdarg.h>
+
+#define ERR_NAME_ITEM(name) #name,
+static const char *const err_names[] = { ERR_CODES(ERR_NAME_ITEM) };
+#undef ERR_NAME_ITEM
+
+const char *err_name(ErrCode code) {
+    if ((size_t)code >= sizeof err_names / sizeof err_names[0]) return "E_UNKNOWN";
+    return err_names[code];
+}
+
+static const char *class_word(ErrCode code) {
+    switch (err_name(code)[0]) {
+    case 'P': return "profile error";
+    case 'R': return "runtime failure";
+    case 'W': return "warning";
+    default:  return "error";
+    }
+}
+
+static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, const char *msg) {
+    fprintf(out, "%s:%lu:%lu: %s[%s]: %s\n", d->file, (unsigned long)loc.line,
+            (unsigned long)loc.col, class_word(code), err_name(code), msg);
+    for (uint32_t i = loc.exp; i != 0 && i < d->exps.len; i = d->exps.data[i].call.exp) {
+        const Expansion *e = &d->exps.data[i];
+        fprintf(out, "%s:%lu:%lu: note: in expansion of open procedure '%s'\n", d->file,
+                (unsigned long)e->call.line, (unsigned long)e->call.col, e->macro);
+    }
+}
+
+static void record(Diag *d, ErrCode code, SrcLoc loc, const char *fmt, va_list ap) {
+    d->code = code;
+    d->loc = loc;
+    vsnprintf(d->msg, sizeof d->msg, fmt, ap);
+}
+
+void diag_fail(Diag *d, ErrCode code, SrcLoc loc, const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    record(d, code, loc, fmt, ap);
+    va_end(ap);
+    longjmp(d->jb, 1);
+}
+
+void diag_set(Diag *d, ErrCode code, SrcLoc loc, const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    record(d, code, loc, fmt, ap);
+    va_end(ap);
+}
+
+void diag_warn(Diag *d, ErrCode code, SrcLoc loc, const char *fmt, ...) {
+    d->warnings++;
+    if (!d->warn_out) return;
+    char msg[sizeof d->msg];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg, sizeof msg, fmt, ap);
+    va_end(ap);
+    print_record(d, d->warn_out, code, loc, msg);
+}
+
+void diag_print(const Diag *d, FILE *out) {
+    if (d->code == E_OK) return;
+    print_record(d, out, d->code, d->loc, d->msg);
+}

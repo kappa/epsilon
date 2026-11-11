@@ -1,0 +1,29 @@
+#ifndef EPSILON_UTIL_H
+#define EPSILON_UTIL_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct Arena Arena;
+
+Arena *arena_new(void);
+void  *arena_alloc(Arena *, size_t);              /* zeroed; aborts the process on host OOM */
+char  *arena_strndup(Arena *, const char *, size_t);
+void   arena_free(Arena *);
+
+/* Bytes used by the code point at s; 0 = invalid, truncated, overlong or surrogate. */
+int utf8_decode(const char *s, const char *end, uint32_t *cp);
+
+/* Returns storage for at least *cap * 2 elements holding the old *cap elements.
+   A NULL arena uses realloc, so the caller frees the data. */
+void *vec_grow(Arena *, void *data, size_t *cap, size_t elem_size);
+
+/* vec is any struct { T *data; size_t len, cap; }. The item is variadic so
+   compound literals containing commas pass through unbracketed. */
+#define VEC_PUSH(arena, vec, ...) do { \
+    if ((vec).len == (vec).cap) \
+        (vec).data = vec_grow((arena), (vec).data, &(vec).cap, sizeof *(vec).data); \
+    (vec).data[(vec).len++] = (__VA_ARGS__); \
+} while (0)
+
+#endif
