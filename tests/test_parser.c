@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "test.h"
@@ -68,6 +69,24 @@ TEST(star_alias) {
     CHECK(!translate(a, &d, profile_find("portable-45"), src, strlen(src), true, STAGE_PARSE, &t) && d.code == E_SYNTAX);
     arena_free(a);
 }
+/* n nested closed-procedure descriptions; the caller frees the result. */
+static char *nested_closed(int n) {
+    char *src = malloc((size_t)n * 80 + 64), *w = src;
+    w += sprintf(w, "начало ");
+    for (int i = 1; i <= n; i++) w += sprintf(w, "замкнутая процедура P%d; начало ", i);
+    for (int i = 1; i <= n; i++) w += sprintf(w, "конец ");
+    sprintf(w, "; стоп конец*");
+    return src;
+}
+TEST(closed_nesting_limit) {
+    char *ok = nested_closed(256), *deep = nested_closed(300);
+    CHECK(t_err(ok, "portable-45", STAGE_SEMA) == E_OK);
+    CHECK(t_err(deep, "portable-45", STAGE_PARSE) == E_NESTING);
+    uint32_t col = 1;                                          /* code points before the 257th 'замкнутая' */
+    for (const char *c = deep; c < strstr(deep, "замкнутая процедура P257;"); c++) col += ((unsigned char)*c & 0xC0) != 0x80;
+    CHECK(t_loc().line == 1 && t_loc().col == col);
+    free(ok); free(deep);
+}
 
 int main(void) {
     RUN(example_7_12);
@@ -77,5 +96,6 @@ int main(void) {
     RUN(statements);
     RUN(rejected_syntax);
     RUN(star_alias);
+    RUN(closed_nesting_limit);
     return t_summary();
 }

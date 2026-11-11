@@ -44,7 +44,7 @@ usage error.
 | Raw machine commands, labels as data | Rejected at translation | `P_MACHINE_COMMAND`, `P_LABEL_AS_DATA` |
 | Significant name length | Whole name | |
 | `список слов` | Supported (LS §4.5 documents it for Minsk-22; enabling it here is a profile choice) | |
-| Limits | Source ≤ 16 MiB; open-procedure nesting ≤ 256; expanded program ≤ 4 000 000 tokens | `E_SOURCE_TOO_BIG`, `E_OPEN_DEPTH`, `E_OPEN_SIZE` |
+| Limits | Source ≤ 16 MiB; open-procedure nesting ≤ 256; closed-procedure description nesting ≤ 256; expanded program ≤ 4 000 000 tokens | `E_SOURCE_TOO_BIG`, `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE` |
 
 Further facts of this implementation:
 

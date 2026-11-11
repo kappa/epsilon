@@ -3,12 +3,14 @@
 #include <inttypes.h>
 #include <limits.h>
 
-enum { MAX_WIDTHS = sizeof ((Stmt *)0)->widths / sizeof ((Stmt *)0)->widths[0] };
+enum { MAX_WIDTHS = sizeof ((Stmt *)0)->widths / sizeof ((Stmt *)0)->widths[0],
+       MAX_CLOSED_NESTING = 256 };       /* same as open-procedure nesting; bounds the recursion of every stage */
 
 typedef struct {
     Arena *a; Diag *d; const Profile *pr; bool strict;
     TokenVec toks; size_t i;          /* toks.data[i] is the current token; never moves past T_EOF */
     uint64_t max;                     /* largest word value */
+    unsigned closed_depth;            /* closed-procedure descriptions currently open */
 } Parser;
 
 static Token *cur(Parser *p) { return &p->toks.data[p->i]; }
@@ -310,7 +312,10 @@ static void parse_list(Parser *p, StmtVec *out);
 
 /* LS §7.8; the annotation was removed by the lexer. */
 static void parse_closed(Parser *p, Stmt *s) {
-    next(p);
+    Token *closed = next(p);
+    if (++p->closed_depth > MAX_CLOSED_NESTING)
+        diag_fail(p->d, E_NESTING, closed->loc, "closed procedure descriptions nested deeper than %u levels",
+                  (unsigned)MAX_CLOSED_NESTING);
     expect(p, T_PROC, "'процедура'");
     Token *name = expect_program_name(p);
     s->kind = ST_PROC;
@@ -330,6 +335,7 @@ static void parse_closed(Parser *p, Stmt *s) {
     expect(p, T_BEGIN, "'начало'");
     parse_list(p, &s->body);
     expect(p, T_END, "';' or 'конец'");
+    p->closed_depth--;
 }
 
 /* LS §7.11: the tokens up to the matching `)`, kept unparsed. */
@@ -403,7 +409,7 @@ static void parse_list(Parser *p, StmtVec *out) {
 
 Program *parse(Arena *a, Diag *d, const Profile *pr, TokenVec toks, bool strict) {
     Parser p = { a, d, pr, strict, toks, 0,
-                 pr->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << pr->word_bits) - 1 };
+                 pr->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << pr->word_bits) - 1, 0 };
     Program *prog = arena_alloc(a, sizeof *prog);
     expect(&p, T_BEGIN, "'начало'");
     parse_list(&p, &prog->stmts);
