@@ -7,8 +7,9 @@ enum { DEPTH_MAX = 256, SIZE_MAX_TOKENS = 4000000 };
 typedef struct {
     MacroName id; size_t keylen;
     const Token *name;
-    Token *formals; size_t nformals;
+    size_t nformals;
     const Token *body; size_t nbody;       /* between the outer начало and конец */
+    const int32_t *formal_of;              /* per body token: index of the formal it names, or -1 */
 } Macro;
 
 typedef struct { const Token *data; size_t len; } Slice;
@@ -93,27 +94,51 @@ static SrcLoc loc_at(const Token *s, size_t n, size_t j, const Token *fallback) 
 
 /* Nested descriptions must not mention a formal of the enclosing one. */
 static void check_inner(Expander *x, const Macro *m) {
+    bool inside = false;
+    unsigned depth = 0;
     for (size_t i = 0; i < m->nbody; i++) {
-        if (m->body[i].kind != T_OPEN) continue;
-        unsigned depth = 0;
-        for (size_t j = i; j < m->nbody; j++) {
-            const Token *t = &m->body[j];
-            if (t->kind == T_BEGIN) depth++;
-            else if (t->kind == T_END && depth && --depth == 0) break;
-            else if (is_name(t))
-                for (size_t f = 0; f < m->nformals; f++)
-                    if (same_key(x->p, t, &m->formals[f]))
-                        diag_fail(x->d, E_OPEN_FORMAL_IN_INNER, t->loc,
-                                  "formal '%s' of open procedure '%s' is used inside a nested open procedure description",
-                                  t->text, m->name->text);
-        }
+        const Token *t = &m->body[i];
+        if (!inside) { inside = t->kind == T_OPEN; depth = 0; continue; }
+        if (t->kind == T_BEGIN) depth++;
+        else if (t->kind == T_END && depth && --depth == 0) inside = false;
+        else if (m->formal_of[i] >= 0)
+            diag_fail(x->d, E_OPEN_FORMAL_IN_INNER, t->loc,
+                      "formal '%s' of open procedure '%s' is used inside a nested open procedure description",
+                      t->text, m->name->text);
     }
+}
+
+/* Index of the formal in slots (open addressing: formal index + 1, 0 = empty) with t's key, or -1. */
+static int32_t formal_slot(const Expander *x, const size_t *slots, size_t nslots, const Token *formals,
+                           const Token *t, size_t *empty) {
+    for (size_t i = hash(t->text, key_len(x->p, t)) & (nslots - 1);; i = (i + 1) & (nslots - 1)) {
+        if (!slots[i]) { *empty = i; return -1; }
+        if (same_key(x->p, t, &formals[slots[i] - 1])) return (int32_t)(slots[i] - 1);
+    }
+}
+
+/* Rejects a repeated formal and maps every body token to the formal it names. */
+static const int32_t *map_formals(Expander *x, const Token *formals, size_t nformals, const Token *body, size_t nbody) {
+    int32_t *formal_of = arena_alloc(x->a, (nbody ? nbody : 1) * sizeof *formal_of);
+    size_t nslots = 1, empty;
+    while (nslots < 2 * nformals) nslots *= 2;
+    size_t *slots = arena_alloc(x->a, nslots * sizeof *slots);
+    for (size_t f = 0; f < nformals; f++) {
+        if (formal_slot(x, slots, nslots, formals, &formals[f], &empty) >= 0)
+            diag_fail(x->d, E_DUP_NAME, formals[f].loc, "formal '%s' is repeated", formals[f].text);
+        slots[empty] = f + 1;
+    }
+    for (size_t b = 0; b < nbody; b++)
+        formal_of[b] = nformals && is_name(&body[b]) ? formal_slot(x, slots, nslots, formals, &body[b], &empty) : -1;
+    return formal_of;
 }
 
 /* s[i] is T_OPEN. Records the description and returns the index after its конец. */
 static size_t define(Expander *x, const Token *s, size_t n, size_t i) {
     const Token *open = &s[i];
     size_t j = i + 1;
+    if (!call_position(x))
+        diag_fail(x->d, E_OPEN_SYNTAX, open->loc, "an open procedure description must start a statement");
     if (j >= n || s[j].kind != T_PROC)
         diag_fail(x->d, E_OPEN_SYNTAX, loc_at(s, n, j, open), "expected 'процедура' after 'открытая'");
     if (++j >= n || !is_name(&s[j]))
@@ -142,13 +167,16 @@ static size_t define(Expander *x, const Token *s, size_t n, size_t i) {
         if (s[j].kind == T_BEGIN) depth++;
         else if (s[j].kind == T_END && --depth == 0) break;
     }
+    if (j + 1 < n && s[j + 1].kind != T_SEMI && s[j + 1].kind != T_END)
+        diag_fail(x->d, E_OPEN_SYNTAX, s[j + 1].loc, "expected ';' or 'конец' after the open procedure description");
 
     if (find(x, m.name))
         diag_fail(x->d, E_DUP_NAME, m.name->loc, "open procedure '%s' is already described", m.name->text);
     m.id = (MacroName){ name_key(x->a, x->p, m.name->text, m.name->len), m.name->loc };
     m.keylen = strlen(m.id.key);
-    m.formals = formals.data; m.nformals = formals.len;
+    m.nformals = formals.len;
     m.body = s + body; m.nbody = j - body;
+    m.formal_of = map_formals(x, formals.data, formals.len, m.body, m.nbody);
     check_inner(x, &m);
     add_macro(x, m);
     return j + 1;
@@ -197,10 +225,8 @@ static size_t call(Expander *x, const Macro *m, const Token *s, size_t n, size_t
     TokenVec body = { 0 };
     for (size_t b = 0; b < m->nbody; b++) {
         const Token *t = &m->body[b];
-        size_t f = m->nformals;
-        if (is_name(t))
-            for (f = 0; f < m->nformals && !same_key(x->p, t, &m->formals[f]); f++) {}
-        if (f < m->nformals) {
+        int32_t f = m->formal_of[b];
+        if (f >= 0) {
             for (size_t k = 0; k < actuals.data[f].len; k++) push_copy(x, &body, actuals.data[f].data[k], site);
         } else {
             Token c = *t;
@@ -216,7 +242,7 @@ static void scan(Expander *x, const Token *s, size_t n, unsigned depth) {
     for (size_t i = 0; i < n;) {
         const Macro *m = NULL;
         if (s[i].kind == T_OPEN) { i = define(x, s, n, i); continue; }
-        if (is_name(&s[i]) && call_position(x)) m = find(x, &s[i]);
+        if (is_name(&s[i]) && call_position(x) && !(i + 1 < n && s[i + 1].kind == T_COLON)) m = find(x, &s[i]);
         if (m) { i = call(x, m, s, n, i, depth); continue; }
         emit(x, &s[i++]);
     }
