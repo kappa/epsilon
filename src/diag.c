@@ -23,7 +23,9 @@ static const char *class_word(ErrCode code) {
 static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, const char *msg) {
     fprintf(out, "%s:%lu:%lu: %s[%s]: %s\n", d->file, (unsigned long)loc.line,
             (unsigned long)loc.col, class_word(code), err_name(code), msg);
-    for (uint32_t i = loc.exp; i != 0 && i < d->exps.len; i = d->exps.data[i].call.exp) {
+    size_t steps = 0;
+    for (uint32_t i = loc.exp; i != 0 && i < d->exps.len && steps++ < d->exps.len;
+         i = d->exps.data[i].call.exp) {
         const Expansion *e = &d->exps.data[i];
         fprintf(out, "%s:%lu:%lu: note: in expansion of open procedure '%s'\n", d->file,
                 (unsigned long)e->call.line, (unsigned long)e->call.col, e->macro);

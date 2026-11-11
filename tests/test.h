@@ -6,7 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
-static int t_tests, t_failures, t_cur_failed;
+extern int t_tests, t_failures, t_cur_failed;
+int t_summary(void);
 
 #define TEST(name) static void test_##name(void)
 
@@ -34,10 +35,5 @@ static int t_tests, t_failures, t_cur_failed;
         T_FAIL("CHECK_STR failed: %s\n  got:  \"%s\"\n  want: \"%s\"", #got, \
                t_g_ ? t_g_ : "(null)", t_w_ ? t_w_ : "(null)"); \
 } while (0)
-
-static int t_summary(void) {
-    printf("%d tests, %d failures\n", t_tests, t_failures);
-    return t_failures != 0;
-}
 
 #endif
