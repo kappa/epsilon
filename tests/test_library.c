@@ -1,0 +1,52 @@
+#include "test.h"
+#include "util.h"
+#include "library.h"
+
+static const char *find(const char **dirs, size_t n, const char *name, const char **hint) {
+    static Arena *a; if (!a) a = arena_new();
+    LibPath p = libpath_build(a, dirs, n, NULL, NULL);
+    return library_find(a, &p, name, hint);
+}
+TEST(search_order) {
+    const char *ab[] = { "tests/lib/a", "tests/lib/b" }, *ba[] = { "tests/lib/b", "tests/lib/a" }, *h;
+    CHECK_STR(find(ab, 2, "Общая", &h), "tests/lib/a/Общая.eps");
+    CHECK_STR(find(ba, 2, "Общая", &h), "tests/lib/b/Общая.eps");
+    CHECK_STR(find(ab, 2, "Другая", &h), "tests/lib/b/Другая.eps");
+    CHECK(find(ab, 2, "Нет", &h) == NULL && h == NULL);
+    CHECK(find(ab, 0, "Малая", &h) == NULL);
+}
+TEST(exact_case_and_hint) {
+    const char *a[] = { "tests/lib/nowhere", "tests/lib/a" }, *h;
+    CHECK(find(a, 2, "малая", &h) == NULL);
+    CHECK_STR(h, "Малая");
+    CHECK(find(a, 2, "Малая.eps", &h) == NULL);
+}
+TEST(path_building) {
+    Arena *ar = arena_new(); const char *flags[] = { "x", "y" };
+    LibPath p = libpath_build(ar, flags, 2, "e1::e2:", "d");
+    CHECK(p.ndirs == 5);
+    CHECK_STR(p.dirs[0], "x"); CHECK_STR(p.dirs[2], "e1"); CHECK_STR(p.dirs[3], "e2"); CHECK_STR(p.dirs[4], "d");
+    CHECK(libpath_build(ar, NULL, 0, NULL, "d").ndirs == 1);
+    CHECK(libpath_build(ar, NULL, 0, NULL, NULL).ndirs == 0);
+    arena_free(ar);
+}
+TEST(read_existing) {
+    Arena *ar = arena_new(); size_t n = 0; const char *why = NULL;
+    const char *s = library_read(ar, "tests/lib/a/Малая.eps", &n, &why);
+    CHECK(s && why == NULL && n == strlen("начало конец*\n") && memcmp(s, "начало конец*\n", n) == 0);
+    arena_free(ar);
+}
+TEST(read_missing) {
+    Arena *ar = arena_new(); size_t n = 0; const char *why = NULL;
+    CHECK(library_read(ar, "tests/lib/nowhere/Нет.eps", &n, &why) == NULL && why != NULL);
+    arena_free(ar);
+}
+
+int main(void) {
+    RUN(search_order);
+    RUN(exact_case_and_hint);
+    RUN(path_building);
+    RUN(read_existing);
+    RUN(read_missing);
+    return t_summary();
+}

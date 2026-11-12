@@ -1,6 +1,7 @@
 #ifndef EPSILON_UTIL_H
 #define EPSILON_UTIL_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -17,6 +18,8 @@ int utf8_decode(const char *s, const char *end, uint32_t *cp);
 size_t utf8_count(const char *s, size_t len);
 /* Writes the UTF-8 encoding of cp to out and returns its length; 0 = not a Unicode scalar value. */
 int utf8_encode(uint32_t cp, char out[4]);
+/* Equal after folding A–Z, А–Я and Ё to lower case, code point by code point; invalid UTF-8 is unequal. */
+bool name_fold_equal(const char *, const char *);
 
 /* Returns storage for at least *cap * 2 elements holding the old *cap elements.
    A NULL arena uses realloc, so the caller frees the data. */

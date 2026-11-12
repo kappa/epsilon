@@ -1,0 +1,21 @@
+#ifndef EPSILON_LIBRARY_H
+#define EPSILON_LIBRARY_H
+
+#include <stddef.h>
+
+#include "util.h"
+
+typedef struct { const char **dirs; size_t ndirs; } LibPath;     /* in search order */
+/* Appends, in this order: each flag dir, each non-empty entry of env (colon-separated, may be NULL), then dflt
+   (may be NULL). */
+LibPath libpath_build(Arena *, const char **flag_dirs, size_t nflags, const char *env, const char *dflt);
+/* The path of the first directory entry named exactly NAME.eps, or NULL. On NULL, *hint is the
+   base name (without .eps) of an entry that equals NAME after case folding, or NULL. */
+const char *library_find(Arena *, const LibPath *, const char *name, const char **hint);
+/* The file's bytes, NUL-terminated, with *n set; or NULL with *why set to a short reason. */
+char *library_read(Arena *, const char *path, size_t *n, const char **why);
+#ifndef EPSILON_LIBDIR
+#define EPSILON_LIBDIR "lib"
+#endif
+
+#endif

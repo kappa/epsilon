@@ -112,3 +112,21 @@ size_t utf8_count(const char *s, size_t len) {
         if (((unsigned char)s[i] & 0xC0) != 0x80) n++;
     return n;
 }
+
+static uint32_t fold(uint32_t c) {
+    if (c >= 'A' && c <= 'Z') return c + ('a' - 'A');
+    if (c >= 0x410 && c <= 0x42F) return c + 0x20;
+    if (c == 0x401) return 0x451;
+    return c;
+}
+
+bool name_fold_equal(const char *a, const char *b) {
+    const char *ae = a + strlen(a), *be = b + strlen(b);
+    while (a < ae && b < be) {
+        uint32_t ca, cb;
+        int na = utf8_decode(a, ae, &ca), nb = utf8_decode(b, be, &cb);
+        if (na == 0 || nb == 0 || fold(ca) != fold(cb)) return false;
+        a += na; b += nb;
+    }
+    return a == ae && b == be;
+}

@@ -3,6 +3,7 @@ CFLAGS := -std=c11 -Wall -Wextra -Wpedantic -Werror
 OPT    := -O2
 SAN    := -g -fsanitize=address,undefined -fno-sanitize-recover=all
 BUILD  := build
+DEFS   := -DEPSILON_LIBDIR='"$(abspath lib)"'
 
 SRCS      := $(filter-out src/main.c,$(wildcard src/*.c))
 HDRS      := $(wildcard src/*.h tests/*.h)
@@ -18,10 +19,10 @@ $(BUILD):
 	mkdir -p $@
 
 $(BUILD)/epsilon: src/main.c $(SRCS) $(HDRS) | $(BUILD)
-	$(CC) $(CFLAGS) $(OPT) -o $@ src/main.c $(SRCS)
+	$(CC) $(CFLAGS) $(DEFS) $(OPT) -o $@ src/main.c $(SRCS)
 
 $(BUILD)/test_%: tests/test_%.c $(SRCS) $(SUPPORT) $(HDRS) | $(BUILD)
-	$(TEST_CC) $(CFLAGS) $(SAN) -Isrc -Itests -o $@ $< $(SRCS) $(SUPPORT)
+	$(TEST_CC) $(CFLAGS) $(DEFS) $(SAN) -Isrc -Itests -o $@ $< $(SRCS) $(SUPPORT)
 
 # The corpus and CLI tests run against the normal build of build/epsilon, and only when T is unset.
 test: $(TEST_BINS) $(if $(T),,$(BUILD)/epsilon)

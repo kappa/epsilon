@@ -9,25 +9,6 @@ const size_t feature_count = sizeof feature_table / sizeof feature_table[0];
 static const char LANGUAGE[] = "Эпсилон";
 enum { LANGUAGE_VERSION = 1972 };
 
-static uint32_t fold(uint32_t c) {
-    if (c >= 'A' && c <= 'Z') return c + ('a' - 'A');
-    if (c >= 0x410 && c <= 0x42F) return c + 0x20;
-    if (c == 0x401) return 0x451;
-    return c;
-}
-
-/* Equal after folding A–Z, А–Я and Ё to lower case. */
-static bool same_folded(const char *a, const char *b) {
-    const char *ae = a + strlen(a), *be = b + strlen(b);
-    while (a < ae && b < be) {
-        uint32_t ca, cb;
-        int na = utf8_decode(a, ae, &ca), nb = utf8_decode(b, be, &cb);
-        if (na == 0 || nb == 0 || fold(ca) != fold(cb)) return false;
-        a += na; b += nb;
-    }
-    return a == ae && b == be;
-}
-
 _Noreturn static void unknown(Diag *d, const char *what, const Id *id, const char *near) {
     diag_fail(d, E_FEATURE_UNKNOWN, id->loc, "unknown %s '%s'%s%s%s", what, id->name,
               near ? " — did you mean '" : "", near ? near : "", near ? "'?" : "");
@@ -38,7 +19,7 @@ _Noreturn static void no_version(Diag *d, const char *what, const Id *id) {
 }
 
 static void check_language(Diag *d, const Id *id) {
-    if (strcmp(id->name, LANGUAGE) != 0) unknown(d, "language", id, same_folded(id->name, LANGUAGE) ? LANGUAGE : NULL);
+    if (strcmp(id->name, LANGUAGE) != 0) unknown(d, "language", id, name_fold_equal(id->name, LANGUAGE) ? LANGUAGE : NULL);
     if (id->has_version && id->version != LANGUAGE_VERSION) no_version(d, "language", id);
 }
 
@@ -47,7 +28,7 @@ static const Profile *find_machine(Diag *d, const Id *id) {
     if (!p) {
         const char *near = NULL;
         for (size_t i = 0; i < profile_count && !near; i++)
-            if (same_folded(id->name, profile_table[i].name)) near = profile_table[i].name;
+            if (name_fold_equal(id->name, profile_table[i].name)) near = profile_table[i].name;
         unknown(d, "machine", id, near);
     }
     if (id->has_version && id->version != p->version) no_version(d, "machine", id);
@@ -60,7 +41,7 @@ static const Feature *find_feature(Diag *d, const Id *id, const Feature *t, size
     bool named = false;
     for (size_t i = 0; i < n; i++) {
         if (strcmp(t[i].name, id->name) != 0) {
-            if (!near && same_folded(id->name, t[i].name)) near = t[i].name;
+            if (!near && name_fold_equal(id->name, t[i].name)) near = t[i].name;
             continue;
         }
         named = true;
