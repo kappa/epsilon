@@ -16,7 +16,7 @@ static const char usage_text[] =
     "       epsilon ir     [options] FILE      print the IR\n"
     "       epsilon tokens [--expanded] [options] FILE\n"
     "       epsilon --print-config [options]\n"
-    "options: --profile NAME (default portable-45)  --strict-1972  --backend NAME (default vm)\n"
+    "options: --profile NAME (default ФЭСМ)  --strict-1972  --backend NAME (default vm)\n"
     "         --dump A,B,...  --memory WORDS  --max-steps N  --extension ID\n";
 
 static int usage(const char *fmt, ...) {
@@ -189,7 +189,7 @@ static int run_cli(int argc, char **argv) {
 
     if (a.extension)
         return usage("unknown extension '%s': no extensions exist yet", a.extension);
-    const Profile *p = profile_find(a.profile ? a.profile : "portable-45");
+    const Profile *p = profile_find(a.profile ? a.profile : "ФЭСМ");
     if (!p) return usage("unknown profile '%s'", a.profile);
     const Backend *b = backend_find(a.backend);
     if (!b) return usage("unknown backend '%s'", a.backend);

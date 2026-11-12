@@ -19,10 +19,10 @@ TEST(constants) {
     CHECK(t_parse(P("константа a=10 011"))->stmts.data[0].value == 19);
     CHECK(t_parse(P("константа c='23'"))->stmts.data[0].value == 19);
     CHECK(t_parse(P("x:=012"))->stmts.data[0].expr.a.num == 12);
-    CHECK(t_err(P("константа N=128"), "portable-45", STAGE_PARSE) == E_BAD_BITS);
+    CHECK(t_err(P("константа N=128"), "ФЭСМ", STAGE_PARSE) == E_BAD_BITS);
     CHECK(strstr(t_msg(), "binary") != NULL);
-    CHECK(t_err(P("константа c='89'"), "portable-45", STAGE_PARSE) == E_BAD_BITS);
-    CHECK(t_err(P("x:=35184372088832"), "portable-45", STAGE_PARSE) == E_NUM_RANGE);   /* 2^45 */
+    CHECK(t_err(P("константа c='89'"), "ФЭСМ", STAGE_PARSE) == E_BAD_BITS);
+    CHECK(t_err(P("x:=35184372088832"), "ФЭСМ", STAGE_PARSE) == E_NUM_RANGE);   /* 2^45 */
 }
 TEST(codes) {
     CodeSet r = t_parse(P("код 'ц'=0100:1101"))->stmts.data[0].code;
@@ -30,9 +30,9 @@ TEST(codes) {
     CodeSet w = t_parse(P("код 'пм'=10**"))->stmts.data[0].code;
     CHECK(w.mask == 12 && w.lo == 8 && w.hi == 8 && !w.simple);
     CHECK(t_parse(P("код '+'=1010"))->stmts.data[0].code.simple);
-    CHECK(t_err(P("код 'a'=01:011"), "portable-45", STAGE_PARSE) == E_CODE_RANGE);
-    CHECK(t_err(P("код 'a'=1*:11"), "portable-45", STAGE_PARSE) == E_CODE_RANGE);
-    CHECK(t_err(P("код 'a'=1101:0100"), "portable-45", STAGE_PARSE) == E_CODE_RANGE);
+    CHECK(t_err(P("код 'a'=01:011"), "ФЭСМ", STAGE_PARSE) == E_CODE_RANGE);
+    CHECK(t_err(P("код 'a'=1*:11"), "ФЭСМ", STAGE_PARSE) == E_CODE_RANGE);
+    CHECK(t_err(P("код 'a'=1101:0100"), "ФЭСМ", STAGE_PARSE) == E_CODE_RANGE);
 }
 TEST(declarations) {
     Program *p = t_parse(P("Л: списки A[100×45], Б[N×9]; слово W[3:6:13:20]; список слов L[10×3:6:12:12]"));
@@ -57,19 +57,19 @@ TEST(rejected_syntax) {
                                  "x:=−1", "x+1", "12: стоп", "x:=1 y:=2" };
     for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
         char src[128]; snprintf(src, sizeof src, "начало %s конец*", bad[i]);
-        CHECK(t_err(src, "portable-45", STAGE_PARSE) == E_SYNTAX);
+        CHECK(t_err(src, "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
     }
-    CHECK(t_err("", "portable-45", STAGE_PARSE) == E_SYNTAX);
-    CHECK(t_err("начало стоп конец", "portable-45", STAGE_PARSE) == E_SYNTAX);
-    CHECK(t_err("начало стоп конец* стоп", "portable-45", STAGE_PARSE) == E_TRAILING);
+    CHECK(t_err("", "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err("начало стоп конец", "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err("начало стоп конец* стоп", "ФЭСМ", STAGE_PARSE) == E_TRAILING);
 }
 TEST(closed_formals_are_value_names) {
-    CHECK(t_err(P("замкнутая процедура P(2x); начало конец; стоп"), "portable-45", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err(P("замкнутая процедура P(2x); начало конец; стоп"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
 }
 TEST(star_alias) {
     CHECK(t_parse(P("x:=y*2; список A[4*9]")) != NULL);
     Arena *a = arena_new(); Diag d = {0}; Translation t; const char *src = P("x:=y*2");
-    CHECK(!translate(a, &d, profile_find("portable-45"), src, strlen(src), true, STAGE_PARSE, &t) && d.code == E_SYNTAX);
+    CHECK(!translate(a, &d, profile_find("ФЭСМ"), src, strlen(src), true, STAGE_PARSE, &t) && d.code == E_SYNTAX);
     arena_free(a);
 }
 /* n nested closed-procedure descriptions; the caller frees the result. */
@@ -83,8 +83,8 @@ static char *nested_closed(int n) {
 }
 TEST(closed_nesting_limit) {
     char *ok = nested_closed(256), *deep = nested_closed(300);
-    CHECK(t_err(ok, "portable-45", STAGE_SEMA) == E_OK);
-    CHECK(t_err(deep, "portable-45", STAGE_PARSE) == E_NESTING);
+    CHECK(t_err(ok, "ФЭСМ", STAGE_SEMA) == E_OK);
+    CHECK(t_err(deep, "ФЭСМ", STAGE_PARSE) == E_NESTING);
     uint32_t col = 1;                                          /* code points before the 257th 'замкнутая' */
     for (const char *c = deep; c < strstr(deep, "замкнутая процедура P257;"); c++) col += ((unsigned char)*c & 0xC0) != 0x80;
     CHECK(t_loc().line == 1 && t_loc().col == col);

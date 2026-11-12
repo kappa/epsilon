@@ -23,14 +23,14 @@ TEST(damaged_input) {
     CHECK_STR(t_kinds("\xEF\xBB\xBF" "стоп\r\n", false), "STOP");
     CHECK_STR(t_kinds("x:=\xff", false), "E_BAD_UTF8");
     CHECK_STR(t_kinds("'abc", false), "E_UNTERMINATED_QUOTE");
-    CHECK(t_err("стоп\n  $", "portable-45", STAGE_LEX) == E_BAD_CHAR);
+    CHECK(t_err("стоп\n  $", "ФЭСМ", STAGE_LEX) == E_BAD_CHAR);
     CHECK(t_loc().line == 2 && t_loc().col == 3);
 }
 TEST(strings) {
     CHECK_STR(t_kinds("описание \"а б\"; начало", false), "NAME STRING SEMI BEGIN");
-    CHECK(t_err("начало x:=\"а\nб\"", "portable-45", STAGE_LEX) == E_UNTERMINATED_QUOTE);
-    CHECK(t_err("начало x:=\"а", "portable-45", STAGE_LEX) == E_UNTERMINATED_QUOTE);
-    CHECK(t_err("начало x:=\"а\"; стоп конец*", "portable-45", STAGE_SEMA) == E_BAD_CHAR);
+    CHECK(t_err("начало x:=\"а\nб\"", "ФЭСМ", STAGE_LEX) == E_UNTERMINATED_QUOTE);
+    CHECK(t_err("начало x:=\"а", "ФЭСМ", STAGE_LEX) == E_UNTERMINATED_QUOTE);
+    CHECK(t_err("начало x:=\"а\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_CHAR);
     CHECK(t_loc().line == 1 && t_loc().col == 11);
 }
 TEST(strict_alias_only_after_begin) {
@@ -39,7 +39,7 @@ TEST(strict_alias_only_after_begin) {
 }
 TEST(nul_byte) {    /* cannot go through the C-string helpers */
     Arena *a = arena_new(); Diag d = {0}; Translation t;
-    CHECK(!translate(a, &d, profile_find("portable-45"), "x\0y", 3, false, STAGE_LEX, &t) && d.code == E_BAD_CHAR);
+    CHECK(!translate(a, &d, profile_find("ФЭСМ"), "x\0y", 3, false, STAGE_LEX, &t) && d.code == E_BAD_CHAR);
     arena_free(a);
 }
 

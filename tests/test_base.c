@@ -16,16 +16,19 @@ TEST(utf8) {
     CHECK(utf8_decode(lead, lead + 1, &cp) == 0);              /* truncated sequence */
 }
 TEST(profiles) {
-    const Profile *m = profile_find("m220"), *p = profile_find("portable-45");
+    const Profile *m = profile_find("М220"), *p = profile_find("ФЭСМ");
     CHECK(m->word_bits == 45 && m->arith_bits == 36 && m->sig_chars == 5 && !m->index_sum && !m->executable);
     CHECK(p->sig_chars == 0 && p->executable && !p->machine_commands);
-    CHECK(profile_find("besm6")->word_bits == 48 && profile_find("minsk22")->word_bits == 36);
+    CHECK(profile_find("БЭСМ6")->word_bits == 48 && profile_find("Минск22")->word_bits == 36);
     CHECK(profile_find("pdp11") == NULL);
+    CHECK(profile_find("portable-45") == NULL && profile_find("фэсм") == NULL);
+    CHECK_STR(profile_find("ФЭСМ")->id, "ФЭСМ-1");
+    CHECK(profile_find("БЭСМ6")->version == 1 && profile_count == 4);
 }
 TEST(name_keys) {
     Arena *a = arena_new();
-    CHECK_STR(name_key(a, profile_find("m220"), "Выборка", strlen("Выборка")), "Выбор");
-    CHECK_STR(name_key(a, profile_find("portable-45"), "Выборка", strlen("Выборка")), "Выборка");
+    CHECK_STR(name_key(a, profile_find("М220"), "Выборка", strlen("Выборка")), "Выбор");
+    CHECK_STR(name_key(a, profile_find("ФЭСМ"), "Выборка", strlen("Выборка")), "Выборка");
     arena_free(a);
 }
 TEST(diag_format) {

@@ -49,19 +49,19 @@ ErrCode t_err(const char *src, const char *profile, Stage upto) {
 
 const char *t_kinds(const char *src, bool strict) {
     Translation t;
-    if (!run(src, "portable-45", strict, STAGE_LEX, &t)) return err_name(last.code);
+    if (!run(src, "ФЭСМ", strict, STAGE_LEX, &t)) return err_name(last.code);
     return join(&t.tokens, kind_text);
 }
 
 const char *t_expanded(const char *src) {
     Translation t;
-    if (!run(src, "portable-45", false, STAGE_EXPAND, &t)) return err_name(last.code);
+    if (!run(src, "ФЭСМ", false, STAGE_EXPAND, &t)) return err_name(last.code);
     return join(&t.expanded.tokens, source_text);
 }
 
 Program *t_parse(const char *src) {
     Translation t;
-    if (!run(src, "portable-45", false, STAGE_PARSE, &t)) return NULL;
+    if (!run(src, "ФЭСМ", false, STAGE_PARSE, &t)) return NULL;
     return t.ast;
 }
 
@@ -75,7 +75,7 @@ static uint64_t sym_addr(const IrProgram *p, const char *name, size_t len) {
 
 ErrCode t_run_with(const char *src, VmOpts o, const char *names, uint64_t *vals) {
     Translation t;
-    if (!run(src, "portable-45", false, STAGE_LOWER, &t)) return last.code;
+    if (!run(src, "ФЭСМ", false, STAGE_LOWER, &t)) return last.code;
     Vm *vm = vm_new(t.ir, o);
     ErrCode code = vm_run(vm, &last);
     for (size_t i = 0; *names; i++) {

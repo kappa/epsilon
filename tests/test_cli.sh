@@ -53,15 +53,15 @@ expect options-after-file 0 run "$sum" --dump s &&
 
 expect print-config 0 --print-config &&
     stdout_is print-config 'specification: epsilon-1972-draft-0.1
-profile: portable-45@0.1 (default)
+profile: ФЭСМ-1 (default)
 extensions: (none)
 services: (none)
 libraries: (none)
 backend: vm'
 
-expect print-config-check-only 0 --print-config --profile m220 &&
+expect print-config-check-only 0 --print-config --profile М220 &&
     stdout_is print-config-check-only 'specification: epsilon-1972-draft-0.1
-profile: m220@0.1
+profile: М220-1
 extensions: (none)
 services: (none)
 libraries: (none)

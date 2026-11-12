@@ -1,4 +1,4 @@
 source: KR72 p. 30
-args: check --profile m220
+args: check --profile М220
 exit: 1
 stderr: P_FORMAL

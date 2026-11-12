@@ -12,7 +12,7 @@ static IrProgram *L(const char *body) {
     static Arena *a; if (!a) a = arena_new();
     static Diag d; static Translation t; char *src = arena_alloc(a, strlen(body) + 64);
     sprintf(src, "начало %s конец*", body);
-    return translate(a, &d, profile_find("portable-45"), src, strlen(src), false, STAGE_LOWER, &t) ? t.ir : NULL;
+    return translate(a, &d, profile_find("ФЭСМ"), src, strlen(src), false, STAGE_LOWER, &t) ? t.ir : NULL;
 }
 TEST(example_7_12) {
     IrProgram *p = L("i:=0; s:=0; М1: i:=i+1; s:=s+i; i<10? да М1; стоп");
@@ -48,14 +48,14 @@ TEST(codes_and_print) {
     ir_print(p, f); rewind(f); fgets(buf, sizeof buf, f); fclose(f);
     CHECK_STR(buf, "0000 move @1 <- #9\n");
 }
-TEST(machine_command_not_lowered) {      /* unreachable under portable-45; a profile that allowed it must not drop it */
-    Profile pr = *profile_find("portable-45");
+TEST(machine_command_not_lowered) {      /* unreachable under ФЭСМ; a profile that allowed it must not drop it */
+    Profile pr = *profile_find("ФЭСМ");
     pr.machine_commands = true;
     Arena *a = arena_new(); Diag d = {0}; Translation t; const char *src = P("(50,2500,0,0); стоп");
     CHECK(!translate(a, &d, &pr, src, strlen(src), false, STAGE_LOWER, &t) && d.code == P_MACHINE_COMMAND);
     arena_free(a);
 }
-TEST(check_only_profile) { CHECK(t_err(P("стоп"), "m220", STAGE_LOWER) == P_NO_BACKEND); }
+TEST(check_only_profile) { CHECK(t_err(P("стоп"), "М220", STAGE_LOWER) == P_NO_BACKEND); }
 
 int main(void) {
     RUN(example_7_12);

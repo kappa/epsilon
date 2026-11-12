@@ -39,7 +39,7 @@ TEST(errors) {
 TEST(expansion_locations) {
     Arena *a = arena_new(); Diag d = {0}; Translation t;
     const char *src = "начало открытая процедура m; начало x:=1 конец;\nm конец*";
-    CHECK(translate(a, &d, profile_find("portable-45"), src, strlen(src), false, STAGE_EXPAND, &t));
+    CHECK(translate(a, &d, profile_find("ФЭСМ"), src, strlen(src), false, STAGE_EXPAND, &t));
     Token x = t.expanded.tokens.data[2];                       /* начало ; x … */
     CHECK(x.loc.line == 1 && x.loc.exp != 0 && d.exps.data[x.loc.exp].call.line == 2);
     arena_free(a);
@@ -55,7 +55,7 @@ TEST(duplicate_formal) {
 }
 TEST(macro_name_as_label) {
     CHECK_STR(t_expanded(P("открытая процедура m; начало конец; m: стоп")), "начало ; m : стоп конец *");
-    CHECK(t_err(P("открытая процедура m; начало конец; m: стоп"), "portable-45", STAGE_SEMA) == E_DUP_NAME);
+    CHECK(t_err(P("открытая процедура m; начало конец; m: стоп"), "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
 }
 
 /* Appends printf output to a malloc'd buffer that grows as needed. */
@@ -69,7 +69,7 @@ static void put(Buf *b, const char *fmt, int n) {
 }
 static ErrCode expand_src(const Buf *b, Translation *t, Arena *a) {
     Diag d = {0};
-    translate(a, &d, profile_find("portable-45"), b->s, b->len, false, STAGE_EXPAND, t);
+    translate(a, &d, profile_find("ФЭСМ"), b->s, b->len, false, STAGE_EXPAND, t);
     return d.code;
 }
 TEST(many_formals_expand_linearly) {        /* 2000 formals, body uses them in reverse, 300 calls */

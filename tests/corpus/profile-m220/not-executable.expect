@@ -1,4 +1,4 @@
 source: PE §7
-args: run --profile m220
+args: run --profile М220
 exit: 1
 stderr: P_NO_BACKEND

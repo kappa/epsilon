@@ -9,7 +9,7 @@ static ErrCode S(const char *body, const char *profile) {
     char src[512]; snprintf(src, sizeof src, "начало %s конец*", body);
     return t_err(src, profile, STAGE_SEMA);
 }
-#define PO "portable-45"
+#define PO "ФЭСМ"
 TEST(names) {
     CHECK(S("слово A[3]; слово A[4]", PO) == E_DUP_NAME);
     CHECK(S("L: x:=1; L: стоп", PO) == E_DUP_NAME);
@@ -47,19 +47,19 @@ TEST(procedures) {
     CHECK(S("список Ф[0×7]; замкнутая процедура П(Ф); начало конец", PO) == E_OK);
 }
 TEST(profile_m220) {
-    CHECK(S("список A[4×9]; x:=A[K+1]", "m220") == P_INDEX_FORM);
+    CHECK(S("список A[4×9]; x:=A[K+1]", "М220") == P_INDEX_FORM);
     CHECK(S("список A[4×9]; x:=A[K+1]", PO) == E_OK);
-    CHECK(S("список Ф[0×7]; замкнутая процедура П(Ф); начало конец", "m220") == P_FORMAL);   /* KR72 p. 30 */
-    CHECK(S("список слов L[4×3:6]", "m220") == P_WORD_LIST);
-    CHECK(S("список слов L[4×3:6]", "minsk22") == E_OK);
-    CHECK(S("Выборка1:=1; слово Выборка2[3]", "m220") == E_USE_BEFORE_DECL);                 /* 5 significant chars */
+    CHECK(S("список Ф[0×7]; замкнутая процедура П(Ф); начало конец", "М220") == P_FORMAL);   /* KR72 p. 30 */
+    CHECK(S("список слов L[4×3:6]", "М220") == P_WORD_LIST);
+    CHECK(S("список слов L[4×3:6]", "Минск22") == E_OK);
+    CHECK(S("Выборка1:=1; слово Выборка2[3]", "М220") == E_USE_BEFORE_DECL);                 /* 5 significant chars */
     CHECK(S("Выборка1:=1; слово Выборка2[3]", PO) == E_OK);
-    CHECK(S("12345А: стоп", "m220") == E_BAD_NAME);
+    CHECK(S("12345А: стоп", "М220") == E_BAD_NAME);
 }
 TEST(machine_commands) {
-    CHECK(S("Ма:(50,2500,0,0); Ма:=Ма+a", "m220") == E_OK);                                   /* KR72 p. 37 */
+    CHECK(S("Ма:(50,2500,0,0); Ма:=Ма+a", "М220") == E_OK);                                   /* KR72 p. 37 */
     CHECK(S("Ма:(50,2500,0,0)", PO) == P_MACHINE_COMMAND);
-    CHECK(S("Ма:(50,2500,0,0); список A[4×9]; x:=A[Ма]", "m220") == E_KIND);
+    CHECK(S("Ма:(50,2500,0,0); список A[4×9]; x:=A[Ма]", "М220") == E_KIND);
 }
 TEST(expanded_duplicate_cites_call) {
     CHECK(t_err("начало открытая процедура ц; начало М: x:=1 конец;\nц;\nц; стоп конец*", PO, STAGE_SEMA) == E_DUP_NAME);
