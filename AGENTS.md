@@ -1,0 +1,187 @@
+# AGENTS.md
+
+`epsilon` is a translator for EPSILON, a 1972 systems language reconstructed
+from its reference manual. It checks source and runs it on a deterministic
+45-bit virtual machine. Pure C11, libc only, about 2,900 lines.
+
+## Read first
+
+| Document | Use it for |
+|---|---|
+| `EPSILON-Language-Specification-v0.1.md` ("LS") | The language. Binding authority for behaviour |
+| `EPSILON-Profiles-and-Extensions-v0.1.md` ("PE") | Profiles, extensions, the roadmap (§8), conformance corpus layout |
+| `docs/portable-45.md` | Every choice this implementation made where LS leaves a gap, with failure codes |
+| `docs/ir.md` | The IR and what a backend must implement |
+| `README.md` | CLI usage |
+
+The specs are large. Search them for the section you need instead of reading
+them whole. Cite sections as `LS §7.8`, `PE §4.1`.
+
+## Commands
+
+```sh
+make                 # build/epsilon, with cc -O2 -Werror
+make test            # unit tests (clang + ASan/UBSan), corpus, CLI tests; about 8 s
+make test T=vm       # only tests/test_vm.c (skips corpus and CLI)
+make clean
+
+./build/epsilon run --dump s tests/corpus/core-1972/sum55.eps    # prints s=55
+./build/epsilon ir FILE              # IR listing
+./build/epsilon tokens --expanded FILE
+./build/epsilon check --profile m220 FILE
+```
+
+`make test` needs clang, because gcc's sanitizer runtimes are not installed
+on the development machine. `make test TEST_CC=gcc` works where they are.
+
+A change is done when `make` and `make test` both pass with no warnings and no
+stray output.
+
+## State
+
+Done (PE §8 steps 1–2):
+
+- The core 1972 language: lexer, open-procedure expansion, parser, semantic
+  checks, IR, VM.
+- Profile `portable-45@0.1`, executable, the default.
+- Profiles `m220`, `besm6`, `minsk22`: check-only. They apply their historical
+  restrictions and fail lowering with `P_NO_BACKEND`.
+- CLI, conformance corpus (26 programs), docs.
+
+Not started:
+
+- Any extension, service or library. `--extension ID` always fails.
+- Input/output. The only way to observe a program is `--dump`.
+- Planned next, in no fixed order: `aoc-io`, `signed-integers`, a hash-map
+  library, an allocator, floating point, further backends (JavaScript, LLVM).
+
+## Layout
+
+Pipeline, one stage per file, driven by `translate()` in `src/translate.c`:
+
+```
+lexer.c → expand.c → parser.c → sema.c → lower.c → backend.c → vm.c
+tokens    tokens     AST        Sema     IrProgram
+```
+
+| File | Role |
+|---|---|
+| `src/util.[ch]` | Arena allocator, `VEC_PUSH` vectors, UTF-8 helpers |
+| `src/diag.[ch]` | `ErrCode` list, `SrcLoc`, `Diag`, `diag_fail` (longjmp), expansion notes |
+| `src/profile.[ch]` | Profile table: word bits, arithmetic bits, name significance, restrictions |
+| `src/token.h`, `src/lexer.c` | Tokens; Unicode operators and their ASCII aliases |
+| `src/expand.[ch]` | Open procedures, expanded as token text before parsing |
+| `src/ast.h`, `src/parser.c` | AST and recursive-descent parser |
+| `src/sema.[ch]` | Symbols, storage numbering, kind checks, profile restrictions |
+| `src/ir.[ch]` | IR types and `ir_print` |
+| `src/lower.[ch]` | AST + Sema → `IrProgram` |
+| `src/vm.[ch]` | The portable-45 virtual machine |
+| `src/backend.[ch]` | Backend registry (`vm` only) and `--dump` output |
+| `src/main.c` | CLI |
+
+Tests:
+
+| Path | What |
+|---|---|
+| `tests/test.h`, `tests/harness.c` | Minimal harness: `TEST`, `RUN`, `CHECK`, `CHECK_U64`, `CHECK_STR` |
+| `tests/helpers.[ch]` | `t_err`, `t_kinds`, `t_expanded`, `t_parse`, `t_run`, `t_run_with`, `t_loc`, `t_msg` |
+| `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines |
+| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon` |
+| `tests/test_cli.sh` | CLI behaviour and exit codes |
+
+A corpus `.expect` file:
+
+```
+source: LS §7.12
+args: run --dump s
+exit: 0
+stdout: s=55
+```
+
+For a failing program use `stderr: E_CODE` (the code must appear in stderr).
+
+## Conventions
+
+- **C11 and libc only.** No other dependency, no generated code, no
+  platform-specific calls.
+- **Errors.** Translation stages do not return error codes: they call
+  `diag_fail(d, CODE, loc, fmt, …)`, which longjmps to `translate()`. The VM
+  returns an `ErrCode` instead and never longjmps.
+- **Error codes are API.** Tests and the corpus match on the code name, not
+  the message. Add a code to `ERR_CODES` in `src/diag.h`; its prefix selects
+  the class: `E_` translation error, `P_` profile error, `R_` runtime failure,
+  `W_` warning. Do not rename or reuse an existing code.
+- **Exit codes.** 0 success, 1 translation error, 2 runtime failure or write
+  error, 64 usage error.
+- **Memory.** Everything a translation produces lives in one arena; nothing is
+  freed individually. The VM owns its memory with `malloc` and `vm_free`.
+- **No undefined behaviour passes silently.** Where LS leaves a case
+  undefined, portable-45 fails with a named `R_` code. Never truncate, wrap or
+  zero-fill. A new such decision gets a row in `docs/portable-45.md`.
+- **The IR is the backend boundary.** `ir.h` includes no AST or Sema header,
+  and a backend sees only the `IrProgram` and `RunOpts`. Keep it that way.
+  `ir_print` output is pinned by tests; update `docs/ir.md` with any IR change.
+- **Tests.** Write the failing test first. Keep tests minimal: one behaviour
+  each, asserting on error code, location or dumped values. A language-level
+  behaviour also gets a corpus program with its spec reference in `source:`.
+- **Comments.** Only where the code cannot say it: a spec reference, an
+  invariant, a non-obvious order. No narration.
+- **Source text.** EPSILON source is UTF-8 with Cyrillic keywords (`начало`,
+  `конец`, `стоп`, `на`, `да`, …). Latin and Cyrillic look-alikes are distinct
+  names; mixing them draws `W_CONFUSABLE`.
+
+## Things that will surprise you
+
+- **Open procedures are macros.** They are substituted on tokens before the
+  parser runs, so the parser, sema and IR never see them. Tokens produced by
+  an expansion carry `loc.exp`, an index into `Diag.exps`, which drives the
+  "expanded from" notes.
+- **Arithmetic is 36-bit, words are 45-bit.** `+ − × /` reject operands or
+  results above 2³⁶−1 (`R_ARITH_RANGE`); bitwise operators, shifts and
+  comparisons use the full word. Subscript sums are exempt. The limit is one
+  field in the profile table.
+- **There are no negative numbers.** `a − b` with `a < b` is `R_NEGATIVE`.
+- **Lists are heap-allocated when their declaration executes**, each time it
+  executes, and never freed. A header is a plain cell holding an address;
+  there is no per-list bounds check.
+- **Definedness is per bit.** A partial read needs all its bits written; a
+  whole-word read needs at least one, and sees the rest as zero.
+- **Closed-procedure formals are static cells.** No data stack; recursion
+  overwrites the caller's formals. Actuals are copied through temporaries when
+  there are two or more.
+- **Jumping out of a closed procedure abandons the call** (LS §7.8). The VM
+  pops return frames using the body ranges in `IrProgram.procs`. Any new
+  backend must do the same.
+- **Limits.** Source 16 MB; open-procedure nesting 256; closed-procedure
+  description nesting 256 (`E_NESTING`); 4M tokens copied during expansion
+  (`E_OPEN_SIZE`); call depth 1024; memory 1,048,576 words by default.
+- **Historical profiles do not enforce their alphabets**, only the
+  restrictions listed in `docs/portable-45.md`.
+
+## Known gaps
+
+Real, small, deliberately left:
+
+- A single 45-bit field is read as a whole word, so it needs only one defined
+  bit, not all of them.
+- A call to an open procedure with an empty body is accepted without a
+  following separator (`m стоп`).
+- The `E_OPEN_SIZE` test peaks near 700 MB under ASan.
+- Host allocation failure in the VM (`R_OUT_OF_MEMORY`) has no test.
+- `IrProgram.exps` is filled but the VM backend reads expansions from `Diag`.
+- `R_RETURN_WITHOUT_CALL` is reported at the procedure header, not the `конец`.
+- The corpus runs against the optimised build, not the sanitized one.
+
+## Adding things
+
+- **A language check:** `sema.c` (or `parser.c` for syntax), a code in
+  `diag.h` if none fits, a unit test, a corpus program.
+- **A profile:** a row in `src/profile.c`; restrictions are checked in
+  `sema.c`; document it in `docs/portable-45.md`.
+- **An instruction or operand kind:** `ir.h`, `ir_print`, `lower.c`, `vm.c`,
+  `docs/ir.md`, tests in `test_lower.c` and `test_vm*.c`.
+- **A backend:** implement `Backend.run` and register it in `backend_find`
+  (`src/backend.c`). Follow "What a backend must provide" in `docs/ir.md`.
+- **An extension (PE §3):** none exists, so the first one also has to build
+  the mechanism: `--extension` parsing in `main.c` currently rejects every id,
+  and `--print-config` prints `extensions: (none)`.
