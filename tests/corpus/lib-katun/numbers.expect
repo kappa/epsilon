@@ -1,0 +1,6 @@
+source: docs/katun.md
+args: run
+exit: 0
+stdout: 0
+stdout: 68719476735
+stdout:     55123

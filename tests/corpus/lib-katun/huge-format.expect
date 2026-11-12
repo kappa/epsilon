@@ -1,0 +1,5 @@
+source: docs/katun.md
+args: run --dump a
+exit: 0
+stdout: 
+stdout: a=1

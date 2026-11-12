@@ -10,6 +10,7 @@
 if [ $# -ne 1 ]; then echo "usage: $0 BIN" >&2; exit 64; fi
 bin=$1
 corpus=$(dirname "$0")/corpus
+unset EPSILON_LIB
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 

@@ -1,0 +1,6 @@
+source: docs/katun.md
+args: run --dump a,b
+exit: 0
+stdout: 1
+stdout: a=0
+stdout: b=0

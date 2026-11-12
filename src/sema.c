@@ -367,7 +367,8 @@ static void check_stmt(Checker *c, const Stmt *s) {
         sym = find(c, s->name);
         if (!sym || sym->kind != SY_CLOSED)
             diag_fail(c->d, E_UNDECLARED, s->name_loc,
-                      "procedure '%s' is not declared before this call and no library catalog is selected", s->name);
+                      "procedure '%s' is not declared before this call, "
+                      "and no selected feature or needed file provides it", s->name);
         if (s->nargs != sym->decl->nformals)
             diag_fail(c->d, E_ARITY, s->name_loc, "'%s' takes %zu arguments, not %zu",
                       s->name, sym->decl->nformals, s->nargs);

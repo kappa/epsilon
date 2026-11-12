@@ -168,6 +168,18 @@ expect private-dump 0 run --library-path tests/lib/c --dump ьн "$tmp/private.e
 expect private-tokens 0 tokens --library-path tests/lib/c "$tmp/private.eps" &&
     line_is private-tokens 5 '1:22 NAME ьн' && line_is private-tokens 11 '1:39 STAR *' && line_is private-tokens 12 ''
 
+expect katun-checks-alone 0 check lib/Катунь.eps
+expect katun-runs-alone 2 run lib/Катунь.eps &&
+    has katun-runs-alone err R_FELL_OFF_END
+expect katun-config 0 --print-config "$corpus/lib-katun/sum.eps" &&
+    has_line katun-config 'extensions: строки-1'
+if grep -q '^libraries: Катунь-1 (' "$tmp/out"; then
+    passed=$((passed + 1))
+else
+    echo "FAIL katun-config: no line starting 'libraries: Катунь-1 (' in: $(cat "$tmp/out")"
+    failed=$((failed + 1))
+fi
+
 # chain DIR N: DIR/Ц1.eps … DIR/ЦN.eps, each needing the next; DIR/chain.eps needs Ц1.
 chain() {
     mkdir -p "$1"
@@ -224,6 +236,16 @@ EOF
         passed=$((passed + 1))
     else
         echo "FAIL printer-write-error: exit $status, want 2 and R_DIV_ZERO only: $(cat "$tmp/err")"
+        failed=$((failed + 1))
+    fi
+
+    printf 'нужно Катунь; начало ЧИСЛО(0,0,1); СТРОКА; СВ=2? да Д; стоп; Д: z:=0; y:=1/z конец*\n' > "$tmp/katun.eps"
+    "$bin" run "$tmp/katun.eps" > /dev/full 2> "$tmp/err"
+    status=$?
+    if [ "$status" = 2 ] && grep -q R_DIV_ZERO "$tmp/err"; then
+        passed=$((passed + 1))
+    else
+        echo "FAIL katun-printer-fails: exit $status, want 2 and R_DIV_ZERO: $(cat "$tmp/err")"
         failed=$((failed + 1))
     fi
 fi

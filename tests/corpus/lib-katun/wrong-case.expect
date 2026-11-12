@@ -1,0 +1,5 @@
+source: docs/katun.md
+args: check
+exit: 1
+stderr: E_FEATURE_UNKNOWN
+stderr: did you mean 'Катунь'
