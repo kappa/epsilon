@@ -33,11 +33,15 @@ static int vm_backend_run(const IrProgram *p, const RunOpts *o, FILE *out, Diag 
 }
 
 static const Backend backends[] = {
-    { "vm", vm_backend_run },
+    { "vm", "ФЭСМ", 2, vm_backend_run },
 };
 
-const Backend *backend_find(const char *name) {
-    for (size_t i = 0; i < sizeof backends / sizeof backends[0]; i++)
-        if (strcmp(backends[i].name, name) == 0) return &backends[i];
+const Backend *backend_find(const Profile *machine, const char *name) {
+    for (size_t i = 0; i < sizeof backends / sizeof backends[0]; i++) {
+        const Backend *b = &backends[i];
+        if (strcmp(b->machine, machine->name) == 0 && b->machine_version == machine->version
+            && (!name || strcmp(b->name, name) == 0))
+            return b;
+    }
     return NULL;
 }

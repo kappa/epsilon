@@ -65,7 +65,6 @@ expect max-steps-bad    64 run --max-steps x "$sum"
 expect missing-file     64 run
 expect unknown-command  64 frob "$sum"
 expect unknown-option   64 check --frob "$sum"
-expect unknown-backend  64 check --backend js "$sum"
 expect unreadable-file  64 check "$tmp/no-such-file.eps"
 expect unknown-dump     64 run --dump nosuch "$sum"
 
@@ -89,11 +88,22 @@ expect machine-flag          1 run --machine М220 "$sum" &&
 
 expect print-config 0 --print-config &&
     stdout_is print-config 'language: Эпсилон-1972
-machine: ФЭСМ-1 (default)
+machine: ФЭСМ-2 (default)
 extensions: (none)
 services: (none)
 libraries: (none)
 backend: vm'
+
+expect old-version 1 check --machine ФЭСМ-1 "$sum" &&
+    has old-version err E_FEATURE_UNKNOWN
+
+printf 'машина М220; начало стоп конец*\n' > "$tmp/m220.eps"
+m220=$tmp/m220.eps
+expect header-machine-no-backend 1 run "$m220" &&
+    has header-machine-no-backend err P_NO_BACKEND
+expect backend-wrong-machine 64 run --backend vm "$m220"
+expect backend-unknown       64 run --backend js "$sum"
+expect check-needs-no-backend 0 check "$m220"
 
 expect print-config-machine 0 --print-config --machine М220 &&
     line_is print-config-machine 2 'machine: М220-1' &&

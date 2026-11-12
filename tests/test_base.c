@@ -5,6 +5,7 @@
 #include "util.h"
 #include "diag.h"
 #include "profile.h"
+#include "backend.h"
 
 TEST(utf8) {
     uint32_t cp; const char *s = "н−";
@@ -17,13 +18,18 @@ TEST(utf8) {
 }
 TEST(profiles) {
     const Profile *m = profile_find("М220"), *p = profile_find("ФЭСМ");
-    CHECK(m->word_bits == 45 && m->arith_bits == 36 && m->sig_chars == 5 && !m->index_sum && !m->executable);
-    CHECK(p->sig_chars == 0 && p->executable && !p->machine_commands);
+    CHECK(m->word_bits == 45 && m->arith_bits == 36 && m->sig_chars == 5 && !m->index_sum);
+    CHECK(p->sig_chars == 0);
     CHECK(profile_find("БЭСМ6")->word_bits == 48 && profile_find("Минск22")->word_bits == 36);
     CHECK(profile_find("pdp11") == NULL);
     CHECK(profile_find("portable-45") == NULL && profile_find("фэсм") == NULL);
-    CHECK_STR(profile_find("ФЭСМ")->id, "ФЭСМ-1");
+    CHECK_STR(profile_find("ФЭСМ")->id, "ФЭСМ-2");
     CHECK(profile_find("БЭСМ6")->version == 1 && profile_count == 4);
+    CHECK(profile_find("ФЭСМ")->version == 2 && profile_find("ФЭСМ")->commands.kind == CS_DEFINED);
+    CHECK(command_find(profile_find("ФЭСМ"), 1) && !command_find(profile_find("ФЭСМ"), 2));
+    CHECK(profile_find("М220")->commands.kind == CS_OPAQUE && !command_find(profile_find("М220"), 1));
+    CHECK(backend_find(profile_find("ФЭСМ"), NULL) && backend_find(profile_find("ФЭСМ"), "vm"));
+    CHECK(!backend_find(profile_find("М220"), NULL) && !backend_find(profile_find("ФЭСМ"), "js"));
 }
 TEST(name_keys) {
     Arena *a = arena_new();

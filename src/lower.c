@@ -253,9 +253,9 @@ static void copy_tables(Arena *a, const Diag *d, const Sema *s, IrProgram *p) {
 
 IrProgram *lower(Arena *a, Diag *d, const Config *c, const Program *prog, const Sema *s) {
     const Profile *pr = c->machine;
-    if (!pr->executable)
+    if (!c->has_backend)
         diag_fail(d, P_NO_BACKEND, (SrcLoc){ 1, 1, 0 },
-                  "profile '%s' is check-only; it has no backend to run the program", pr->name);
+                  "machine '%s' is check-only; it has no backend to run the program", pr->id);
     IrProgram *p = arena_alloc(a, sizeof *p);
     p->profile_id = pr->id;
     p->word_bits = pr->word_bits;

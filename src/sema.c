@@ -145,9 +145,10 @@ static Symbol *value_name(Checker *c, const char *key, SrcLoc loc) {
     check_name(c, key, loc, false);
     Symbol *s = find(c, key);
     if (!s) return new_scalar(c, key, loc);
-    if (s->kind == SY_LABEL && !(c->p->machine_commands && s->decl->kind == ST_MACHINE))
+    bool opaque = c->p->commands.kind == CS_OPAQUE;
+    if (s->kind == SY_LABEL && !(opaque && s->decl->kind == ST_MACHINE))
         diag_fail(c->d, P_LABEL_AS_DATA, loc, "label '%s' is used as data; %s", key,
-                  c->p->machine_commands ? "only labels of machine commands may be" : "this profile allows no label as data");
+                  opaque ? "only labels of machine commands may be" : "this profile allows no label as data");
     if (s->kind == SY_CLOSED || s->kind == SY_OPEN)
         diag_fail(c->d, E_KIND, loc, "%s '%s' is used as a value", kind_word(s->kind), key);
     return s;
@@ -327,7 +328,7 @@ static void check_stmt(Checker *c, const Stmt *s) {
         for (size_t i = 0; i < s->nargs; i++) check_operand(c, &s->args[i]);
         break;
     case ST_MACHINE:
-        if (!c->p->machine_commands)
+        if (c->p->commands.kind != CS_OPAQUE)
             diag_fail(c->d, P_MACHINE_COMMAND, s->loc, "raw machine commands are not available under this profile");
         break;
     }

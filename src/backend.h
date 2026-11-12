@@ -6,6 +6,7 @@
 
 #include "diag.h"
 #include "ir.h"
+#include "profile.h"
 #include "vm.h"
 
 /* The seam between the translator and whatever executes an IrProgram. A
@@ -18,11 +19,14 @@ typedef struct {
 
 typedef struct {
     const char *name;
+    const char *machine; unsigned machine_version;   /* the one machine it implements: Profile.name, .version */
     /* Returns the process exit code: 0 after стоп, 2 on a runtime failure
        (printed with diag_print to stderr), 64 for an unknown dump name. */
     int (*run)(const IrProgram *, const RunOpts *, FILE *out, Diag *);
 } Backend;
 
-const Backend *backend_find(const char *name);   /* registry: { "vm" }; NULL if unknown */
+/* The backend called name that implements machine; name NULL = the machine's
+   default, its first. NULL if none. */
+const Backend *backend_find(const Profile *machine, const char *name);
 
 #endif

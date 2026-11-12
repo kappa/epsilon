@@ -52,9 +52,9 @@ TEST(codes_and_print) {
 }
 TEST(machine_command_not_lowered) {      /* unreachable under ФЭСМ; a profile that allowed it must not drop it */
     Profile pr = *profile_find("ФЭСМ");
-    pr.machine_commands = true;
+    pr.commands = (CommandSet){ CS_OPAQUE, NULL, 0 };
     Arena *a = arena_new(); Diag d = {0};
-    Config c = { .machine = &pr };
+    Config c = { .machine = &pr, .has_backend = true };
     if (!setjmp(d.jb)) {
         const char *src = P("(50,2500,0,0); стоп");
         Expanded e = expand_open(a, &d, &pr, lex(a, &d, src, strlen(src), false));

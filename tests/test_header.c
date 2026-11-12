@@ -63,7 +63,7 @@ TEST(errors) {
     CHECK(hp("машина ФЭСМ, М220; начало", false) == E_HEADER_UNKNOWN);
     CHECK(hp("машина ФЭСМ; машина ФЭСМ; начало", false) == E_HEADER_DUP && D.loc.col == 14);
     CHECK(hp("машина ФЭСМ; язык Эпсилон-1972; начало", false) == E_HEADER_ORDER);
-    CHECK(hp("машина ФЭСМ-1; начало", true) == E_HEADER_IN_STRICT && D.loc.col == 1);
+    CHECK(hp("машина ФЭСМ-2; начало", true) == E_HEADER_IN_STRICT && D.loc.col == 1);
 }
 
 static const Feature T[] = { { "строки", 1, FK_EXTENSION }, { "Катунь", 2, FK_LIBRARY }, { "строки", 2, FK_EXTENSION } };
@@ -82,7 +82,7 @@ static ErrCode rs(const char *src, const char *machine, const char *need) {
 
 TEST(defaults) {
     CHECK(rs("начало", NULL, NULL) == E_OK);
-    CHECK_STR(C.machine->id, "ФЭСМ-1");
+    CHECK_STR(C.machine->id, "ФЭСМ-2");
     CHECK(C.machine_default && C.nfeatures == 0 && C.language_version == 1972);
 }
 TEST(selection) {

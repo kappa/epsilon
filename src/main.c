@@ -16,7 +16,7 @@ static const char usage_text[] =
     "       epsilon ir     [options] FILE      print the IR\n"
     "       epsilon tokens [--expanded] [options] FILE\n"
     "       epsilon --print-config [options] [FILE]\n"
-    "options: --machine ID (default ФЭСМ)  --need ID  --strict-1972  --backend NAME (default vm)\n"
+    "options: --machine ID (default ФЭСМ)  --need ID  --strict-1972  --backend NAME (default: the machine's)\n"
     "         --dump A,B,...  --memory WORDS  --max-steps N\n";
 
 static int usage(const char *fmt, ...) {
@@ -30,7 +30,7 @@ static int usage(const char *fmt, ...) {
     return EXIT_USAGE;
 }
 
-typedef enum { CMD_CHECK, CMD_RUN, CMD_IR, CMD_TOKENS } Command;
+typedef enum { CMD_CHECK, CMD_RUN, CMD_IR, CMD_TOKENS } Subcommand;
 
 static const char *const command_names[] = { "check", "run", "ir", "tokens" };
 
@@ -56,7 +56,7 @@ static bool parse_count(const char *s, uint64_t *out) {
 
 /* Options may appear anywhere; at most two plain words (subcommand and FILE) are kept. */
 static int parse_args(int argc, char **argv, Arena *arena, Args *a) {
-    *a = (Args){ .backend = "vm", .needs = arena_alloc(arena, (size_t)argc * sizeof *a->needs) };
+    *a = (Args){ .needs = arena_alloc(arena, (size_t)argc * sizeof *a->needs) };
     for (int i = 1; i < argc; i++) {
         const char *s = argv[i];
         const char **value = NULL;
@@ -171,28 +171,37 @@ static void print_config(Arena *arena, const Config *c, const Backend *b) {
     print_features(arena, "extensions", c, FK_EXTENSION);
     print_features(arena, "services", c, FK_SERVICE);
     print_features(arena, "libraries", c, FK_LIBRARY);
-    printf("backend: %s\n", c->machine->executable ? b->name : "(none)");
+    printf("backend: %s\n", b ? b->name : "(none)");
+}
+
+/* The backend --backend names, or the machine's default; NULL if the machine has none.
+   A --backend that does not implement the machine is a usage error. */
+static int pick_backend(const Args *a, const Config *c, const Backend **b) {
+    *b = backend_find(c->machine, a->backend);
+    if (a->backend && !*b) return usage("--backend: '%s' is not a backend of machine %s", a->backend, c->machine->id);
+    return 0;
 }
 
 /* Resolves the header of file (an empty source without one) with sel and prints the configuration. */
-static int show_config(const Args *a, const char *file, const Selection *sel, const Backend *b, Arena *arena) {
+static int show_config(const Args *a, const char *file, const Selection *sel, Arena *arena) {
     size_t n = 0;
     char *src = file ? read_file(file, &n) : NULL;
     if (file && !src) return EXIT_USAGE;
     Diag d = { .file = file ? file : "command line", .warn_out = stderr };
     Translation t;
     int status = 0;
+    const Backend *b = NULL;
     if (!translate(arena, &d, sel, src ? src : "", n, a->strict, STAGE_HEADER, &t)) {
         diag_print(&d, stderr);
         status = EXIT_TRANSLATION;
-    } else {
+    } else if (!(status = pick_backend(a, &t.config, &b))) {
         print_config(arena, &t.config, b);
     }
     free(src);
     return status;
 }
 
-static int translate_file(const Args *a, const char *file, Command cmd, const Selection *sel, const Backend *b,
+static int translate_file(const Args *a, const char *file, Subcommand cmd, const Selection *sel,
                           RunOpts *ro, Arena *arena) {
     if (a->dump) {
         int e = split_dump(arena, a->dump, ro);
@@ -207,8 +216,14 @@ static int translate_file(const Args *a, const char *file, Command cmd, const Se
                : cmd == CMD_TOKENS ? (a->expanded ? STAGE_EXPAND : STAGE_LEX)
                : STAGE_LOWER;
     Translation t;
+    const Backend *b = NULL;
+    bool ok = translate(arena, &d, sel, src, n, a->strict, upto, &t);
     int status = 0;
-    if (!translate(arena, &d, sel, src, n, a->strict, upto, &t)) {
+    if ((cmd == CMD_RUN || cmd == CMD_IR) && t.config.machine)   /* resolved, even if a later stage failed */
+        status = pick_backend(a, &t.config, &b);
+    if (status) {
+        /* a usage error; the translation's own error, if any, is not printed */
+    } else if (!ok) {
         diag_print(&d, stderr);
         status = EXIT_TRANSLATION;
     } else if (cmd == CMD_TOKENS) {
@@ -216,6 +231,7 @@ static int translate_file(const Args *a, const char *file, Command cmd, const Se
     } else if (cmd == CMD_IR) {
         ir_print(t.ir, stdout);
     } else if (cmd == CMD_RUN) {
+        /* NOLINTNEXTLINE(clang-analyzer-core.NullDereference) -- lower succeeded, so the machine has a default backend, and pick_backend set b */
         status = b->run(t.ir, ro, stdout, &d);
     }
     free(src);
@@ -235,8 +251,6 @@ static int cli(int argc, char **argv, Arena *arena) {
     Selection sel;
     e = make_selection(arena, &a, &sel);
     if (e) return e;
-    const Backend *b = backend_find(a.backend);
-    if (!b) return usage("unknown backend '%s'", a.backend);
     const size_t ncommands = sizeof command_names / sizeof command_names[0];
 
     if (a.print_config) {
@@ -244,7 +258,7 @@ static int cli(int argc, char **argv, Arena *arena) {
             return usage("--print-config takes no subcommand");
         if (a.expanded || a.dump || a.memory || a.max_steps)
             return usage("--print-config takes only --machine, --need, --backend and --strict-1972");
-        return show_config(&a, a.nwords ? a.words[0] : NULL, &sel, b, arena);
+        return show_config(&a, a.nwords ? a.words[0] : NULL, &sel, arena);
     }
 
     if (!a.nwords) return usage("missing subcommand");
@@ -262,7 +276,7 @@ static int cli(int argc, char **argv, Arena *arena) {
     if (a.max_steps && !parse_count(a.max_steps, &ro.vm.max_steps))
         return usage("--max-steps needs a decimal number, not '%s'", a.max_steps);
 
-    return translate_file(&a, a.words[1], (Command)cmd, &sel, b, &ro, arena);
+    return translate_file(&a, a.words[1], (Subcommand)cmd, &sel, &ro, arena);
 }
 
 static int run_cli(int argc, char **argv) {

@@ -1,5 +1,6 @@
 #include "translate.h"
 #include "lower.h"
+#include "backend.h"
 
 bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t n,
                bool strict, Stage upto, Translation *out) {
@@ -21,6 +22,7 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
 
     out->header = header_parse(a, d, out->tokens, strict);
     out->config = config_resolve(a, d, &out->header, sel, feature_table, feature_count);
+    out->config.has_backend = backend_find(out->config.machine, NULL) != NULL;
     const Profile *p = out->config.machine;
     size_t body = out->header.body;
     TokenVec prog = { out->tokens.data + body, out->tokens.len - body, out->tokens.len - body };
