@@ -33,6 +33,10 @@ code), *record* (kept for history; not maintained).
 |---|---|---|
 | [ir.md](ir.md) | The intermediate representation: operands, instructions, how source lowers, closed procedures, the listing printed by `epsilon ir`, and what a backend must provide | implemented |
 | [superpowers/specs/2026-11-11-header-machine-katun-design.md](superpowers/specs/2026-11-11-header-machine-katun-design.md) | Implementation design for the header, ФЭСМ-2, strings and Katun, in four steps. Implements the four drafts above | draft |
+| [superpowers/plans/2026-11-11-program-header.md](superpowers/plans/2026-11-11-program-header.md) | Implementation plan for step 1 of that design: the header, feature selection and the Russian machine names, in seven tasks | draft |
+| [superpowers/plans/2026-11-11-fesm-2-printer.md](superpowers/plans/2026-11-11-fesm-2-printer.md) | Plan for step 2: machine command sets, ФЭСМ-2, the `cmd` instruction and the printer in the VM, in five tasks | draft |
+| [superpowers/plans/2026-11-11-strings-extension.md](superpowers/plans/2026-11-11-strings-extension.md) | Plan for step 3: the `строки` extension and stored texts in the IR, in three tasks | draft |
+| [superpowers/plans/2026-11-11-needed-files-katun.md](superpowers/plans/2026-11-11-needed-files-katun.md) | Plan for step 4: finding and splicing needed files, per-file rules, private `ь` names, name clashes, and `lib/Катунь.eps`, in eight tasks | draft |
 | [superpowers/plans/2026-11-11-epsilon-translator-core.md](superpowers/plans/2026-11-11-epsilon-translator-core.md) | The plan from which the present translator was built. Its file paths predate later moves | record |
 
 ## Elsewhere
