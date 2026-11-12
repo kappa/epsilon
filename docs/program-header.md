@@ -35,7 +35,7 @@ about, and what it needs. Written out in full, the same header is:
 ```
 
 `ФЭСМ` (фиктивная электронная счётная машина, "fictitious electronic
-computing machine", after БЭСМ) is the machine so far called `portable-45`.
+computing machine", after БЭСМ) is the machine formerly called `portable-45`.
 
 ## Principles
 
@@ -273,9 +273,17 @@ ignored, and so is a directory that cannot be opened.
   counts). This holds on a file system that ignores case. If nothing matches,
   the error lists the directories searched; if some directory holds a file
   whose name differs only by case, it adds "did you mean" with that name.
+  If an entry of the exact name exists but is not a regular file (a
+  directory, a FIFO) and no later directory has a regular one, the error
+  names that entry instead: `'lib/Катунь.eps' is not a regular file`.
 - **A file is identified by its device and inode,** not by its path. Two
   paths to one file, such as a symbolic link and its target, are one file:
-  it is included once.
+  it is included once. A file with a `библиотека` entry must be needed
+  through a path whose base name is that name, every time: if `Ссылка.eps`
+  is a link to `Низ.eps`, which says `библиотека Низ-1`, then `нужно
+  Ссылка` is `E_LIBRARY` whether or not `нужно Низ` came first. Needed
+  through `Ссылка` first, the error is at the file's `библиотека` entry, as
+  for any misnamed file; needed already as `Низ`, it is at the id `Ссылка`.
 - **The path shown** in diagnostics and by `--print-config` is the directory
   as given, joined with the file name: `--library-path lib` gives
   `lib/Катунь.eps`.
@@ -369,7 +377,7 @@ Here that is one rule:
 - `--dump ьн` shows the main file's `ьн`. A needed file's private names
   cannot be dumped.
 
-Under `--strict-1972`, a value or program name beginning with `ь` remains
+Under `--strict-1972`, a value or program name beginning with `ь` or `Ь` remains
 the error LS §3.5 makes it, `E_RESERVED_NAME`. A strict program has no
 header, so it needs no file.
 
@@ -404,7 +412,7 @@ Within one file, every check is as without needed files.
 |---|---|
 | `--machine ID` | Selects the machine. Replaces the former `--profile` option |
 | `--need ID` | Adds a feature, of any kind, as if the program's header named it. Replaces the former `--extension` option |
-| `--library-path DIR` | Adds a directory searched for needed files, before those of `EPSILON_LIB` and the default one. May be repeated |
+| `--library-path DIR` | Adds a directory searched for needed files, before those of `EPSILON_LIB` and the default one. May be repeated. An empty DIR is a usage error |
 | `--strict-1972` | Rejects any non-empty header, and cannot be combined with `--need` |
 | `--print-config FILE` | Prints the resolved configuration for that file, after loading the files it needs |
 

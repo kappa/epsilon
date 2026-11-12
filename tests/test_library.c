@@ -4,10 +4,11 @@
 #include "util.h"
 #include "library.h"
 
+static const char *odd;
 static const char *find(const char **dirs, size_t n, const char *name, const char **hint) {
     static Arena *a; if (!a) a = arena_new();
     LibPath p = libpath_build(a, dirs, n, NULL, NULL);
-    return library_find(a, &p, name, hint);
+    return library_find(a, &p, name, hint, &odd);
 }
 TEST(search_order) {
     const char *ab[] = { "tests/lib/a", "tests/lib/b" }, *ba[] = { "tests/lib/b", "tests/lib/a" }, *h;
@@ -30,7 +31,10 @@ TEST(empty_name) {
 TEST(directory_is_not_a_match) {
     const char *a[] = { "tests/lib/a" }, *ab[] = { "tests/lib/a", "tests/lib/b" }, *h;
     CHECK(find(a, 1, "Папка", &h) == NULL);
+    CHECK_STR(odd, "tests/lib/a/Папка.eps");
     CHECK_STR(find(ab, 2, "Папка", &h), "tests/lib/b/Папка.eps");
+    CHECK(odd == NULL);
+    CHECK(find(a, 1, "Малая", &h) && odd == NULL);
 }
 TEST(path_building) {
     Arena *ar = arena_new(); const char *flags[] = { "x", "y" };

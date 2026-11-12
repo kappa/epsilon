@@ -192,11 +192,28 @@ chain() {
     printf 'начало конец*\n' > "$1/Ц$2.eps"
     printf 'нужно Ц1; начало стоп конец*\n' > "$1/chain.eps"
 }
-chain "$tmp/deep" 300
+chain "$tmp/deep" 257
 expect need-too-deep 1 check --library-path "$tmp/deep" "$tmp/deep/chain.eps" &&
     has need-too-deep err E_FEATURE_DEPENDENCY && has need-too-deep err 'more than 256 levels deep'
-chain "$tmp/shallow" 200
+chain "$tmp/shallow" 256
 expect need-deep 0 check --library-path "$tmp/shallow" "$tmp/shallow/chain.eps"
+
+expect library-path-empty 64 check --library-path "" "$sum"
+
+printf 'нужно Папка; начало стоп конец*\n' > "$tmp/folder.eps"
+expect need-directory 1 check --library-path tests/lib/a "$tmp/folder.eps" &&
+    has need-directory err "'tests/lib/a/Папка.eps' is not a regular file"
+
+long=ДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДДД
+mkdir "$tmp/long"
+printf 'нужно Нет; начало конец*\n' > "$tmp/long/$long.eps"
+printf 'нужно %s; начало стоп конец*\n' "$long" > "$tmp/long.eps"
+expect need-long-name 1 check --library-path "$tmp/long" "$tmp/long.eps" &&
+    has need-long-name err "'$long' needs unknown feature 'Нет'"
+
+expect tokens-needed-file 0 tokens --expanded --library-path tests/lib/c "$need" &&
+    line_is tokens-needed-file 1 '1:10 BEGIN начало' &&
+    line_is tokens-needed-file 2 'tests/lib/c/В.eps:1:24 NAME вв'
 
 mkdir "$tmp/one" "$tmp/two"
 printf 'начало слово общ[3]; общ:=1 конец*\n' > "$tmp/one/Общий.eps"
@@ -204,6 +221,19 @@ if ln -s "$tmp/one/Общий.eps" "$tmp/two/Ссылка.eps" 2> /dev/null; the
     printf 'нужно Общий, Ссылка; начало стоп конец*\n' > "$tmp/link.eps"
     expect need-through-link 0 run --library-path "$tmp/one" --library-path "$tmp/two" --dump общ "$tmp/link.eps" &&
         stdout_is need-through-link 'общ=1'
+fi
+mkdir "$tmp/named"
+printf 'библиотека Низ-1; начало конец*\n' > "$tmp/named/Низ.eps"
+if ln -s Низ.eps "$tmp/named/Ссылка.eps" 2> /dev/null; then
+    printf 'нужно Низ, Ссылка; начало стоп конец*\n' > "$tmp/low-first.eps"
+    expect link-misnamed-second 1 check --library-path "$tmp/named" "$tmp/low-first.eps" &&
+        has link-misnamed-second err 'low-first.eps:1:12: error[E_LIBRARY]'
+    printf 'нужно Ссылка, Низ; начало стоп конец*\n' > "$tmp/link-first.eps"
+    expect link-misnamed-first 1 check --library-path "$tmp/named" "$tmp/link-first.eps" &&
+        has link-misnamed-first err 'E_LIBRARY' && has link-misnamed-first err 'Ссылка.eps'
+    printf 'нужно Ссылка; начало стоп конец*\n' > "$tmp/link-alone.eps"
+    expect link-misnamed-alone 1 check --library-path "$tmp/named" "$tmp/link-alone.eps" &&
+        has link-misnamed-alone err 'E_LIBRARY'
 fi
 
 expect tokens-header 0 tokens "$hdr" &&

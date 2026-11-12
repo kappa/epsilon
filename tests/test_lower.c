@@ -85,7 +85,7 @@ TEST(raw_command_not_lowered) {          /* a backend for a machine with an opaq
     arena_free(a);
 }
 TEST(features_from_config) {
-    static const Feature f[] = { { "строки", 1, FK_EXTENSION }, { "Катунь", 2, FK_LIBRARY } };
+    static const Feature f[] = { { "строки", 1, FK_EXTENSION }, { "Обь", 2, FK_SERVICE } };
     const Feature *fs[] = { &f[0], &f[1] };
     Arena *a = arena_new(); Diag d = {0}; Translation t;
     const char *src = P("стоп");
@@ -95,7 +95,7 @@ TEST(features_from_config) {
         p = lower(a, &d, &c, t.ast, t.sema);
     }
     CHECK(p && p->nfeatures == 2);
-    if (p) { CHECK_STR(p->features[0], "строки-1"); CHECK_STR(p->features[1], "Катунь-2"); }
+    if (p) { CHECK_STR(p->features[0], "строки-1"); CHECK_STR(p->features[1], "Обь-2"); }
     arena_free(a);
 }
 TEST(stored_texts) {

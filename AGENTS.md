@@ -261,9 +261,9 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
 - **Every token knows its file.** `SrcLoc.file` indexes `Diag.files`; 0 is
   the main file. Messages print each location with its own file. `tokens
   FILE` shows only the main file; `tokens --expanded` shows the spliced
-  program, needed files at their own line:col with no file shown. Tokens
-  copied by an open procedure keep the file of the procedure's description,
-  actuals the file of the call.
+  program, a needed file's tokens as `PATH:LINE:COL`, the main file's as
+  `LINE:COL`. Tokens copied by an open procedure keep the file of the
+  procedure's description, actuals the file of the call.
 - **Load order is not file numbering.** `Config.needed` is in load order,
   dependencies first, and that is the splice order. A file's number is given
   when its loading starts, before its own needs load: if А needs В, А is

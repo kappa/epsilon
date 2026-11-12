@@ -10,7 +10,7 @@
 #include "library.h"
 #include "profile.h"
 
-typedef enum { FK_EXTENSION, FK_SERVICE, FK_LIBRARY } FeatureKind;
+typedef enum { FK_EXTENSION, FK_SERVICE } FeatureKind;
 typedef struct { const char *name; unsigned version; FeatureKind kind; } Feature;
 extern const Feature feature_table[]; extern const size_t feature_count;
 
@@ -27,7 +27,6 @@ typedef struct {
     const Profile *machine; bool machine_default;
     bool has_backend;                                     /* set by translate(), not by config_resolve */
     const Feature **features; size_t nfeatures;           /* in the order first named: header, then command line */
-    const char *library_name; unsigned library_version; bool is_library;   /* from a библиотека entry */
     Needed *needed; size_t nneeded;                       /* in splice order: dependencies first */
 } Config;
 

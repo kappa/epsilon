@@ -30,8 +30,9 @@ LibPath libpath_build(Arena *a, const char **flag_dirs, size_t nflags, const cha
     return p;
 }
 
-const char *library_find(Arena *a, const LibPath *p, const char *name, const char **hint) {
+const char *library_find(Arena *a, const LibPath *p, const char *name, const char **hint, const char **odd) {
     *hint = NULL;
+    *odd = NULL;
     size_t nlen = strlen(name), elen = sizeof EXT - 1;
     if (!nlen) return NULL;
     char *want = arena_alloc(a, nlen + elen + 1);
@@ -50,7 +51,10 @@ const char *library_find(Arena *a, const LibPath *p, const char *name, const cha
                 found[dlen] = '/';
                 memcpy(found + dlen + 1, e->d_name, len + 1);
                 struct stat st;
-                if (stat(found, &st) != 0 || !S_ISREG(st.st_mode)) found = NULL;
+                if (stat(found, &st) != 0 || !S_ISREG(st.st_mode)) {
+                    if (!*odd) *odd = found;
+                    found = NULL;
+                }
                 break;
             }
             /* Both end in ".eps", which folds to itself, so this compares the base names. */
@@ -59,7 +63,7 @@ const char *library_find(Arena *a, const LibPath *p, const char *name, const cha
         }
         closedir(dir);
         if (found) {
-            *hint = NULL;
+            *hint = *odd = NULL;
             return found;
         }
     }

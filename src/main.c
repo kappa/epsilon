@@ -90,8 +90,8 @@ static int parse_args(int argc, char **argv, Arena *arena, Args *a) {
     return 0;
 }
 
-/* Fills sel from --machine, --need, --library-path and EPSILON_LIB; an argument that is not an id
-   is a usage error. */
+/* Fills sel from --machine, --need, --library-path and EPSILON_LIB; an argument that is not an id,
+   or an empty --library-path, is a usage error. */
 static int make_selection(Arena *arena, const Args *a, Selection *sel) {
     *sel = (Selection){ .has_machine = a->machine != NULL, .nneeds = a->nneeds,
                         .needs = arena_alloc(arena, (a->nneeds ? a->nneeds : 1) * sizeof *sel->needs),
@@ -100,6 +100,8 @@ static int make_selection(Arena *arena, const Args *a, Selection *sel) {
         return usage("--machine: '%s' is not an id", a->machine);
     for (size_t i = 0; i < a->nneeds; i++)
         if (!id_parse(arena, a->needs[i], &sel->needs[i])) return usage("--need: '%s' is not an id", a->needs[i]);
+    for (size_t i = 0; i < a->nlibs; i++)
+        if (!*a->libs[i]) return usage("--library-path needs a directory, not an empty string");
     if (a->nneeds && a->strict) return usage("--need cannot be combined with --strict-1972");
     return 0;
 }
@@ -128,10 +130,12 @@ static char *read_file(Arena *arena, const char *path, size_t *n) {
     return src;
 }
 
-static void print_tokens(const TokenVec *v) {
+/* LINE:COL, after the file's path as diagnostics give it for a needed file's token. */
+static void print_tokens(const Diag *d, const TokenVec *v) {
     for (size_t i = 0; i < v->len && v->data[i].kind != T_EOF; i++) {
         const Token *t = &v->data[i];
         const char *q = t->kind == T_QUOTED ? "'" : t->kind == T_STRING ? "\"" : "";
+        if (t->loc.file != 0) printf("%s:", diag_file_name(d, t->loc.file));
         printf("%lu:%lu %s %s%s%s\n", (unsigned long)t->loc.line, (unsigned long)t->loc.col,
                tok_name(t->kind), q, t->text, q);
     }
@@ -147,11 +151,9 @@ static void print_features(Arena *arena, const char *label, const Config *c, Fea
     printf("%s\n", shown ? "" : " (none)");
 }
 
-static void print_libraries(Arena *arena, const Config *c) {
+static void print_libraries(const Config *c) {
     printf("libraries:");
     size_t shown = 0;
-    for (size_t i = 0; i < c->nfeatures; i++)
-        if (c->features[i]->kind == FK_LIBRARY) printf("%s%s", shown++ ? ", " : " ", feature_id(arena, c->features[i]));
     for (size_t i = 0; i < c->nneeded; i++) {
         const Needed *n = &c->needed[i];
         printf("%s%s", shown++ ? ", " : " ", n->name);
@@ -166,7 +168,7 @@ static void print_config(Arena *arena, const Config *c, const Backend *b) {
     printf("machine: %s%s\n", c->machine->id, c->machine_default ? " (default)" : "");
     print_features(arena, "extensions", c, FK_EXTENSION);
     print_features(arena, "services", c, FK_SERVICE);
-    print_libraries(arena, c);
+    print_libraries(c);
     printf("backend: %s\n", b ? b->name : "(none)");
 }
 
@@ -224,7 +226,7 @@ static int translate_file(const Args *a, const char *file, Subcommand cmd, const
         diag_print(&d, stderr);
         status = EXIT_TRANSLATION;
     } else if (cmd == CMD_TOKENS) {
-        print_tokens(a->expanded ? &t.expanded.tokens : &t.tokens);
+        print_tokens(&d, a->expanded ? &t.expanded.tokens : &t.tokens);
     } else if (cmd == CMD_IR) {
         ir_print(t.ir, stdout);
     } else if (cmd == CMD_RUN) {

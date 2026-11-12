@@ -93,7 +93,7 @@ TEST(library_name_matches_file) {
     CHECK(t_err("библиотека Иное-1; начало стоп конец*", NULL, STAGE_HEADER) == E_LIBRARY && t_loc().col == 12);
 }
 
-static const Feature T[] = { { "строки", 1, FK_EXTENSION }, { "Катунь", 2, FK_LIBRARY }, { "строки", 2, FK_EXTENSION } };
+static const Feature T[] = { { "строки", 1, FK_EXTENSION }, { "Обь", 2, FK_SERVICE }, { "строки", 2, FK_EXTENSION } };
 static Config C;
 
 static ErrCode rs(const char *src, const char *machine, const char *need) {
@@ -113,10 +113,10 @@ TEST(defaults) {
     CHECK(C.machine_default && C.nfeatures == 0 && C.language_version == 1972);
 }
 TEST(selection) {
-    CHECK(rs("машина М220; нужно Катунь-2, строки; начало", NULL, NULL) == E_OK);
+    CHECK(rs("машина М220; нужно Обь-2, строки; начало", NULL, NULL) == E_OK);
     CHECK_STR(C.machine->name, "М220");
-    CHECK(!C.machine_default && C.nfeatures == 2 && C.features[0]->kind == FK_LIBRARY);
-    CHECK(rs("нужно строки; начало", "М220", "Катунь") == E_OK && C.nfeatures == 2 && !C.machine_default);
+    CHECK(!C.machine_default && C.nfeatures == 2 && C.features[0]->kind == FK_SERVICE);
+    CHECK(rs("нужно строки; начало", "М220", "Обь") == E_OK && C.nfeatures == 2 && !C.machine_default);
     CHECK(rs("машина М220; нужно строки-1; начало", "М220-1", "строки") == E_OK && C.nfeatures == 1);
     CHECK(rs("машина М220-1; начало", "М220", NULL) == E_OK && C.nfeatures == 0);
     CHECK(rs("нужно строки; начало", NULL, "строки-1") == E_OK && C.nfeatures == 1);
@@ -125,26 +125,21 @@ TEST(unknown) {
     CHECK(rs("язык Алгол-60; начало", NULL, NULL) == E_FEATURE_UNKNOWN);
     CHECK(rs("язык Эпсилон-1973; начало", NULL, NULL) == E_FEATURE_UNKNOWN);
     CHECK(rs("машина ФЭСМ-9; начало", NULL, NULL) == E_FEATURE_UNKNOWN && D.loc.col == 8);
-    CHECK(rs("нужно Катунь-1; начало", NULL, NULL) == E_FEATURE_UNKNOWN);
+    CHECK(rs("нужно Обь-1; начало", NULL, NULL) == E_FEATURE_UNKNOWN);
     CHECK(rs("начало", "pdp11", NULL) == E_FEATURE_UNKNOWN && D.loc.line == 0);
     CHECK(rs("начало", NULL, "Котунь") == E_FEATURE_UNKNOWN && D.loc.line == 0);
 }
 TEST(hint) {
     CHECK(rs("машина фэсм; начало", NULL, NULL) == E_FEATURE_UNKNOWN && strstr(D.msg, "did you mean 'ФЭСМ'"));
-    CHECK(rs("нужно катунь; начало", NULL, NULL) == E_FEATURE_UNKNOWN && strstr(D.msg, "did you mean 'Катунь'"));
+    CHECK(rs("нужно обь; начало", NULL, NULL) == E_FEATURE_UNKNOWN && strstr(D.msg, "did you mean 'Обь'"));
     CHECK(rs("язык эпсилон; начало", NULL, NULL) == E_FEATURE_UNKNOWN && strstr(D.msg, "did you mean 'Эпсилон'"));
     CHECK(rs("нужно Котунь; начало", NULL, NULL) == E_FEATURE_UNKNOWN && !strstr(D.msg, "did you mean"));
 }
 TEST(conflicts) {
     CHECK(rs("нужно строки, строки-1; начало", NULL, NULL) == E_HEADER_DUP && D.loc.col == 15);
     CHECK(rs("машина ФЭСМ; начало", "М220", NULL) == E_FEATURE_CONFLICT && D.loc.line == 1 && D.loc.col == 8);
-    CHECK(rs("нужно Катунь-2; начало", NULL, "Катунь-3") == E_FEATURE_UNKNOWN);          /* 3 does not exist */
+    CHECK(rs("нужно Обь-2; начало", NULL, "Обь-3") == E_FEATURE_UNKNOWN);          /* 3 does not exist */
     CHECK(rs("нужно строки-1; начало", NULL, "строки-2") == E_FEATURE_CONFLICT && D.loc.line == 1 && D.loc.col == 7);
-}
-TEST(library_config) {
-    CHECK(rs("библиотека Катунь-7; начало", NULL, NULL) == E_OK && C.is_library && C.library_version == 7);
-    CHECK_STR(C.library_name, "Катунь");
-    CHECK(rs("начало", NULL, NULL) == E_OK && !C.is_library && !C.library_name);
 }
 
 TEST(through_translate) {
@@ -192,7 +187,6 @@ int main(void) {
     RUN(unknown);
     RUN(hint);
     RUN(conflicts);
-    RUN(library_config);
     RUN(through_translate);
     RUN(strings_feature);
     RUN(no_begin_no_header);

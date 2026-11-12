@@ -73,19 +73,22 @@ static const Id *entry_id(const Header *h, HeaderWord w) {
     return NULL;
 }
 
-_Noreturn static void no_file(Loader *L, const Id *id, const char *by, const char *near) {
+_Noreturn static void no_file(Loader *L, const Id *id, const char *by, const char *near, const char *odd) {
     size_t len = 1, ndirs = L->libs->ndirs;
     const char **shown = arena_alloc(L->a, (ndirs + 1) * sizeof *shown);
     for (size_t i = 0; i < ndirs; i++) len += strlen(shown[i] = diag_path(L->a, L->libs->dirs[i])) + 2;
     char *dirs = arena_alloc(L->a, len);
     for (size_t i = 0, used = 0; i < ndirs; i++)
         used += (size_t)snprintf(dirs + used, len - used, "%s%s", i ? ", " : "", shown[i]);
-    char who[256] = "";
-    if (by) snprintf(who, sizeof who, "'%s' needs ", by);
-    diag_fail(L->d, by ? E_FEATURE_DEPENDENCY : E_FEATURE_UNKNOWN, id->loc,
-              "%sunknown feature '%s': not built in, and no file '%s.eps' %s%s%s%s%s", who, id->name, id->name,
-              L->libs->ndirs ? "in " : "with no library directory to search", dirs,
-              near ? " — did you mean '" : "", near ? near : "", near ? "'?" : "");
+    ErrCode code = by ? E_FEATURE_DEPENDENCY : E_FEATURE_UNKNOWN;
+    const char *q = by ? "'" : "", *who = by ? by : "", *needs = by ? "' needs " : "";
+    const char *hint1 = near ? " — did you mean '" : "", *hint = near ? near : "", *hint2 = near ? "'?" : "";
+    if (odd)
+        diag_fail(L->d, code, id->loc, "%s%s%sunknown feature '%s': not built in, and '%s' is not a regular file%s%s%s",
+                  q, who, needs, id->name, diag_path(L->a, odd), hint1, hint, hint2);
+    diag_fail(L->d, code, id->loc, "%s%s%sunknown feature '%s': not built in, and no file '%s.eps' %s%s%s%s%s",
+              q, who, needs, id->name, id->name, L->libs->ndirs ? "in " : "with no library directory to search", dirs,
+              hint1, hint, hint2);
 }
 
 /* A file found for `нужно X-N` must declare библиотека X-N. */
@@ -147,11 +150,11 @@ static void load(Loader *L, const Id *id, const char *path, FileKey key, const c
 /* The built-in feature id names, or NULL once the file of that name is loaded.
    by: the name of the needed file whose header has id, NULL for the program. */
 static const Feature *need(Loader *L, const Id *id, const char *by) {
-    const char *near, *hint;
+    const char *near, *hint, *odd;
     const Feature *f = find_feature(L->d, id, L->table, L->ntable, &near);
     if (f) return f;
-    const char *path = library_find(L->a, L->libs, id->name, &hint);
-    if (!path) no_file(L, id, by, near ? near : hint);
+    const char *path = library_find(L->a, L->libs, id->name, &hint, &odd);
+    if (!path) no_file(L, id, by, near ? near : hint, odd);
     FileKey key;
     if (!file_key(path, &key)) diag_fail(L->d, E_LIBRARY, id->loc, "cannot read '%s'", diag_path(L->a, path));
     for (size_t i = 0; i < L->chain.len; i++)
@@ -160,7 +163,11 @@ static const Feature *need(Loader *L, const Id *id, const char *by) {
                       diag_path(L->a, path));
     for (size_t i = 0; i < L->keys.len; i++)
         if (same_file(L->keys.data[i], key)) {
-            check_version(L->a, L->d, id, &L->needed.data[i]);
+            const Needed *n = &L->needed.data[i];
+            if (n->has_version && strcmp(n->name, id->name) != 0)   /* its библиотека entry names n->name */
+                diag_fail(L->d, E_LIBRARY, id->loc, "'%s' is the file '%s', whose entry 'библиотека' names '%s'; "
+                          "it belongs in '%s.eps'", diag_path(L->a, path), diag_path(L->a, n->path), n->name, n->name);
+            check_version(L->a, L->d, id, n);
             return NULL;
         }
     if (L->depth >= NEED_DEPTH_MAX)
@@ -220,9 +227,6 @@ Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
         const HeaderEntry *e = &h->entries[i];
         if (e->word == HE_LANGUAGE) check_language(d, &e->items[0].id);
         if (e->word == HE_MACHINE) hmachine = &e->items[0].id;
-        if (e->word == HE_LIBRARY) {
-            c.library_name = e->items[0].id.name; c.library_version = e->items[0].id.version; c.is_library = true;
-        }
     }
 
     if (hmachine) c.machine = find_machine(d, hmachine);

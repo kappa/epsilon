@@ -9,7 +9,7 @@ Pure C11, no dependencies.
 
 ```sh
 make            # builds build/epsilon with cc
-make test       # sanitized unit tests (needs clang) and the conformance corpus
+make test       # sanitized unit tests (needs clang), the conformance corpus and the CLI tests
 ```
 
 ## Try it
@@ -91,12 +91,12 @@ the end of the run; it may also be sent earlier, when the output buffer fills. A
 epsilon check  [options] FILE     translate and run every static check, without executing; print nothing on success
 epsilon run    [options] FILE     translate, execute on the selected backend
 epsilon ir     [options] FILE     print the IR
-epsilon tokens [--expanded] [options] FILE    one token per line: LINE:COL KIND text
+epsilon tokens [--expanded] [options] FILE    one token per line: LINE:COL KIND text (PATH:LINE:COL for a needed file's token)
 epsilon --print-config [options] [FILE]    print the configuration, with FILE's header if given
 
 --machine ID        default ФЭСМ; also М220, БЭСМ6, Минск22
 --need ID           as if the header said нужно ID: строки, or a file ID.eps
---library-path DIR  look for needed files in DIR, before $EPSILON_LIB and the default directory; may be repeated
+--library-path DIR  look for needed files in DIR, before $EPSILON_LIB and the default directory; may be repeated; not empty
 --strict-1972       reject ASCII aliases and any header
 --backend NAME      default: the machine's; vm for ФЭСМ
 --dump A,B,…        (run) after стоп print NAME=decimal per line, in the given order; undefined cell prints NAME=<undefined>
