@@ -97,6 +97,16 @@ ErrCode t_run_with(const char *src, VmOpts o, const char *names, uint64_t *vals)
 
 ErrCode t_run(const char *src, const char *names, uint64_t *vals) { return t_run_with(src, VM_DEFAULTS, names, vals); }
 
+ErrCode t_run_out(const char *src, const char *names, uint64_t *vals, char *out, size_t n) {
+    VmOpts o = VM_DEFAULTS;
+    if (!(o.out = tmpfile())) { perror("helpers: tmpfile"); abort(); }
+    ErrCode code = t_run_with(src, o, names, vals);
+    rewind(o.out);
+    out[fread(out, 1, n - 1, o.out)] = '\0';
+    fclose(o.out);
+    return code;
+}
+
 SrcLoc t_loc(void) { return last.loc; }
 
 const char *t_msg(void) { return last.msg; }

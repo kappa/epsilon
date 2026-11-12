@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "diag.h"
 #include "ir.h"
@@ -11,8 +12,9 @@
    of docs/fesm.md. Every undefined case is a coded
    runtime failure; nothing is truncated, wrapped or zero-filled. */
 
-typedef struct { uint64_t memory_words, max_steps; unsigned max_call_depth; } VmOpts;
-#define VM_DEFAULTS ((VmOpts){ 1u << 20, 0, 1024 })           /* max_steps 0 = unlimited */
+/* out: the printer; NULL accepts and discards every character. */
+typedef struct { uint64_t memory_words, max_steps; unsigned max_call_depth; FILE *out; } VmOpts;
+#define VM_DEFAULTS ((VmOpts){ 1u << 20, 0, 1024, NULL })     /* max_steps 0 = unlimited */
 
 typedef struct Vm Vm;
 

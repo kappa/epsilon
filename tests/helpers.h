@@ -19,6 +19,9 @@ Program    *t_parse(const char *src);                /* ФЭСМ; NULL on failur
    undefined. Returns the translation code if translation fails, else vm_run's. */
 ErrCode     t_run(const char *src, const char *names, uint64_t *vals);          /* VM_DEFAULTS */
 ErrCode     t_run_with(const char *src, VmOpts, const char *names, uint64_t *vals);
+/* As t_run, with the printer's output, as far as the run got, copied to out
+   (at most n − 1 bytes, NUL-terminated). */
+ErrCode     t_run_out(const char *src, const char *names, uint64_t *vals, char *out, size_t n);
 SrcLoc      t_loc(void);                             /* location of the last failure */
 const char *t_msg(void);                             /* message of the last failure */
 

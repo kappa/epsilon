@@ -16,6 +16,14 @@ TEST(utf8) {
     const char *lead = "\xd0";
     CHECK(utf8_decode(lead, lead + 1, &cp) == 0);              /* truncated sequence */
 }
+TEST(utf8_encode) {
+    char b[4];
+    CHECK(utf8_encode(0x41, b) == 1 && b[0] == 'A');
+    CHECK(utf8_encode(0x434, b) == 2 && memcmp(b, "д", 2) == 0);
+    CHECK(utf8_encode(0x2212, b) == 3 && memcmp(b, "−", 3) == 0);
+    CHECK(utf8_encode(0x1F600, b) == 4 && memcmp(b, "\xF0\x9F\x98\x80", 4) == 0);
+    CHECK(utf8_encode(0xD800, b) == 0 && utf8_encode(0xDFFF, b) == 0 && utf8_encode(0x110000, b) == 0);
+}
 TEST(profiles) {
     const Profile *m = profile_find("М220"), *p = profile_find("ФЭСМ");
     CHECK(m->word_bits == 45 && m->arith_bits == 36 && m->sig_chars == 5 && !m->index_sum);
@@ -79,6 +87,7 @@ TEST(diag_command_line) {
 
 int main(void) {
     RUN(utf8);
+    RUN(utf8_encode);
     RUN(profiles);
     RUN(name_keys);
     RUN(diag_format);

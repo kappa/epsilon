@@ -143,6 +143,26 @@ if [ -e /dev/full ]; then
         echo "FAIL stdout-write-error: exit $status, want 2 and a write error message"
         failed=$((failed + 1))
     fi
+
+    # The printer's failure reaches the program at the line break: R_DIV_ZERO, not R_NEGATIVE.
+    cat > "$tmp/printer.eps" <<'EOF'
+начало
+    (1,65,0,a); (1,10,0,b);
+    a=1? да Рано;
+    b=1? да Отказ;
+    стоп;
+Рано:  x:=1; y:=x−2;
+Отказ: z:=0; y:=1/z
+конец*
+EOF
+    "$bin" run "$tmp/printer.eps" > /dev/full 2> "$tmp/err"
+    status=$?
+    if [ "$status" = 2 ] && grep -q R_DIV_ZERO "$tmp/err" && ! grep -q R_NEGATIVE "$tmp/err"; then
+        passed=$((passed + 1))
+    else
+        echo "FAIL printer-write-error: exit $status, want 2 and R_DIV_ZERO only: $(cat "$tmp/err")"
+        failed=$((failed + 1))
+    fi
 fi
 
 printf "начало код 'x'=1; стоп конец*\n" > "$tmp/quoted.eps"

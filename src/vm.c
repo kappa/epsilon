@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "util.h"
+
 typedef struct { uint32_t ret, proc; } Frame;   /* return address; index into p->procs of the called body */
 
 struct Vm {
@@ -296,6 +298,23 @@ static ErrCode allocate(Vm *vm, const Instr *in) {
     return write_opd(vm, &in->dst, first);
 }
 
+/* ФЭСМ-2 (1, x, 0, r), docs/machines.md: the printer transmits at least at
+   each line break, and its error flag, never cleared, is the result. */
+static ErrCode print_char(Vm *vm, const Instr *in) {
+    uint64_t c = 0;
+    char bytes[4];
+    int n;
+    ErrCode e;
+    if ((e = read_opd(vm, &in->a, &c))) return e;
+    if (c > 0x10FFFF || !(n = utf8_encode((uint32_t)c, bytes)))
+        return fail(vm, R_BAD_CHARACTER, "%" PRIu64 " is not a Unicode scalar value", c);
+    FILE *f = vm->o.out;
+    if (!f) return write_opd(vm, &in->dst, 0);
+    fwrite(bytes, 1, (size_t)n, f);
+    if (c == 10) fflush(f);
+    return write_opd(vm, &in->dst, ferror(f) ? 1 : 0);
+}
+
 static const char *arith_sign(const Vm *vm, char op) {
     switch (op) {
     case '+': return "+";
@@ -444,7 +463,8 @@ static int step(Vm *vm, uint32_t *pc) {
     case I_ALLOC:
         return allocate(vm, in);
     case I_CMD:
-        bad_ir(vm, "machine command");
+        if (in->aux != 1) bad_ir(vm, "unknown machine command");
+        return print_char(vm, in);
     }
     bad_ir(vm, "unknown opcode");
 }

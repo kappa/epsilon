@@ -54,7 +54,40 @@ TEST(jump_out_of_body_abandons_call) {                          /* LS §7.8 */
 TEST(termination) {
     CHECK(t_run(P("x:=1"), "x", v) == R_FELL_OFF_END);                    /* LS §7.7: no implicit stop */
     CHECK(t_run(P("x:=y+1; стоп"), "", v) == R_UNINIT);
-    CHECK(t_run_with(P("М: на М"), (VmOpts){ 1u << 20, 1000, 1024 }, "", v) == R_STEP_LIMIT);
+    CHECK(t_run_with(P("М: на М"), (VmOpts){ 1u << 20, 1000, 1024, NULL }, "", v) == R_STEP_LIMIT);
+}
+TEST(printer) {
+    char out[64];
+    CHECK(t_run_out(P("(1,72,0,a); x:=1076; (1,x,0,b); (1,10,0,c); стоп"), "a,b,c", v, out, sizeof out) == E_OK);
+    CHECK_STR(out, "Hд\n");
+    CHECK(v[0] == 0 && v[1] == 0 && v[2] == 0);
+    CHECK(t_run_out(P("(1,128512,0,r); стоп"), "", v, out, sizeof out) == E_OK);
+    CHECK_STR(out, "\xF0\x9F\x98\x80");
+    CHECK(t_run_out(P("(1,0,0,r); стоп"), "", v, out, sizeof out) == E_OK);
+    CHECK(t_run_out(P("список A[2×9]; (1,65,0,A[2]); r:=A[2]; стоп"), "r", v, out, sizeof out) == E_OK && v[0] == 0);
+}
+TEST(printer_failures) {
+    char out[8];
+    CHECK(t_run_out(P("(1,55296,0,r); стоп"), "", v, out, sizeof out) == R_BAD_CHARACTER);
+    CHECK(t_run_out(P("(1,57343,0,r); стоп"), "", v, out, sizeof out) == R_BAD_CHARACTER);
+    CHECK(t_run_out(P("(1,1114112,0,r); стоп"), "", v, out, sizeof out) == R_BAD_CHARACTER);
+    CHECK(t_run_out(P("(1,x,0,r); стоп"), "", v, out, sizeof out) == R_UNINIT);
+    CHECK(t_run_out(P("слово W[3:6]; (1,65,0,W[1]); i:=3; (1,65,0,W[i]); стоп"), "", v, out, sizeof out) == R_FIELD_INDEX);
+    CHECK(t_run(P("(1,65,0,r); стоп"), "r", v) == E_OK && v[0] == 0);          /* no printer attached */
+}
+TEST(printer_counts_one_step) {
+    VmOpts o = VM_DEFAULTS; o.max_steps = 2;
+    CHECK(t_run_with(P("(1,65,0,r); (1,65,0,r); (1,65,0,r); стоп"), o, "", v) == R_STEP_LIMIT);
+}
+TEST(command_as_jump_target) {
+    char out[8];
+    CHECK(t_run_out(P("i:=0; М: (1,65,0,r); i:=i+1; i<3? да М; стоп"), "", v, out, sizeof out) == E_OK);
+    CHECK_STR(out, "AAA");
+}
+TEST(command_reads_list_element) {
+    char out[8];
+    CHECK(t_run_out(P("список A[2×9]; A[1]:=72; (1,A[1],0,r); стоп"), "", v, out, sizeof out) == E_OK);
+    CHECK_STR(out, "H");
 }
 
 int main(void) {
@@ -66,5 +99,10 @@ int main(void) {
     RUN(closed_calls);
     RUN(jump_out_of_body_abandons_call);
     RUN(termination);
+    RUN(printer);
+    RUN(printer_failures);
+    RUN(printer_counts_one_step);
+    RUN(command_as_jump_target);
+    RUN(command_reads_list_element);
     return t_summary();
 }

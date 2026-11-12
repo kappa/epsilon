@@ -1,0 +1,5 @@
+source: docs/machines.md
+args: run --dump r
+exit: 0
+stdout: H
+stdout: r=0

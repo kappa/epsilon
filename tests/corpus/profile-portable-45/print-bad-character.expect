@@ -1,0 +1,4 @@
+source: docs/machines.md
+args: run
+exit: 2
+stderr: R_BAD_CHARACTER

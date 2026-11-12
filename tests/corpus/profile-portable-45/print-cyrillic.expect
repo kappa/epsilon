@@ -1,0 +1,4 @@
+source: docs/machines.md
+args: run
+exit: 0
+stdout: да

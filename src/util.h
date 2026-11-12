@@ -15,6 +15,8 @@ void   arena_free(Arena *);
 int utf8_decode(const char *s, const char *end, uint32_t *cp);
 /* Code points in len bytes of valid UTF-8. */
 size_t utf8_count(const char *s, size_t len);
+/* Writes the UTF-8 encoding of cp to out and returns its length; 0 = not a Unicode scalar value. */
+int utf8_encode(uint32_t cp, char out[4]);
 
 /* Returns storage for at least *cap * 2 elements holding the old *cap elements.
    A NULL arena uses realloc, so the caller frees the data. */
