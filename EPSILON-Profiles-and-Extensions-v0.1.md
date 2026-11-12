@@ -225,31 +225,29 @@ Preserved or reconstructed machine-specific standard procedures should live in c
 
 ## 6. Feature selection, metadata, and reproducibility
 
-The recommended mechanism is an **out-of-band manifest or compiler flags**. Historical EPSILON source does not gain a new in-language `import` or feature directive merely because a build manifest exists.
+The mechanism is the **program header**, specified in [`docs/program-header.md`](docs/program-header.md), together with compiler flags. The header stands before the program's `начало`. The program text itself, from `начало` to `конец*`, gains no `import` or feature directive and remains 1972 EPSILON.
 
-Illustrative manifest (proposed schema, **not yet a supported toolchain interface**):
-
-```toml
-[language]
-specification = "epsilon-1972-draft-0.1"
-profile = "portable-45@0.1"
-
-[extensions]
-# Explicitly opt in to each syntax/semantic change.
-enabled = ["signed-integers@0.1"]
-
-[services]
-enabled = ["aoc-io@0.1"]
-
-[libraries]
-packages = ["epsilon-hash-fixed@0.1"]
+```text
+язык 'epsilon-1972-draft-0.1';
+машина 'portable-45@0.1';
+описание 'сумма чисел из входного файла';
+нужно 'aoc-io@0.1', 'signed-integers@0.1', 'hash-fixed@0.1';
+начало
+    …
+конец*
 ```
 
-`floating-point` and `portable-memory` are intentionally absent in this example. Services and libraries have separate namespaces from language extensions; a runtime service must not be incorrectly labeled a language feature.
+`floating-point` and `portable-memory` are intentionally absent in this example.
+
+The header states what the program **is** (`язык`, `машина`, `описание`) and what it **needs** (`нужно`). A `нужно` entry does not say whether a feature is an extension, a service or a library: the kind is a property of the feature, known to the translator. Extensions, services and libraries therefore share **one namespace**; no two features have the same name. The distinction of §1 still holds and must be visible in the resolved configuration: a runtime service must not be reported as a language feature.
+
+Every header entry is **must-understand**: an entry word, feature name or version the translator does not know is an error, never skipped. Versions may be omitted, in which case the translator's version is selected and reported.
+
+Compiler flags may add features, but they never override the header; a disagreement is an error.
 
 A compiler **MUST** report a resolved configuration containing the exact core-spec revision, profile revision, enabled extensions, services and linked libraries. It **MUST** diagnose unknown features or incompatible combinations. Reproducible builds should additionally record a source digest, compiler version, and library identifiers/content hashes.
 
-For a source distributed without a manifest, the compiler must apply a **documented explicit default**; the recommended default is the 1972 core with no extensions, requiring an explicit profile choice or a clearly reported default profile. Merely installing a plugin or library must not affect the semantics of an existing program.
+For a source with no header, the compiler must apply a **documented explicit default**; the recommended default is the 1972 core with no extensions, requiring an explicit profile choice or a clearly reported default profile. Merely installing a plugin or library must not affect the semantics of an existing program.
 
 An optional *language-features report* can flag whether a program depends on any extension and identify the exact source constructs that require it. This is especially useful when submitting an AoC solution as “historical EPSILON plus signed arithmetic.”
 
@@ -308,7 +306,7 @@ Suggested build sequence:
 | Hash-map implementation in EPSILON | **Preferred**, fixed-capacity first | AoC library |
 | Global names and non-hygienic macros | **Keep historical behavior by default** | Compiler and macro tests |
 | Input/output external bindings | **Recommended**, API names/encoding TBD | AoC usability |
-| Extension versioning / manifest schema | **Proposed** | Reproducible builds |
+| Feature selection | **Program header** before `начало` (`docs/program-header.md`); one namespace for extensions, services and libraries | Reproducible builds |
 
 A design decision becomes normative only when it is moved from **TBD/proposed** into the relevant versioned profile, extension, service, or library specification and accompanied by tests.
 
