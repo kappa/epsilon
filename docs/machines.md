@@ -1,6 +1,6 @@
 # Machines
 
-**Status: draft 0.1, not implemented.** This document defines what a machine
+**Status: 0.1, implemented.** This document defines what a machine
 is and how backends relate to machines. Where it describes the present
 translator it says so. "LS" is `EPSILON-Language-Specification-v0.1.md` and
 "PE" is `EPSILON-Profiles-and-Extensions-v0.1.md`.
@@ -24,8 +24,8 @@ one defined here. Ours is **ФЭСМ**, фиктивная электронна�
 "fictitious electronic computing machine", named after БЭСМ. It has a name
 and a whole-number version, written `ФЭСМ-2` (`docs/program-header.md`).
 
-The translator knows the machines by these names, each at version 1:
-`ФЭСМ-1`, `М220-1`, `БЭСМ6-1`, `Минск22-1`. Earlier versions of the
+The translator knows the machines by these names and versions: `ФЭСМ-2`,
+`М220-1`, `БЭСМ6-1`, `Минск22-1`. Earlier versions of the
 translator, and the documents written before this one, called them
 `portable-45`, `m220`, `besm6` and `minsk22`, with versions such as `@0.1`.
 
@@ -38,7 +38,7 @@ meaning does not depend on anything the two machines answer differently
 | Part | Answers | Present state |
 |---|---|---|
 | **Rules** | Word size; arithmetic range; how many characters of a name are significant; which language forms are restricted | One row per machine in `src/profile.c` |
-| **Command set** | Which raw machine commands (LS §7.11) exist and what they do | A yes/no flag; no machine defines a command |
+| **Command set** | Which raw machine commands (LS §7.11) exist and what they do | None, opaque or defined, in the machine's row in `src/profile.c`; `ФЭСМ-2` defines one command |
 | **Memory representation** | How cells are addressed; how fields and list elements are packed into words | The same for every machine, fixed in the translator |
 | **Execution policy** | What happens in every case the language leaves undefined: overflow, a negative result, an uninitialised read, a bad address, exhausted memory | Fixed in the VM; documented in `docs/fesm.md` |
 
@@ -60,9 +60,9 @@ A machine's command set is in one of three states.
 
 | State | Meaning | Machines |
 |---|---|---|
-| **None** | Any machine command is an error | `ФЭСМ-1` |
+| **None** | Any machine command is an error | none at present; `ФЭСМ-1` was |
 | **Opaque** | Any command with balanced parentheses is accepted and preserved. Nothing else about it is checked, its meaning is not defined here, and it cannot be executed | `М220`, `БЭСМ6`, `Минск22` |
-| **Defined** | A list of commands, each fully specified; any other command is an error | `ФЭСМ-2` (proposed) |
+| **Defined** | A list of commands, each fully specified; any other command is an error | `ФЭСМ-2` |
 
 In a defined set, each command is specified by:
 
@@ -177,20 +177,19 @@ inputs and outputs alike, and it has no meaning in the IR itself: the
 machine's backends give it one. The IR therefore does not change when a
 machine gains a command.
 
-A sketch of the listing form for the command `(1, x, 0, r)`, with `x` in
-cell 5 and `r` in cell 6:
+The listing form for the command `(1, x, 0, r)`, with `x` in cell 1 and `r`
+in cell 2 (the program is in `docs/ir.md`):
 
 ```
-0007 cmd 1 @5 #0 -> @6
+0001 cmd 1 @1 #0 -> @2
 ```
 
 Two consequences:
 
 - **The IR document is no longer the whole contract for a backend.** A backend
   author reads the IR document for the language-level instructions and the
-  machine's document for the command set and the execution policy. The section
-  "What a backend must provide" in `docs/ir.md` is the ФЭСМ contract
-  and belongs in `docs/fesm.md`.
+  machine's document for the command set and the execution policy. The ФЭСМ
+  contract is "What a ФЭСМ backend must provide" in `docs/fesm.md`.
 - **The IR is shared only among machines with the same memory
   representation.** Lowering computes field shifts and element positions, so
   the representation is already built into the instructions' operands.
@@ -199,16 +198,16 @@ Two consequences:
 
 | Machine | Command set | Backends | Status |
 |---|---|---|---|
-| `ФЭСМ-1` | none | `vm` | Implemented; the default |
+| `ФЭСМ-2` | defined: one command | `vm` | Implemented; the default |
 | `М220-1` | opaque | none | Check-only |
 | `БЭСМ6-1` | opaque | none | Check-only |
 | `Минск22-1` | opaque | none | Check-only |
 
-### Proposed: `ФЭСМ-2`
+### `ФЭСМ-2`
 
 `ФЭСМ-1` with a defined command set of one command. It replaces version 1:
 the translator provides one version of each machine and keeps no earlier ones
-at this stage. The operation code is provisional.
+at this stage.
 
 | Command | Fields | Meaning | Result | Failure |
 |---|---|---|---|---|
@@ -230,7 +229,8 @@ The printer works by lines:
   a pipe.
 
 This command is the only way anything leaves the machine. The Katun output
-library is to be written in EPSILON on top of it.
+library (`docs/katun.md`, not yet implemented) is to be written in EPSILON on
+top of it.
 
 ## A stress test: a `linux` machine
 
@@ -250,16 +250,16 @@ arguments.
 
 ## What this changes
 
-Nothing is implemented. When it is:
+All of it is implemented:
 
-- `src/profile.c`: the `machine_commands` flag becomes a command set (none,
-  opaque, or a table); the `executable` flag goes.
-- `src/backend.[ch]`: a backend records its machine; lookup is by machine and
-  name.
-- `src/ir.h`, `src/lower.c`, `src/vm.c`: one machine-command instruction with
-  input and output operands.
-- `docs/ir.md`: gains that instruction; loses the backend contract.
-- `docs/fesm.md`: gains "Machine commands" and the backend contract.
+- `src/profile.c`: the `machine_commands` flag became a command set (none,
+  opaque, or a table); the `executable` flag is gone.
+- `src/backend.[ch]`: a backend records its machine and version; lookup is by
+  machine and name.
+- `src/ir.h`, `src/lower.c`, `src/vm.c`: one machine-command instruction,
+  `cmd`, with input and output operands.
+- `docs/ir.md`: has that instruction; the backend contract has left it.
+- `docs/fesm.md`: has "Machine commands" and the backend contract.
 - PE says "profile"; this document says "machine". They are the same thing.
   The command-line option is `--machine`, formerly `--profile`.
 

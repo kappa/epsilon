@@ -23,6 +23,11 @@ TEST(utf8_encode) {
     CHECK(utf8_encode(0x2212, b) == 3 && memcmp(b, "−", 3) == 0);
     CHECK(utf8_encode(0x1F600, b) == 4 && memcmp(b, "\xF0\x9F\x98\x80", 4) == 0);
     CHECK(utf8_encode(0xD800, b) == 0 && utf8_encode(0xDFFF, b) == 0 && utf8_encode(0x110000, b) == 0);
+    CHECK(utf8_encode(0x7F, b) == 1 && utf8_encode(0x80, b) == 2 && utf8_encode(0x7FF, b) == 2);
+    CHECK(utf8_encode(0x800, b) == 3 && utf8_encode(0xFFFF, b) == 3);
+    CHECK(utf8_encode(0x10000, b) == 4 && utf8_encode(0x10FFFF, b) == 4 && memcmp(b, "\xF4\x8F\xBF\xBF", 4) == 0);
+    CHECK(utf8_encode(0xD7FF, b) == 3 && memcmp(b, "\xED\x9F\xBF", 3) == 0);
+    CHECK(utf8_encode(0xE000, b) == 3 && memcmp(b, "\xEE\x80\x80", 3) == 0);
 }
 TEST(profiles) {
     const Profile *m = profile_find("М220"), *p = profile_find("ФЭСМ");

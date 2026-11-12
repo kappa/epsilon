@@ -87,7 +87,7 @@ Each cell also carries a mask of the bits that have been written; see
 
 | Field | Meaning |
 |---|---|
-| `profile_id` | Id of the machine the program was lowered for, e.g. `ФЭСМ-1` |
+| `profile_id` | Id of the machine the program was lowered for, e.g. `ФЭСМ-2` |
 | `features`, `nfeatures` | Ids (`name-version`) of the features the configuration selected, in the order first named |
 | `word_bits` | Word size in bits (45) |
 | `arith_bits` | Operands and results of `+ − × /` must fit in this many bits (36) |
@@ -239,6 +239,7 @@ written last. A failure leaves the destination untouched.
 | `I_RET` | `ret` | Pop the return address and go there | `R_RETURN_WITHOUT_CALL` |
 | `I_STOP` | `stop` | End the run successfully | |
 | `I_TRAP` | `trap CODE` | Fail with the error code in `aux` | always |
+| `I_CMD` | `cmd OP A B -> D` | A machine command with operation code `aux`: inputs `a`, `b` (an unused input is `#0`), output `dst` (unused: `OPD_NONE`, printed `_`). The IR gives it no meaning; the machine's backends do | defined by the machine |
 
 Details:
 
@@ -261,6 +262,10 @@ Details:
   and the header is set to the address of the first. Executing the same
   `alloc` again allocates again; the old cells are not reclaimed. Exceeding
   the memory limit is `R_OUT_OF_MEMORY`.
+- **`cmd`.** Its operands are located and accessed like any other, `a`, then
+  `b`, then `dst`; what the command does between reading and writing is the
+  machine's. A machine's commands and their failures are in the machine's
+  document, for ФЭСМ `docs/fesm.md`.
 - **`trap`.** Lowering emits exactly one, `trap R_FELL_OFF_END`, as the last
   instruction, so that reaching `конец` without `стоп` is a failure.
 
@@ -285,13 +290,34 @@ Each executed instruction is one step for `--max-steps` (`R_STEP_LIMIT`).
 | label | nothing; resolved to the index of the next emitted instruction |
 | closed-procedure description | `jump` over the body, the body, `ret` |
 | closed call | `move`s into the formals, then `call` |
-| raw machine command | not lowered; `P_MACHINE_COMMAND` |
+| raw machine command, on a machine with a defined set | `cmd` |
 
 A list declaration is an executable instruction at the place where it is
 written. Declarations of words, constants and codes emit nothing.
 
 Lowering fails with `P_NO_BACKEND` for a check-only machine (`М220`, `БЭСМ6`,
-`Минск22`), so those never produce IR.
+`Минск22`), so those never produce IR, and an opaque command never reaches
+it. On a machine with a defined set, sema has already rejected any command
+outside the set.
+
+### Machine command
+
+```
+начало
+    x:=65;
+    (1, x, 0, r);
+    стоп
+конец*
+```
+
+```
+0000 move @1 <- #65
+0001 cmd 1 @1 #0 -> @2
+0002 stop
+0003 trap R_FELL_OFF_END
+```
+
+Cells: `x`=1, `r`=2. On ФЭСМ-2 this prints `A` and sets `r` to 0.
 
 ### Storage operands
 
@@ -394,17 +420,10 @@ loop that leaves a procedure by `на` grows the stack without bound.
 
 ## What a backend must provide
 
-- Word memory addressed from 1, with `static_cells` cells present at start and
-  a growable heap above them, limited by `--memory`.
-- Per-bit definedness, or an equivalent that gives the same `R_UNINIT` results.
-- The operand locating order and the failure codes listed above.
-- The return stack with procedure identity per frame and the abandoning rule.
-- Lookup of a `--dump` name in `syms`, printing the cell as `NAME=decimal`, or
-  `NAME=<undefined>` if no bit of it was written.
-- Failure reports at the instruction's `loc`.
-
-The backend interface is `Backend` in `src/backend.h`: a name and a `run`
-function taking the `IrProgram`, the run options and an output stream.
+The IR document is not the whole contract for a backend. A backend implements
+one machine, and the machine's document says what it must provide: its
+command set, its execution policy and its failures. For ФЭСМ it is
+"What a ФЭСМ backend must provide" in `docs/fesm.md`.
 
 ## Malformed IR
 
@@ -413,8 +432,9 @@ as an internal error: it prints `epsilon: vm: malformed IR: …` and aborts.
 The conditions it checks are an empty program, control leaving the
 instruction array, an unknown opcode or operator, an immediate or empty
 operand used as storage, a layout or code-set index out of range, an element
-width of 0 or above the word size, and a `call` whose target is not a
-procedure `entry`.
+width of 0 or above the word size, a `call` whose target is not a
+procedure `entry`, and a `cmd` whose operation code the machine does not
+have.
 
 ## Listing grammar
 
@@ -433,6 +453,7 @@ instr    = "move"  SP opd " <- " opd
          | "br_in" SP opd SP ["!"] codeset SP target
          | "ret" | "stop"
          | "trap"  SP ERRCODE
+         | "cmd"   SP number SP opd SP opd " -> " (opd | "_")
 target   = "->" index
 opd      = "#" number
          | "@" address

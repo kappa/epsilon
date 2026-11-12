@@ -1,9 +1,15 @@
-# The ФЭСМ-1 machine
+# The ФЭСМ-2 machine
 
-Choices of the machine `ФЭСМ-1`, the default machine of the translator. None
+Choices of the machine `ФЭСМ-2`, the default machine of the translator. None
 of this is a claim about historical EPSILON. ФЭСМ was called `portable-45`
 (`portable-45@0.1`) before the program header existed; PE still uses that
 name.
+
+Version 2 is version 1 with one machine command, the printer
+([Machine commands](#machine-commands)). It replaces version 1: the
+translator keeps no earlier version, and `машина ФЭСМ-1;` is
+`E_FEATURE_UNKNOWN`. What a machine is, and the rules every command set of
+this project follows, are in `docs/machines.md`.
 
 This document is the resource and behaviour disclosure that LS §9.4 asks of an
 implementation. It fills the "TBD" rows of PE §2 for the `epsilon` translator.
@@ -14,7 +20,7 @@ implementation. It fills the "TBD" rows of PE §2 for the `epsilon` translator.
 
 ```
 language: Эпсилон-1972
-machine: ФЭСМ-1 (default)
+machine: ФЭСМ-2 (default)
 extensions: (none)
 services: (none)
 libraries: (none)
@@ -45,7 +51,9 @@ and every `--need ID` fails with `E_FEATURE_UNKNOWN`
 | Closed call | All actuals evaluated first, then assigned to formals left to right. Return stack depth 1024. Recursion runs mechanically on the shared global formals; no reentrancy is promised. A taken `на` or conditional jump whose target lies outside the body of the procedure on top of the return stack abandons that call (LS §7.8), repeatedly, until the target is inside the top call's body or the stack is empty | `R_CALL_DEPTH`, `R_RETURN_WITHOUT_CALL` |
 | Reaching `конец*` | Failure | `R_FELL_OFF_END` |
 | Step limit | `--max-steps N`, default unlimited | `R_STEP_LIMIT` |
-| Raw machine commands, labels as data | Rejected at translation | `P_MACHINE_COMMAND`, `P_LABEL_AS_DATA` |
+| Machine commands | Only those of [Machine commands](#machine-commands); any other is rejected at translation | `P_MACHINE_COMMAND` |
+| Labels as data | Rejected at translation, including a label on a machine command | `P_LABEL_AS_DATA` |
+| Printer character | The value sent must be a Unicode scalar value: 0…0xD7FF or 0xE000…0x10FFFF | `R_BAD_CHARACTER` |
 | Significant name length | Whole name | |
 | `список слов` | Supported (LS §4.5 documents it for Minsk-22; enabling it here is a choice of this machine) | |
 | Limits | Source ≤ 16 MiB; open-procedure nesting ≤ 256; closed-procedure description nesting ≤ 256; expanded program ≤ 4 000 000 tokens | `E_SOURCE_TOO_BIG`, `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE` |
@@ -70,6 +78,68 @@ Further facts of this implementation:
 - Names are case-sensitive and never normalised. Latin `A` and Cyrillic `А` are
   different names; `W_CONFUSABLE` warns when a new implicit scalar looks
   identical to an existing name.
+
+## Machine commands
+
+A machine command is written where a statement can be, in the four-field
+form of the M-220 (LS §7.11, `docs/machines.md`):
+
+```
+(op, a1, a2, a3)
+```
+
+| Field | Role |
+|---|---|
+| `op` | The operation code, written in octal |
+| `a1`, `a2` | Inputs, read in this order before the command acts. A used input may be anything that can stand on the right of an assignment |
+| `a3` | Output, written when the command completes. A used output may be anything that can stand on the left of an assignment |
+
+An unused field is written `0`; anything else there is `P_MACHINE_COMMAND`.
+An operation code the machine does not have is `P_MACHINE_COMMAND`. A used
+output that is not storage is `E_KIND`. A label on a command is a jump target
+only; using it as data is `P_LABEL_AS_DATA`.
+
+ФЭСМ-2 has one command.
+
+| Command | Fields | Meaning | Result | Failure |
+|---|---|---|---|---|
+| `(1, x, 0, r)` | `a1` = `x`. `a2` unused. `a3` = `r` | Sends the character whose Unicode code point is the value of `x` to the printer, encoded as UTF-8 | `r` is 0, or 1 if the printer is known to have failed | `x` is not a Unicode scalar value: `R_BAD_CHARACTER` |
+
+The printer is standard output, and it works by lines:
+
+- Characters collect in the printer. Sending a line break (code point 10)
+  transmits the line.
+- A failure to transmit is therefore learned, at the latest, by the command
+  that sends the line break; that command's `r` is 1, and the program goes
+  on.
+- Once the printer has failed it stays failed: every later command gives
+  `r` = 1.
+- The printer may transmit earlier than the line break, when its buffer fills.
+  A failure is then reported by the command during which it was learned.
+- Characters still in the printer when the program ends are transmitted then.
+  A failure at that point is a write error on standard output, exit 2.
+- The behaviour is the same whether the output goes to a terminal, a file or
+  a pipe.
+
+The character is sent before the output is written. A command whose output
+fails to be located or written, for instance `R_FIELD_INDEX`, has already
+printed its character. `--dump` lines come after everything the program
+printed, on standard output.
+
+```
+начало
+    x:=65;
+    (1, x, 0, r);
+    стоп
+конец*
+```
+
+```sh
+$ ./build/epsilon run --dump r print.eps
+Ar=0
+```
+
+`check` and `ir` do not run the program and print nothing from it.
 
 ## Source adapter
 
@@ -139,6 +209,30 @@ Cyrillic names although LS §2.1 lists uppercase Latin letters only for it.
 | `Минск22-1` | 36 / 36 | first 6 code points | allowed | any kind | allowed | accepted; their labels may be used as data |
 
 Using any other label as data is `P_LABEL_AS_DATA` on every machine.
+
+## What a ФЭСМ backend must provide
+
+A backend for ФЭСМ-2 runs the IR of `docs/ir.md` and gives the results and
+failures of this document. It must provide:
+
+- Word memory addressed from 1, with `static_cells` cells present at start and
+  a growable heap above them, limited by `--memory`.
+- Per-bit definedness, or an equivalent that gives the same `R_UNINIT` results.
+- The operand locating order and the failure codes of `docs/ir.md`.
+- The return stack with procedure identity per frame and the abandoning rule
+  (`docs/ir.md`, "Abandoning a call").
+- The printer: `cmd 1 A #0 -> D` reads `A`, fails with `R_BAD_CHARACTER` if
+  it is not a Unicode scalar value, writes it to the output stream as UTF-8,
+  transmits at least at code point 10, and writes 1 to `D` if the stream has
+  failed, else 0. A `cmd` with any other operation code is malformed IR.
+- Lookup of a `--dump` name in `syms`, printing the cell as `NAME=decimal`, or
+  `NAME=<undefined>` if no bit of it was written, after everything printed.
+- Failure reports at the instruction's `loc`.
+
+The backend interface is `Backend` in `src/backend.h`: a name, the machine
+and version it implements (`ФЭСМ`, 2), and a `run` function taking the
+`IrProgram`, the run options and an output stream. A backend is registered in
+the table in `src/backend.c`; `backend_find` looks it up by machine and name.
 
 ## Testing
 

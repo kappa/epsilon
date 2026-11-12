@@ -102,7 +102,7 @@ ErrCode t_run_out(const char *src, const char *names, uint64_t *vals, char *out,
     if (!(o.out = tmpfile())) { perror("helpers: tmpfile"); abort(); }
     ErrCode code = t_run_with(src, o, names, vals);
     rewind(o.out);
-    out[fread(out, 1, n - 1, o.out)] = '\0';
+    if (n > 0) out[fread(out, 1, n - 1, o.out)] = '\0';
     fclose(o.out);
     return code;
 }

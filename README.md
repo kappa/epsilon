@@ -27,7 +27,7 @@ Save this as `sum.eps` (UTF-8):
 конец*
 ```
 
-EPSILON has no `print`, so ask the VM to show storage after `стоп`:
+Ask the VM to show storage after `стоп`:
 
 ```sh
 $ ./build/epsilon run --dump s sum.eps
@@ -45,6 +45,33 @@ neg.eps:1:11: error[E_SYNTAX]: expected a number, code name or value name, found
 Exit codes: 0 `стоп` reached or check passed, 1 translation error, 2 runtime
 failure (or a write error on standard output), 64 usage error.
 
+## Printing
+
+EPSILON has no `print` statement. A program prints with the machine command
+`(1, x, 0, r)` of ФЭСМ-2, which sends the character whose code point is `x`
+to standard output and sets `r` to 0, or to 1 once output has failed
+([docs/fesm.md](docs/fesm.md#machine-commands)). Save this as `digits.eps`:
+
+```epsilon
+начало
+    c:=48;
+Ц:  (1, c, 0, r);
+    c:=c+1;
+    c≤57? да Ц;
+    (1, 10, 0, r);
+    стоп
+конец*
+```
+
+```sh
+$ ./build/epsilon run digits.eps
+0123456789
+```
+
+Output is sent a line at a time, on each line break (code point 10), and at
+the end of the run. A value that is not a Unicode scalar value is
+`R_BAD_CHARACTER`.
+
 ## Usage
 
 ```
@@ -57,7 +84,7 @@ epsilon --print-config [options] [FILE]    print the configuration, with FILE's 
 --machine ID        default ФЭСМ; also М220, БЭСМ6, Минск22
 --need ID           as if the header said нужно ID; always fails: no feature exists yet
 --strict-1972       reject ASCII aliases and any header
---backend NAME      default vm
+--backend NAME      default: the machine's; vm for ФЭСМ
 --dump A,B,…        (run) after стоп print NAME=decimal per line, in the given order; undefined cell prints NAME=<undefined>
 --memory WORDS      --max-steps N
 ```
@@ -69,7 +96,7 @@ historical restrictions but do not execute:
 
 ```sh
 $ ./build/epsilon run --machine М220 sum.eps
-sum.eps:1:1: profile error[P_NO_BACKEND]: profile 'М220' is check-only; it has no backend to run the program
+sum.eps:1:1: profile error[P_NO_BACKEND]: machine 'М220-1' is check-only; it has no backend to run the program
 ```
 
 ## Header
@@ -94,13 +121,13 @@ Add one to `sum.eps`:
 The entries are `язык` (only `Эпсилон-1972`; first if present), `машина`,
 `описание` or `описания` (one or more strings) and `нужно`. Every entry is
 optional. An id is a bare name with an optional version, `М220` or `М220-1`;
-each machine exists at version 1. The header words are not reserved after
+ФЭСМ exists at version 2, the other machines at version 1. The header words are not reserved after
 `начало`. `--print-config` shows what a header resolves to:
 
 ```sh
 $ ./build/epsilon --print-config sum.eps
 language: Эпсилон-1972
-machine: ФЭСМ-1
+machine: ФЭСМ-2
 extensions: (none)
 services: (none)
 libraries: (none)
@@ -133,7 +160,10 @@ All documents are listed in [docs/README.md](docs/README.md). The main ones:
 - [EPSILON Profiles and Extensions v0.1](docs/EPSILON-Profiles-and-Extensions-v0.1.md)
 - [The program header](docs/program-header.md): what may stand before
   `начало`
-- [The ФЭСМ-1 machine](docs/fesm.md): word size, arithmetic range, memory,
-  failure codes and source encoding of this implementation
+- [Machines](docs/machines.md): what a machine is, command sets, and how
+  backends relate to machines
+- [The ФЭСМ-2 machine](docs/fesm.md): word size, arithmetic range, memory,
+  machine commands, failure codes and source encoding of this implementation,
+  and what a ФЭСМ backend must provide
 - [The intermediate representation](docs/ir.md): what `epsilon ir` prints and
-  what a backend must implement
+  the instructions a backend must implement

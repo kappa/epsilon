@@ -75,6 +75,21 @@ TEST(printer_failures) {
     CHECK(t_run_out(P("слово W[3:6]; (1,65,0,W[1]); i:=3; (1,65,0,W[i]); стоп"), "", v, out, sizeof out) == R_FIELD_INDEX);
     CHECK(t_run(P("(1,65,0,r); стоп"), "r", v) == E_OK && v[0] == 0);          /* no printer attached */
 }
+TEST(printer_rejects_wide_value) {
+    char out[8];
+    CHECK(t_run_out(P("x:=4294967361; (1,x,0,r); стоп"), "", v, out, sizeof out) == R_BAD_CHARACTER);   /* 2^32 + 65 */
+    CHECK_STR(out, "");
+}
+TEST(printer_prints_before_bad_output) {
+    char out[8];
+    CHECK(t_run_out(P("i:=3; слово W[3:6]; (1,65,0,W[1]); (1,66,0,W[i]); стоп"), "", v, out, sizeof out) == R_FIELD_INDEX);
+    CHECK_STR(out, "AB");
+}
+TEST(run_out_with_no_room) {
+    char out[1] = { 'x' };
+    CHECK(t_run_out(P("(1,65,0,r); стоп"), "", v, out, 0) == E_OK);
+    CHECK(out[0] == 'x');
+}
 TEST(printer_counts_one_step) {
     VmOpts o = VM_DEFAULTS; o.max_steps = 2;
     CHECK(t_run_with(P("(1,65,0,r); (1,65,0,r); (1,65,0,r); стоп"), o, "", v) == R_STEP_LIMIT);
@@ -101,6 +116,9 @@ int main(void) {
     RUN(termination);
     RUN(printer);
     RUN(printer_failures);
+    RUN(printer_rejects_wide_value);
+    RUN(printer_prints_before_bad_output);
+    RUN(run_out_with_no_room);
     RUN(printer_counts_one_step);
     RUN(command_as_jump_target);
     RUN(command_reads_list_element);
