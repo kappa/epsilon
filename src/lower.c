@@ -267,7 +267,8 @@ static void lower_storage(Lowerer *l, IrProgram *p, unsigned word_bits) {
     for (size_t i = 0; i < s->nsyms; i++) {
         const Symbol *y = s->syms[i];
         if (!has_storage(y->kind)) continue;
-        p->syms[y->storage] = (IrSym){ arena_strndup(l->a, y->key, strlen(y->key)), addr(y) };
+        size_t shown = name_shown_len(y->key);
+        p->syms[y->storage] = (IrSym){ arena_strndup(l->a, y->key, shown), addr(y), y->key[shown] != '\0' };
         if (y->kind != SY_WORD && y->kind != SY_WORDLIST) continue;
         Layout *lay = &p->layouts[p->nlayouts];
         unsigned sum = 0;

@@ -1,6 +1,7 @@
 #ifndef EPSILON_SEMA_H
 #define EPSILON_SEMA_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -24,8 +25,9 @@ typedef struct { Symbol **syms; size_t nsyms; CodeSym *codes; size_t ncodes; uin
 /* LS §2.3: value names, labels and procedure names share one namespace; code
    names have their own. syms is in creation order: macros, labels, then the
    textual walk (destination before right-hand side, formals at their
-   description). Fails through diag_fail; W_CONFUSABLE goes to diag_warn. */
-Sema *sema_check(Arena *, Diag *, const Profile *, const Program *, const MacroName *, size_t nmacros);
+   description). Fails through diag_fail; W_CONFUSABLE goes to diag_warn. strict
+   rejects names beginning with 'ь' or 'Ь' (LS §3.5). */
+Sema *sema_check(Arena *, Diag *, const Profile *, const Program *, const MacroName *, size_t nmacros, bool strict);
 const Symbol  *sema_lookup(const Sema *, const char *key);   /* NULL if absent */
 const CodeSym *sema_code(const Sema *, const char *key);     /* NULL if absent */
 

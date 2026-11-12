@@ -56,9 +56,12 @@ typedef struct {
     Arena *a; Diag *d; const LibPath *libs; const Profile *machine;
     const Feature *table; size_t ntable;
     struct { FileKey *data; size_t len, cap; } chain;        /* files being loaded, outermost first */
+    unsigned depth;                                          /* needed files being loaded */
     struct { Needed *data; size_t len, cap; } needed;        /* loaded, in splice order */
     struct { FileKey *data; size_t len, cap; } keys;         /* of needed, index for index */
 } Loader;
+
+enum { NEED_DEPTH_MAX = 256 };
 
 static const Feature **resolve_needs(Loader *, const Header *, const Selection *, size_t *nout, const char *by);
 
@@ -120,12 +123,17 @@ static void load(Loader *L, const Id *id, const char *path, FileKey key, const c
     if (machine && (strcmp(machine->name, L->machine->name) != 0 || (machine->has_version && machine->version != L->machine->version)))
         diag_fail(d, E_FEATURE_CONFLICT, id->loc, "'%s' is written for machine '%s', the program for '%s'",
                   path, machine->name, L->machine->id);
-    if (language && (strcmp(language->name, LANGUAGE) != 0 || (language->has_version && language->version != LANGUAGE_VERSION)))
-        diag_fail(d, E_FEATURE_CONFLICT, id->loc, "'%s' is written in language '%s', the program in '%s-%u'",
-                  path, language->name, LANGUAGE, (unsigned)LANGUAGE_VERSION);
+    if (language && (strcmp(language->name, LANGUAGE) != 0 || (language->has_version && language->version != LANGUAGE_VERSION))) {
+        char version[16] = "";
+        if (language->has_version) snprintf(version, sizeof version, "-%u", language->version);
+        diag_fail(d, E_FEATURE_CONFLICT, id->loc, "'%s' is written in language '%s%s', the program in '%s-%u'",
+                  path, language->name, version, LANGUAGE, (unsigned)LANGUAGE_VERSION);
+    }
 
     VEC_PUSH(a, L->chain, key);
+    L->depth++;
     n.features = resolve_needs(L, &h, NULL, &n.nfeatures, id->name);
+    L->depth--;
     L->chain.len--;
     VEC_PUSH(a, L->needed, n);
     VEC_PUSH(a, L->keys, key);
@@ -149,6 +157,9 @@ static const Feature *need(Loader *L, const Id *id, const char *by) {
             check_version(L->d, id, &L->needed.data[i]);
             return NULL;
         }
+    if (L->depth >= NEED_DEPTH_MAX)
+        diag_fail(L->d, E_FEATURE_DEPENDENCY, id->loc, "needing '%s' here makes files needed more than %u levels deep",
+                  path, (unsigned)NEED_DEPTH_MAX);
     load(L, id, path, key, by);
     return NULL;
 }
@@ -241,7 +252,6 @@ void library_entry_check(Diag *d, const Header *h, const char *path) {
     }
 }
 
-/* cppcheck-suppress staticFunction -- declared in feature.h for the lists in Needed.features, which no caller reads yet */
 bool features_have(const Feature *const *fs, size_t n, const char *name) {
     for (size_t i = 0; i < n; i++)
         if (strcmp(fs[i]->name, name) == 0) return true;

@@ -5,7 +5,7 @@
 enum { DEPTH_MAX = 256, SIZE_MAX_TOKENS = 4000000 };
 
 typedef struct {
-    MacroName id; size_t keylen;
+    MacroName id; size_t keylen; uint32_t scope;   /* keylen: bytes before any NAME_MARK; scope: see scope() */
     const Token *name;
     size_t nformals;
     const Token *body; size_t nbody;       /* between the outer начало and конец */
@@ -36,9 +36,12 @@ static size_t key_len(const Profile *p, const Token *t) {
     return (size_t)(s - t->text);
 }
 
+/* The file a name is private to, or 0 for a name of the main file or a global name (see name_key). */
+static uint32_t scope(const Token *t) { return name_private(t->text) ? t->loc.file : 0; }
+
 static bool same_key(const Profile *p, const Token *a, const Token *b) {
     size_t n = key_len(p, a);
-    return n == key_len(p, b) && memcmp(a->text, b->text, n) == 0;
+    return n == key_len(p, b) && memcmp(a->text, b->text, n) == 0 && scope(a) == scope(b);
 }
 
 static size_t hash(const char *s, size_t n) {
@@ -52,7 +55,7 @@ static Macro *find(Expander *x, const Token *t) {
     size_t n = key_len(x->p, t);
     for (size_t i = hash(t->text, n) & (x->nslots - 1); x->slots[i]; i = (i + 1) & (x->nslots - 1)) {
         Macro *m = &x->macros.data[x->slots[i] - 1];
-        if (m->keylen == n && memcmp(m->id.key, t->text, n) == 0) return m;
+        if (m->keylen == n && memcmp(m->id.key, t->text, n) == 0 && m->scope == scope(t)) return m;
     }
     return NULL;
 }
@@ -172,8 +175,9 @@ static size_t define(Expander *x, const Token *s, size_t n, size_t i) {
 
     if (find(x, m.name))
         diag_fail(x->d, E_DUP_NAME, m.name->loc, "open procedure '%s' is already described", m.name->text);
-    m.id = (MacroName){ name_key(x->a, x->p, m.name->text, m.name->len), m.name->loc };
-    m.keylen = strlen(m.id.key);
+    m.id = (MacroName){ name_key(x->a, x->p, m.name->text, m.name->len, m.name->loc.file), m.name->loc };
+    m.keylen = key_len(x->p, m.name);
+    m.scope = scope(m.name);
     m.nformals = formals.len;
     m.body = s + body; m.nbody = j - body;
     m.formal_of = map_formals(x, formals.data, formals.len, m.body, m.nbody);

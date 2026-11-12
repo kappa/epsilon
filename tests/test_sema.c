@@ -16,7 +16,7 @@ TEST(names) {
     CHECK(S("x:=1; слово x[3]", PO) == E_USE_BEFORE_DECL);
     CHECK(S("x:=1; x: стоп", PO) == P_LABEL_AS_DATA);
     CHECK(S("на Нет", PO) == E_UNDEF_LABEL);
-    CHECK(S("Ьx:=1", PO) == E_RESERVED_NAME);
+    CHECK(t_err_strict("начало Ьx:=1 конец*", STAGE_SEMA) == E_RESERVED_NAME);
     CHECK(S("Ъx:=1", PO) == E_OK);
     CHECK(S("на 2М; 2М: стоп", PO) == E_OK);
 }

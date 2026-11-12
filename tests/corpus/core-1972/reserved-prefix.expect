@@ -1,4 +1,4 @@
 source: KR72 p. 36
-args: check
+args: check --strict-1972
 exit: 1
 stderr: E_RESERVED_NAME

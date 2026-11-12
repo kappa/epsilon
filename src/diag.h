@@ -12,6 +12,11 @@ typedef struct { uint32_t line, col, exp, file; } SrcLoc;    /* exp: 0 = written
                                                                file: index into Diag.files, 0 = the file named on the command line */
 typedef struct { SrcLoc call; const char *macro; } Expansion; /* call.exp links to the enclosing expansion */
 
+/* In a name key, NAME_MARK and a file index in decimal follow the significant characters
+   of a private name from a needed file (docs/program-header.md, "Private names"). The byte
+   is never valid UTF-8, so no source text contains it; diag removes both from messages. */
+enum { NAME_MARK = 0xFF };
+
 /* The prefix of each code selects its class word: E_ error, P_ profile error,
    R_ runtime failure, W_ warning. */
 #define ERR_CODES(X) \

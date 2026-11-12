@@ -79,7 +79,7 @@ TEST(raw_command_not_lowered) {          /* a backend for a machine with an opaq
         const char *src = P("(50,2500,0,0); стоп");
         Expanded e = expand_open(a, &d, &pr, lex(a, &d, src, strlen(src), false, 0));
         Program *prog = parse(a, &d, &pr, e.tokens, false);
-        lower(a, &d, &c, prog, sema_check(a, &d, &pr, prog, e.macros, e.nmacros));
+        lower(a, &d, &c, prog, sema_check(a, &d, &pr, prog, e.macros, e.nmacros, false));
     }
     CHECK(d.code == P_MACHINE_COMMAND);
     arena_free(a);

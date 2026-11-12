@@ -49,7 +49,7 @@ typedef struct {
     struct { CodeSym *data; size_t len, cap; } codev;
 } Table;
 
-typedef struct { Arena *a; Diag *d; const Profile *p; Table *t; } Checker;
+typedef struct { Arena *a; Diag *d; const Profile *p; Table *t; bool strict; } Checker;
 
 const Symbol *sema_lookup(const Sema *s, const char *key) {
     const Table *t = (const Table *)s;
@@ -104,9 +104,9 @@ static const char *kind_word(SymKind k) {
     return words[k];
 }
 
-/* LS §2.3: reserved prefix; profile keys of program names must keep a letter. */
+/* LS §2.3: reserved prefix (strict only; otherwise a private name); profile keys of program names must keep a letter. */
 static void check_name(Checker *c, const char *key, SrcLoc loc, bool program_name) {
-    if (strncmp(key, "Ь", 2) == 0 || strncmp(key, "ь", 2) == 0)
+    if (c->strict && name_private(key))
         diag_fail(c->d, E_RESERVED_NAME, loc, "names beginning with 'Ь' or 'ь' are reserved for library internals: '%s'", key);
     if (program_name && key[strspn(key, "0123456789")] == '\0')
         diag_fail(c->d, E_BAD_NAME, loc, "program name '%s' has no letter among its significant characters", key);
@@ -377,9 +377,10 @@ static void register_labels(Checker *c, const StmtVec *v) {
     }
 }
 
-Sema *sema_check(Arena *a, Diag *d, const Profile *p, const Program *prog, const MacroName *macros, size_t nmacros) {
+Sema *sema_check(Arena *a, Diag *d, const Profile *p, const Program *prog, const MacroName *macros, size_t nmacros,
+                 bool strict) {
     Table *t = arena_alloc(a, sizeof *t);
-    Checker c = { a, d, p, t };
+    Checker c = { a, d, p, t, strict };
     for (size_t i = 0; i < nmacros; i++) register_name(&c, macros[i].key, macros[i].loc, SY_OPEN, NULL);
     register_labels(&c, &prog->stmts);
     check_list(&c, &prog->stmts);

@@ -10,6 +10,7 @@
 /* Every helper translates with the named machine as a command-line selection,
    non-strict unless stated, and keeps its Diag for t_loc / t_msg. */
 ErrCode     t_err(const char *src, const char *machine, Stage upto);
+ErrCode     t_err_strict(const char *src, Stage upto);     /* t_err for ФЭСМ, strict */
 const Selection *t_sel(const char *machine);         /* static; valid until the next call; NULL: no machine */
 void        t_libs(const char **dirs, size_t n);     /* library directories of every later t_sel; default none */
 const char *t_kinds(const char *src, bool strict);   /* "BEGIN NAME ASSIGN …" without EOF, or err_name on failure */

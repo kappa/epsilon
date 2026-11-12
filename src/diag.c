@@ -53,10 +53,21 @@ static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, con
                 steps - MAX_NOTES, steps - MAX_NOTES == 1 ? "" : "s");
 }
 
+/* Names are shown as written: drops each NAME_MARK and the file index after it. */
+static void unmark(char *s) {
+    char *out = s;
+    for (const char *p = s; *p;) {
+        if ((unsigned char)*p != NAME_MARK) { *out++ = *p++; continue; }
+        for (p++; *p >= '0' && *p <= '9'; p++) {}
+    }
+    *out = '\0';
+}
+
 static void record(Diag *d, ErrCode code, SrcLoc loc, const char *fmt, va_list ap) {
     d->code = code;
     d->loc = loc;
     vsnprintf(d->msg, sizeof d->msg, fmt, ap);
+    unmark(d->msg);
 }
 
 void diag_fail(Diag *d, ErrCode code, SrcLoc loc, const char *fmt, ...) {
@@ -82,6 +93,7 @@ void diag_warn(Diag *d, ErrCode code, SrcLoc loc, const char *fmt, ...) {
     va_start(ap, fmt);
     vsnprintf(msg, sizeof msg, fmt, ap);
     va_end(ap);
+    unmark(msg);
     print_record(d, d->warn_out, code, loc, msg);
 }
 

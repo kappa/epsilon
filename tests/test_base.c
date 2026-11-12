@@ -46,8 +46,8 @@ TEST(profiles) {
 }
 TEST(name_keys) {
     Arena *a = arena_new();
-    CHECK_STR(name_key(a, profile_find("М220"), "Выборка", strlen("Выборка")), "Выбор");
-    CHECK_STR(name_key(a, profile_find("ФЭСМ"), "Выборка", strlen("Выборка")), "Выборка");
+    CHECK_STR(name_key(a, profile_find("М220"), "Выборка", strlen("Выборка"), 0), "Выбор");
+    CHECK_STR(name_key(a, profile_find("ФЭСМ"), "Выборка", strlen("Выборка"), 0), "Выборка");
     arena_free(a);
 }
 TEST(diag_format) {

@@ -32,6 +32,45 @@ TEST(error_in_program_keeps_its_line) {
     CHECK(t_err("нужно А;\nначало\n x:= ; стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
     CHECK(t_loc().file == 0 && t_loc().line == 3);
 }
+TEST(strings_per_file) {
+    CHECK(t_run("нужно Строчная; начало ДлинаДа; стоп конец*", "длина", v) == E_OK && v[0] == 2);
+    CHECK(t_err("нужно Строчная; начало x:=\"а\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_CHAR && t_loc().file == 0);
+    CHECK(t_err("нужно А, строки; начало x:=\"а\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK);
+}
+TEST(private_names) {
+    CHECK(t_run("нужно Личная; начало ьн:=1; Личное; мой:=ьн; стоп конец*", "видно,мой,ьн", v) == E_OK);
+    CHECK(v[0] == 7 && v[1] == 1 && v[2] == 1);
+    CHECK(t_run("нужно Личная, Макро; начало Плюс; Сколько; Личное; стоп конец*", "счёт,видно", v) == E_OK);
+    CHECK(v[0] == 6 && v[1] == 7);                                   /* Макро's ьн went 5→6; Личная's stayed 7 */
+    CHECK(t_run("нужно Макро; начало ьн:=100; Плюс; Сколько; стоп конец*", "счёт,ьн", v) == E_OK);
+    CHECK(v[0] == 6 && v[1] == 100);
+    CHECK(t_run("нужно А; начало ДваА(4); стоп конец*", "результат", v) == E_OK && v[0] == 8);
+}
+TEST(private_names_shown_as_written) {
+    CHECK(t_run("нужно Личная; начало Пусто; стоп конец*", "", v) == R_UNINIT && t_loc().file != 0);
+    CHECK(strstr(t_msg(), "'ьпусто'") != NULL);                      /* a needed file's private name, as written */
+    for (const char *m = t_msg(); *m; m++) CHECK((unsigned char)*m >= 0x20);
+    CHECK(t_err("нужно Личная; начало слово ьн[3]; ьн:=1; замкнутая процедура ьн; начало конец; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
+    CHECK(strstr(t_msg(), "'ьн'") != NULL);
+}
+TEST(strict_keeps_the_prohibition) {
+    CHECK(t_err_strict("начало ьн:=1; стоп конец*", STAGE_SEMA) == E_RESERVED_NAME && t_loc().col == 8);
+    CHECK(t_err("начало ьн:=1; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK);
+}
+TEST(private_open_procedure) {
+    CHECK(t_run("нужно Скрытая; начало стоп конец*", "итог", v) == E_OK && v[0] == 2);
+    CHECK(t_err("нужно Скрытая; начало ьШаг; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_UNDECLARED && t_loc().file == 0);
+    CHECK(t_run("нужно Скрытая; начало открытая процедура ьШаг; начало мой:=1 конец; ьШаг; стоп конец*", "мой,итог", v) == E_OK);
+    CHECK(v[0] == 1 && v[1] == 2);
+}
+TEST(private_names_beyond_significant_prefix) {          /* М220: 5 significant characters */
+    CHECK(t_err("нужно Счётчик; начало слово ьсчётчик[4]; стоп конец*", "М220", STAGE_SEMA) == E_OK);
+    CHECK(t_err("нужно Счётчик; начало слово ьсчётчик[4]; слово ьсчётные[2]; стоп конец*", "М220", STAGE_SEMA) == E_DUP_NAME);
+}
+TEST(language_version_in_message) {
+    CHECK(t_err("нужно Позже; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_CONFLICT);
+    CHECK(strstr(t_msg(), "'Эпсилон-1975'") != NULL);
+}
 
 int main(void) {
     const char *dirs[] = { "tests/lib/c" };
@@ -41,5 +80,12 @@ int main(void) {
     RUN(failures);
     RUN(stop_in_a_needed_file);
     RUN(error_in_program_keeps_its_line);
+    RUN(strings_per_file);
+    RUN(private_names);
+    RUN(private_names_shown_as_written);
+    RUN(strict_keeps_the_prohibition);
+    RUN(private_open_procedure);
+    RUN(private_names_beyond_significant_prefix);
+    RUN(language_version_in_message);
     return t_summary();
 }

@@ -59,6 +59,12 @@ ErrCode t_err(const char *src, const char *machine, Stage upto) {
     return last.code;
 }
 
+ErrCode t_err_strict(const char *src, Stage upto) {
+    Translation t;
+    run(src, "ФЭСМ", true, upto, &t);
+    return last.code;
+}
+
 const char *t_kinds(const char *src, bool strict) {
     Translation t;
     if (!run(src, "ФЭСМ", strict, STAGE_LEX, &t)) return err_name(last.code);
@@ -77,10 +83,10 @@ Program *t_parse(const char *src) {
     return t.ast;
 }
 
-/* Address of the storage named by the len bytes at name; aborts if there is none. */
+/* Address of the storage named by the len bytes at name, as --dump finds it; aborts if there is none. */
 static uint64_t sym_addr(const IrProgram *p, const char *name, size_t len) {
     for (size_t i = 0; i < p->nsyms; i++)
-        if (strlen(p->syms[i].name) == len && memcmp(p->syms[i].name, name, len) == 0) return p->syms[i].addr;
+        if (!p->syms[i].hidden && strlen(p->syms[i].name) == len && memcmp(p->syms[i].name, name, len) == 0) return p->syms[i].addr;
     fprintf(stderr, "helpers: no storage named '%.*s'\n", (int)len, name);
     abort();
 }

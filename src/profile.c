@@ -1,5 +1,7 @@
 #include "profile.h"
 
+#include <inttypes.h>
+#include <stdio.h>
 #include <string.h>
 
 static const Command fesm_commands[] = {
@@ -30,12 +32,24 @@ const Command *command_find(const Profile *p, unsigned op) {
     return NULL;
 }
 
-const char *name_key(Arena *a, const Profile *p, const char *utf8, size_t len) {
+bool name_private(const char *utf8) { return strncmp(utf8, "ь", 2) == 0 || strncmp(utf8, "Ь", 2) == 0; }
+
+const char *name_key(Arena *a, const Profile *p, const char *utf8, size_t len, uint32_t file) {
     const char *s = utf8, *end = utf8 + len;
     for (unsigned n = 0; s < end && (p->sig_chars == 0 || n < p->sig_chars); n++) {
         uint32_t cp;
         int used = utf8_decode(s, end, &cp);
         s += used ? used : 1;
     }
-    return arena_strndup(a, utf8, (size_t)(s - utf8));
+    size_t n = (size_t)(s - utf8);
+    if (file == 0 || len < 2 || !name_private(utf8)) return arena_strndup(a, utf8, n);
+    char *key = arena_alloc(a, n + 12);
+    memcpy(key, utf8, n);
+    snprintf(key + n, 12, "%c%" PRIu32, NAME_MARK, file);
+    return key;
+}
+
+size_t name_shown_len(const char *key) {
+    const char *mark = strchr(key, NAME_MARK);
+    return mark ? (size_t)(mark - key) : strlen(key);
 }

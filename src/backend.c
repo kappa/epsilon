@@ -5,7 +5,7 @@
 
 static const IrSym *find_sym(const IrProgram *p, const char *name) {
     for (size_t i = 0; i < p->nsyms; i++)
-        if (strcmp(p->syms[i].name, name) == 0) return &p->syms[i];
+        if (!p->syms[i].hidden && strcmp(p->syms[i].name, name) == 0) return &p->syms[i];
     return NULL;
 }
 

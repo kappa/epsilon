@@ -162,6 +162,37 @@ printf 'нужно Сам; начало стоп конец*\n' > "$tmp/Сам.e
 expect need-itself 1 check --library-path "$tmp" "$tmp/Сам.eps" &&
     has need-itself err E_FEATURE_DEPENDENCY
 
+printf 'нужно Личная; начало ьн:=1; стоп конец*\n' > "$tmp/private.eps"
+expect private-dump 0 run --library-path tests/lib/c --dump ьн "$tmp/private.eps" &&
+    stdout_is private-dump 'ьн=1'
+expect private-tokens 0 tokens --library-path tests/lib/c "$tmp/private.eps" &&
+    line_is private-tokens 5 '1:22 NAME ьн' && line_is private-tokens 11 '1:39 STAR *' && line_is private-tokens 12 ''
+
+# chain DIR N: DIR/Ц1.eps … DIR/ЦN.eps, each needing the next; DIR/chain.eps needs Ц1.
+chain() {
+    mkdir -p "$1"
+    i=1
+    while [ "$i" -lt "$2" ]; do
+        printf 'нужно Ц%d; начало конец*\n' $((i + 1)) > "$1/Ц$i.eps"
+        i=$((i + 1))
+    done
+    printf 'начало конец*\n' > "$1/Ц$2.eps"
+    printf 'нужно Ц1; начало стоп конец*\n' > "$1/chain.eps"
+}
+chain "$tmp/deep" 300
+expect need-too-deep 1 check --library-path "$tmp/deep" "$tmp/deep/chain.eps" &&
+    has need-too-deep err E_FEATURE_DEPENDENCY && has need-too-deep err 'more than 256 levels deep'
+chain "$tmp/shallow" 200
+expect need-deep 0 check --library-path "$tmp/shallow" "$tmp/shallow/chain.eps"
+
+mkdir "$tmp/one" "$tmp/two"
+printf 'начало слово общ[3]; общ:=1 конец*\n' > "$tmp/one/Общий.eps"
+if ln -s "$tmp/one/Общий.eps" "$tmp/two/Ссылка.eps" 2> /dev/null; then
+    printf 'нужно Общий, Ссылка; начало стоп конец*\n' > "$tmp/link.eps"
+    expect need-through-link 0 run --library-path "$tmp/one" --library-path "$tmp/two" --dump общ "$tmp/link.eps" &&
+        stdout_is need-through-link 'общ=1'
+fi
+
 expect tokens-header 0 tokens "$hdr" &&
     line_is tokens-header 2 '1:8 NAME М220' &&
     has_line tokens-header '1:23 STRING "а"'

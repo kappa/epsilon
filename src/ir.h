@@ -37,7 +37,7 @@ typedef struct {
     uint32_t aux;      /* I_SHL/I_SHR: count. I_BR_IN: codeset index. I_ALLOC: element width, 0 = one cell per element. I_TRAP: ErrCode. I_CMD: operation code */
     SrcLoc loc;        /* the whole location of the statement, expansion index included */
 } Instr;
-typedef struct { const char *name; uint64_t addr; } IrSym;
+typedef struct { const char *name; uint64_t addr; bool hidden; } IrSym;   /* hidden: a private name of a needed file */
 typedef struct { uint32_t entry, end; } IrProc;   /* closed procedure body: first instruction, index of its I_RET */
 typedef struct {
     const char *profile_id; unsigned word_bits, arith_bits;

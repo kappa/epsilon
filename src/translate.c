@@ -24,6 +24,19 @@ static TokenVec splice(Arena *a, TokenVec all, size_t body, const Config *c) {
     return v;
 }
 
+/* A string is allowed only in a file whose own header selects строки
+   (docs/program-header.md, "A header governs its own file"). */
+static void check_strings(Diag *d, TokenVec prog, const Config *c) {
+    for (size_t i = 0; i < prog.len; i++) {
+        const Token *t = &prog.data[i];
+        if (t->kind != T_STRING) continue;
+        bool allowed = t->loc.file == 0 && config_has(c, "строки");
+        for (size_t k = 0; k < c->nneeded && !allowed; k++)
+            allowed = c->needed[k].file == t->loc.file && features_have(c->needed[k].features, c->needed[k].nfeatures, "строки");
+        if (!allowed) diag_fail(d, E_BAD_CHAR, t->loc, "the character '\"' is not an EPSILON symbol");
+    }
+}
+
 bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t n,
                bool strict, Stage upto, Translation *out) {
     *out = (Translation){0};
@@ -49,10 +62,7 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     const Profile *p = out->config.machine;
     TokenVec prog = splice(a, out->tokens, out->header.body, &out->config);
     out->program = prog;
-    if (!config_has(&out->config, "строки"))
-        for (size_t i = 0; i < prog.len; i++)
-            if (prog.data[i].kind == T_STRING)
-                diag_fail(d, E_BAD_CHAR, prog.data[i].loc, "the character '\"' is not an EPSILON symbol");
+    check_strings(d, prog, &out->config);
     if (upto == STAGE_HEADER) return true;
 
     out->expanded = expand_open(a, d, p, prog);
@@ -61,7 +71,7 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     out->ast = parse(a, d, p, out->expanded.tokens, strict);
     if (upto == STAGE_PARSE) return true;
 
-    out->sema = sema_check(a, d, p, out->ast, out->expanded.macros, out->expanded.nmacros);
+    out->sema = sema_check(a, d, p, out->ast, out->expanded.macros, out->expanded.nmacros, strict);
     if (upto == STAGE_SEMA) return true;
 
     out->ir = lower(a, d, &out->config, out->ast, out->sema);

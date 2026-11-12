@@ -95,7 +95,7 @@ Each cell also carries a mask of the bits that have been written; see
 | `instrs`, `ninstrs` | The instructions. Execution starts at index 0. The last one is always `trap R_FELL_OFF_END` |
 | `layouts`, `nlayouts` | Field layouts, one per word and per word list, in declaration order |
 | `codesets`, `ncodesets` | One entry per `код` declaration, in declaration order |
-| `syms`, `nsyms` | Named storage in address order: `syms[i].addr == i+1` |
+| `syms`, `nsyms` | Named storage in address order: `syms[i].addr == i+1`. `name` is the name as written, cut to the machine's significant characters. `hidden` is true for a private name (beginning `ь` or `Ь`) of a needed file: `--dump` skips such entries, so it names only the main file's private names and the global ones |
 | `procs`, `nprocs` | Body range of each closed procedure, in ascending `entry` order |
 | `static_cells` | Number of static cells (named storage plus call temporaries) |
 | `data`, `ndata` | The stored texts of all strings, laid out from cell `static_cells`+1, in the order the strings occur in the program after expansion. Empty without strings |

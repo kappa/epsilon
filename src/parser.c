@@ -48,7 +48,7 @@ static Token *expect_program_name(Parser *p) {
     return next(p);
 }
 
-static const char *key(Parser *p, const Token *t) { return name_key(p->a, p->pr, t->text, t->len); }
+static const char *key(Parser *p, const Token *t) { return name_key(p->a, p->pr, t->text, t->len, t->loc.file); }
 
 /* LS §3.4: a decimal literal; it must fit in a word. */
 static uint64_t number(Parser *p, const Token *t) {
