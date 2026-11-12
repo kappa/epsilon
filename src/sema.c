@@ -49,7 +49,7 @@ typedef struct {
     struct { CodeSym *data; size_t len, cap; } codev;
 } Table;
 
-typedef struct { Arena *a; Diag *d; const Profile *p; Table *t; const Needed *needed; size_t nneeded; bool strict; } Checker;
+typedef struct { Arena *a; Diag *d; const Profile *p; Table *t; const uint32_t *rank; size_t nrank; bool strict; } Checker;
 
 const Symbol *sema_lookup(const Sema *s, const char *key) {
     const Table *t = (const Table *)s;
@@ -112,21 +112,23 @@ static void check_name(Checker *c, const char *key, SrcLoc loc, bool program_nam
         diag_fail(c->d, E_BAD_NAME, loc, "program name '%s' has no letter among its significant characters", key);
 }
 
-/* Position of a file in load order: needed files as in Config.needed, the main file last. */
-static size_t load_rank(const Checker *c, uint32_t file) {
-    for (size_t i = 0; i < c->nneeded; i++)
-        if (c->needed[i].file == file) return i;
-    return c->nneeded;
-}
+static uint32_t load_rank(const Checker *c, uint32_t file) { return file < c->nrank ? c->rank[file] : 0; }
 
-/* A public name used incompatibly in two files: reported in the file loaded later, citing the other. */
+/* A public name used incompatibly in two files: reported in the file loaded later, citing the
+   other, or the call that expanded it. */
 static void clash(Checker *c, const char *key, SrcLoc loc, SymKind kind, const Symbol *old) {
     if (loc.file == old->loc.file) return;
     bool here = load_rank(c, loc.file) > load_rank(c, old->loc.file);
     SrcLoc at = here ? loc : old->loc, other = here ? old->loc : loc;
-    const char *path = other.file < c->d->files.len ? c->d->files.data[other.file] : "?";
-    diag_fail(c->d, E_DUP_NAME, at, "'%s' clashes with the %s '%s' at %s:%" PRIu32 ":%" PRIu32, key,
-              kind_word(here ? old->kind : kind), key, diag_path(c->a, path), other.line, other.col);
+    char by[sizeof c->d->msg] = "";
+    if (other.exp != 0 && other.exp < c->d->exps.len) {
+        const Expansion *e = &c->d->exps.data[other.exp];
+        snprintf(by, sizeof by, " from the expansion of '%s' called", e->macro);
+        other = e->call;
+    }
+    diag_fail(c->d, E_DUP_NAME, at, "'%s' clashes with the %s '%s'%s at %s:%" PRIu32 ":%" PRIu32, key,
+              kind_word(here ? old->kind : kind), key, by, diag_path(c->a, diag_file_name(c->d, other.file)),
+              other.line, other.col);
 }
 
 /* A name copied by an open-procedure expansion is cited by the call that produced it. */
@@ -280,8 +282,9 @@ static void check_formals(Checker *c, const Stmt *s) {
             if (strcmp(s->formals[j].name, f->name) == 0)
                 diag_fail(c->d, E_DUP_NAME, f->loc, "formal '%s' is repeated", f->name);
         Symbol *old = find(c, f->name);
-        if (!old) new_scalar(c, f->name, f->loc);
-        else if (!c->p->formal_any_kind)
+        if (!old) { new_scalar(c, f->name, f->loc); continue; }
+        if (!c->p->formal_any_kind || !has_storage(old->kind)) clash(c, f->name, f->loc, SY_SCALAR, old);
+        if (!c->p->formal_any_kind)
             diag_fail(c->d, P_FORMAL, f->loc, "formal '%s' must be a new name on this machine; it is a %s",
                       f->name, kind_word(old->kind));
         else if (!has_storage(old->kind))
@@ -401,9 +404,9 @@ static void register_labels(Checker *c, const StmtVec *v) {
 }
 
 Sema *sema_check(Arena *a, Diag *d, const Profile *p, const Program *prog, const MacroName *macros, size_t nmacros,
-                 const Needed *needed, size_t nneeded, bool strict) {
+                 const uint32_t *rank, size_t nrank, bool strict) {
     Table *t = arena_alloc(a, sizeof *t);
-    Checker c = { a, d, p, t, needed, nneeded, strict };
+    Checker c = { a, d, p, t, rank, nrank, strict };
     for (size_t i = 0; i < nmacros; i++) register_name(&c, macros[i].key, macros[i].loc, SY_OPEN, NULL);
     register_labels(&c, &prog->stmts);
     check_list(&c, &prog->stmts);

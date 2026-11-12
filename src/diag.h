@@ -50,6 +50,7 @@ uint32_t diag_add_file(Diag *, Arena *, const char *path); /* returns its index;
 /* path as written into a message: each byte that is not part of valid UTF-8 becomes \xHH, so
    a NAME_MARK in a message can only come from a name key. */
 const char *diag_path(Arena *, const char *path);
+const char *diag_file_name(const Diag *, uint32_t file);        /* Diag.files[file], or "?" */
 const char *err_name(ErrCode);                               /* "E_DUP_NAME" */
 _Noreturn void diag_fail(Diag *, ErrCode, SrcLoc, const char *fmt, ...);  /* records, then longjmp(jb, 1) */
 void diag_set (Diag *, ErrCode, SrcLoc, const char *fmt, ...);            /* records without jumping (VM) */

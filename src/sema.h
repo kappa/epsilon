@@ -10,7 +10,6 @@
 #include "profile.h"
 #include "expand.h"
 #include "ast.h"
-#include "feature.h"
 
 typedef enum { SY_SCALAR, SY_CONST, SY_WORD, SY_LIST, SY_WORDLIST, SY_LABEL, SY_CLOSED, SY_OPEN } SymKind;
 typedef struct {
@@ -27,10 +26,11 @@ typedef struct { Symbol **syms; size_t nsyms; CodeSym *codes; size_t ncodes; uin
    names have their own. syms is in creation order: macros, labels, then the
    textual walk (destination before right-hand side, formals at their
    description). Fails through diag_fail; W_CONFUSABLE goes to diag_warn. strict
-   rejects names beginning with 'ь' or 'Ь' (LS §3.5). needed: the needed files in
-   load order (Config.needed), to report a clash between files in the later one. */
+   rejects names beginning with 'ь' or 'Ь' (LS §3.5). rank[f]: the position of file f
+   in load order, so a clash between files is reported in the later one; NULL with
+   nrank 0 for a single file. */
 Sema *sema_check(Arena *, Diag *, const Profile *, const Program *, const MacroName *, size_t nmacros,
-                 const Needed *needed, size_t nneeded, bool strict);
+                 const uint32_t *rank, size_t nrank, bool strict);
 const Symbol  *sema_lookup(const Sema *, const char *key);   /* NULL if absent */
 const CodeSym *sema_code(const Sema *, const char *key);     /* NULL if absent */
 

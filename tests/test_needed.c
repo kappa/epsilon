@@ -82,12 +82,32 @@ TEST(clashes_are_reported_in_the_needing_file) {
     CHECK(CL("список Запись[4×9];") == E_DUP_NAME && AT_PROGRAM);
     CHECK(CL("Запись: x:=1;") == E_DUP_NAME && AT_PROGRAM);
     CHECK(CL("Общий:=5; Действие; x:=Общий;") == E_OK);                         /* sharing a scalar is fine */
+    CHECK(CL("открытая процедура Общий; начало конец;") == E_DUP_NAME && AT_PROGRAM);   /* was E_KIND in Имена.eps */
     #undef AT_PROGRAM
     #undef CL
 }
 TEST(single_file_errors_unchanged) {
     CHECK(t_err("начало x:=1; слово x[3]; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_USE_BEFORE_DECL);
     CHECK(t_err("начало М: x:=1; y:=М; стоп конец*", "ФЭСМ", STAGE_SEMA) == P_LABEL_AS_DATA);
+}
+TEST(clashes_with_formals) {
+    CHECK(t_err("нужно Форм;\nначало\nФ: x:=1;\nстоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
+    CHECK(t_loc().file == 0 && t_loc().line == 3 && strstr(t_msg(), "Форм.eps"));          /* was E_KIND in Форм.eps */
+    CHECK(t_err("нужно Форм;\nначало\nФ: x:=1;\nстоп конец*", "М220", STAGE_SEMA) == E_DUP_NAME && t_loc().file == 0);  /* was P_FORMAL */
+    CHECK(t_err("нужно Форм;\nначало\nзамкнутая процедура Q(Метка); начало конец;\nстоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
+    CHECK(t_loc().file == 0 && t_loc().line == 3 && strstr(t_msg(), "Форм.eps"));          /* was E_KIND */
+}
+TEST(clash_in_the_file_loaded_later) {
+    CHECK(t_err("нужно Верх; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);  /* Верх is file 1, Низ file 2 */
+    CHECK(t_loc().file == 1 && strstr(t_msg(), "Низ.eps"));
+    CHECK(t_err("нужно Сосед1, Сосед2; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
+    CHECK(t_loc().file == 2 && strstr(t_msg(), "Сосед1.eps"));
+    CHECK(t_err("нужно Сосед2, Сосед1; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
+    CHECK(t_loc().file == 2 && strstr(t_msg(), "Сосед2.eps"));
+}
+TEST(clash_cites_the_expansion_call) {
+    CHECK(t_err("нужно Объявляет;\nначало\nОб: x:=1;\nОбъяви;\nстоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
+    CHECK(t_loc().file == 0 && t_loc().line == 3 && strstr(t_msg(), "expansion of 'Объяви' called at test.eps:4:1"));
 }
 static const char *dirs[] = { "tests/lib/c" };
 TEST(paths_in_messages_escaped) {
@@ -114,5 +134,8 @@ int main(void) {
     RUN(clashes_are_reported_in_the_needing_file);
     RUN(single_file_errors_unchanged);
     RUN(paths_in_messages_escaped);
+    RUN(clashes_with_formals);
+    RUN(clash_in_the_file_loaded_later);
+    RUN(clash_cites_the_expansion_call);
     return t_summary();
 }

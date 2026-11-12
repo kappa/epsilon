@@ -37,6 +37,14 @@ static void check_strings(Diag *d, TokenVec prog, const Config *c) {
     }
 }
 
+/* rank[f]: the position of file f in load order; needed files in splice order, the main file last. */
+static const uint32_t *load_ranks(Arena *a, const Diag *d, const Config *c) {
+    uint32_t *rank = arena_alloc(a, (d->files.len + 1) * sizeof *rank);
+    for (size_t i = 0; i < d->files.len; i++) rank[i] = (uint32_t)c->nneeded;
+    for (size_t i = 0; i < c->nneeded; i++) rank[c->needed[i].file] = (uint32_t)i;
+    return rank;
+}
+
 bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t n,
                bool strict, Stage upto, Translation *out) {
     *out = (Translation){0};
@@ -72,7 +80,7 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     if (upto == STAGE_PARSE) return true;
 
     out->sema = sema_check(a, d, p, out->ast, out->expanded.macros, out->expanded.nmacros,
-                           out->config.needed, out->config.nneeded, strict);
+                           load_ranks(a, d, &out->config), d->files.len, strict);
     if (upto == STAGE_SEMA) return true;
 
     out->ir = lower(a, d, &out->config, out->ast, out->sema);
