@@ -14,7 +14,61 @@
 
 ## As built by the header plan
 
-Checked against the code after the header plan, and again after the ФЭСМ-2 plan. Where this differs from a task's text below, this section is right. Re-check it once the strings plan is done.
+Checked against the code after each of the three earlier plans; the last check ran the test programs below through the built translator with one file standing in for several, and prototyped Katun as a single file. **Where this section differs from a task's text below, this section is right.**
+
+### Corrections after the strings plan
+
+**All tasks**
+
+- `config_has(const Config *, name)` exists. Add `bool features_have(const Feature *const *, size_t n, const char *name)` for a bare feature list, and express `config_has` through it.
+- The string check is in `src/translate.c` just after the configuration is resolved; Task 5 makes it per file.
+- `Program.strings` is in parse order, so the texts of needed files come first in `IrProgram.data`.
+- `static_cells` and the call temporaries are fixed in a pass before lowering.
+
+**Task 2**
+
+- `libpath_build` skips a NULL default directory.
+- `src/library.c` needs the same inline lint suppression for `_POSIX_C_SOURCE` that `src/main.c` has, with its reason.
+- Add to `src/library.[ch]`: `char *library_read(Arena *, const char *path, size_t *n, const char **why);` returning the file's contents, or NULL with a reason (cannot open, read error, larger than the source limit). Only `src/main.c` can read a file today, through a static function; `translate` receives only the main source text, so the loader needs this.
+
+**Task 4**
+
+- Loading and splicing happen in the header stage: they are complete when `translate` returns at `STAGE_HEADER`, so `--print-config FILE` can list the needed files.
+- The `libraries:` line of `--print-config` is printed from `Config.needed`. (`Config.features` holds built-in features only.)
+- Splice order: concatenate the bodies of the needed files in their order (dependencies first, then as named), each followed by `;`, and insert that whole sequence once, immediately after the program's `начало`. Inserting them one at a time "immediately after `начало`" would reverse the order.
+- Two more rows for the resolution table:
+
+  | Condition | Error | At |
+  |---|---|---|
+  | The file is already loaded, and this mention gives a version the loaded file's `библиотека` entry does not have | `E_FEATURE_UNKNOWN` | the id |
+  | The file found is the main file itself, or a file already in the chain under another path | `E_FEATURE_DEPENDENCY` | the id |
+
+  Files are identified by device and inode (`stat`), not by path text, both for "already loaded" and for cycles; the main file is in the chain from the start.
+- In `tests/test_cli.sh`, put `unset EPSILON_LIB` near the top, and set the variable for one command with `env EPSILON_LIB=… "$bin" …`, not with an assignment in front of the `expect` shell function, whose effect on later commands POSIX leaves unspecified.
+- `Плохая.eps` will report its error at the needed file's `конец`, where the inserted `;` is located. That is accepted; the test asserts only the file and line.
+
+**Task 5**
+
+- **`--dump` and the test helper pick the wrong cell (Critical if left).** `IrSym` is `{name, addr}`; `find_sym` in `src/backend.c` and `sym_addr` in `tests/helpers.c` return the first match in address order, and a needed file's storage comes first. So `--dump ьн` and `t_run(…, "ьн", …)` would report the needed file's `ьн`. Give `IrSym` a field `bool hidden`, true for a private name of any file other than the main one, and make both lookups skip hidden symbols. Add `src/ir.h`, `src/backend.c`, `tests/helpers.c` and `docs/ir.md` to this task's files.
+- `sema_check` has no way to know about `--strict-1972`. Add a `bool strict` parameter (it is called from `src/translate.c` and `tests/test_lower.c`).
+- `tests/test_sema.c` has an existing assertion that `Ьx:=1` is `E_RESERVED_NAME` without strict mode. It becomes a strict-mode assertion; add the file to this task.
+- **The marker must survive the machine's significant-prefix rule.** On `М220` only the first 5 characters of a name count, and `name_key` truncates; a marker appended to `ьдлина` would be cut off and two files' private names would merge. Make the file part of the key after truncation (or put the marker inside the significant prefix). Add a test: under machine `М220`, a program and a needed file that both use `ьсчётчик` keep separate values. (The needed test file must then make no claim about its machine.)
+
+**Task 6**
+
+- In Step 2 all six `E_DUP_NAME` lines fail before the change, not only the first three: today's messages cite a line and column with no file path, and the assertions require the path.
+
+**Task 7**
+
+- Fixed point, replacing "if `ьдлина + length > 256`": compare the length (or width) with 256 first, and only then add. A format near the top of the word, or a corrupt text length, would otherwise fail inside Katun with `R_ARITH_RANGE` instead of setting `СВ`.
+- One more corpus program, `huge-format`: `нужно Катунь;` — `ЧИСЛО(0, 35184372088831, 1); a:=СВ; СТРОКА`, `run --dump a`, expecting an empty line and `a=1`.
+- Each program body in the corpus table is followed by `; стоп конец*` (the bodies as written have no final separator).
+- The message for an undeclared procedure says "no library catalog is selected", and `tests/corpus/core-1972/library-call-unresolved.expect` may pin that text. Reword the message to say that no selected feature or needed file provides the procedure, and adjust that `.expect` only if it matched on the old wording.
+- A single-file prototype of Katun that produces every expected output of the corpus table exists at `.superpowers/sdd/2026-11-11-needed-files-katun/katun-prototype.txt` (not in the repository; ask the controller for it). It is a starting point, not the deliverable: it uses ordinary names where the library must use `ь` names.
+
+**Task 8**
+
+- `docs/fesm.md` has no row about the reserved prefix; add one describing private names.
 
 - `lex` is also called directly in `tests/test_header.c` and `tests/test_lower.c`; `Diag.file` is set in two places in `src/main.c` and three in `tests/test_base.c`. Task 1 changes all of them.
 - A printer failure makes the process exit with status 2 and print `epsilon: write error on standard output`, even when the program saw the failure and went on. Task 7's `katun-printer-fails` relies on this. A closed pipe no longer kills the process, so a Katun program piped into `head -c 1` behaves like the full-disk case.
@@ -450,7 +504,7 @@ TEST(single_file_errors_unchanged) {
 }
 ```
 
-- [ ] **Step 2: Run** `make test T=needed`. Expected: the first test FAILS on its first three lines.
+- [ ] **Step 2: Run** `make test T=needed`. Expected: the first test FAILS on all six `E_DUP_NAME` lines.
 
 - [ ] **Step 3: Implement** in `sema.c`: wherever a declaration, a label registration or a value use meets a symbol whose `loc.file` differs from the current token's file in a way that today yields `E_DUP_NAME`, `E_USE_BEFORE_DECL` or `P_LABEL_AS_DATA`, report `E_DUP_NAME` at whichever of the two locations belongs to the later-loaded file.
 
@@ -510,9 +564,10 @@ Fixed points (design, "Katun in EPSILON"):
 | `wrong-case` | `нужно катунь;` | `check` | exit 1, `stderr: E_FEATURE_UNKNOWN`, `stderr: did you mean 'Катунь'` |
 | `wrong-version` | `нужно Катунь-2;` | `check` | exit 1, `stderr: E_FEATURE_UNKNOWN` |
 | `not-needed` | no header — `ЧИСЛО(0,0,1); СТРОКА` | `check` | exit 1, `stderr: E_UNDECLARED` |
+| `huge-format` | `нужно Катунь;` — `ЧИСЛО(0, 35184372088831, 1); a:=СВ; СТРОКА` | `run --dump a` | `stdout: ` (empty), `a=1` |
 | `bad-text-address` | `нужно Катунь;` — `ТЕКСТ(0); СТРОКА` | `run` | exit 2, `stderr: R_BAD_ADDRESS`, `stderr: Катунь.eps:` |
 
-Each program is wrapped in `начало … стоп конец*`. For a `stdout:` line that must be empty, write `stdout: ` and confirm `tests/run_corpus.sh` accepts it; if it does not, extend the script minimally.
+Each program is `начало BODY; стоп конец*`, with its header in front. For a `stdout:` line that must be empty, write `stdout: ` and confirm `tests/run_corpus.sh` accepts it; if it does not, extend the script minimally.
 
 - [ ] **Step 2: Run** `make test`. Expected: the new group FAILS (`E_FEATURE_UNKNOWN`: no `Катунь.eps`).
 
