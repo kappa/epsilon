@@ -1,24 +1,38 @@
 # The program header
 
-**Status: draft 0.1, not implemented.** Nothing here is a claim about
+**Status: draft 0.2, not implemented.** Nothing here is a claim about
 historical EPSILON. "LS" is `EPSILON-Language-Specification-v0.1.md` and "PE"
 is `EPSILON-Profiles-and-Extensions-v0.1.md`.
 
-The program header is how one source file states which language revision and
-profile it is written for, and which extensions, services and libraries it
-needs. PE §6 refers to this
-document for the mechanism. Command-line options remain and
-are described in [Command line](#command-line).
+The program header is how one source file states which language and machine
+it is written for, and which extensions, services and libraries it needs.
+PE §6 refers to this document for the mechanism. Command-line options remain
+and are described in [Command line](#command-line).
 
 ```
-язык 'epsilon-1972-draft-0.1';
-машина 'portable-45@0.1';
-описание 'сумма чисел из входного файла';
-нужно 'aoc-io@0.1', 'signed-integers@0.1', 'hash-fixed@0.1';
+описание "сумма чисел от 1 до 10";
+нужно Катунь, строки;
 начало
     …
 конец*
 ```
+
+**Every entry is optional and has a default.** Most programs leave out the
+language and the machine, so a typical header is short: what the program is
+about, and what it needs. Written out in full, the same header is:
+
+```
+язык Эпсилон-1972;
+машина ФЭСМ-2;
+описание "сумма чисел от 1 до 10";
+нужно Катунь-1, строки;
+начало
+    …
+конец*
+```
+
+`ФЭСМ` (фиктивная электронная счётная машина, "fictitious electronic
+computing machine", after БЭСМ) is the machine so far called `portable-45`.
 
 ## Principles
 
@@ -30,44 +44,82 @@ are described in [Command line](#command-line).
    without the token `начало`. The program header extends that position by
    analogy to the program itself. The analogy is ours; the 1972 manual does
    not describe text before a program's `начало`.
-3. **Must-understand.** Nothing in a header is ever skipped. An entry, item or
-   identifier the translator does not know is a translation error. A
-   misspelled header can therefore never silently change what a program means.
-4. **One form.** Every entry has the same shape, so a future pragma or import
-   is a new word or a new item, never new syntax.
-5. **A file with no header means what it meant before headers existed.**
+3. **Must-understand.** Nothing in a header is ever skipped. An entry, name or
+   version the translator does not know is a translation error. A misspelled
+   header can therefore never silently change what a program means.
+4. **One form.** Every entry has the same shape, so a future entry is a new
+   word, never new syntax.
+5. **The header is ours.** It is not part of the 1972 language, so its form is
+   chosen for clarity. It is written in the same alphabet as the program: the
+   names in it are Russian, like the language's own words.
+6. **Everything is optional.** Each entry has a default, so a header says
+   only what matters about this program. A file with no header at all means
+   what it meant before headers existed.
 
 ## Position and extent
 
 The header is every token before the first `начало` token of the file. It
 ends at that token, which also begins the program. Consequently:
 
-- The token `начало` cannot appear in a header. Inside a quoted text it is
-  not a token and is allowed.
+- The word `начало` cannot appear in a header, except inside a string.
 - Nothing after the first `начало` can alter the selection.
 - A file whose first token is `начало` has an empty header.
 
 ## Lexical rules
 
-The header is read by the same lexer as the program, under the same source
-encoding (UTF-8, LS §3.1) and the same whitespace rules (LS §3.2). It uses
-four kinds of token already present in the language:
+The header is read under the same source encoding (UTF-8, LS §3.1) and
+whitespace rules (LS §3.2) as the program. Its tokens are:
 
 | Token | Example | Rule |
 |---|---|---|
-| word | `язык`, `нужно` | A value name (LS §3.5) |
-| number | `2` | Unquoted decimal (LS §3.4) |
-| quoted text | `'aoc-io@0.1'` | Single quotes, as a code name (LS §3.5); may not span lines |
-| punctuation | `;` `,` `=` | |
+| word | `нужно`, `Катунь`, `ФЭСМ` | A name of the language (LS §3.5) |
+| number | `1972`, `2` | Unquoted decimal (LS §3.4) |
+| hyphen | `-` | The keyboard hyphen, U+002D. Joins the parts of an id |
+| string | `"сумма чисел"` | Double quotes. Stays on one line; cannot contain a double quote |
+| punctuation | `;` `,` | |
 
-Any other token in a header is an error.
+Any other token in a header is an error. In particular:
 
-Header words are compared whole, by exact code point, in lower case. The
-profile's significant-prefix rule (LS §3.5) does not apply to them: the
-header is read before the profile is known.
+- **Single quotes do not occur in a header.** In EPSILON they enclose code
+  names (LS §3.5), and they keep that single meaning.
+- **Strings are part of the header whether or not the program selects the
+  `строки` extension.** That extension concerns the program text.
+
+Words are compared whole, by exact code point, and **case matters**, as it
+does for names in the language. The machine's significant-prefix rule
+(LS §3.5) does not apply: the header is read before the machine is known.
 
 Header words are **not reserved words.** `язык` or `нужно` after `начало` is
 an ordinary name.
+
+## Ids
+
+A language, a machine or a feature is identified by an **id**:
+
+```
+id       = part { "-" part }
+part     = word | number
+```
+
+written without spaces: `Эпсилон-1972`, `Катунь-1`, `строки`, `ФЭСМ-2`.
+
+- **A trailing number part is the version.** `Катунь-1` is version 1 of
+  `Катунь`. Everything before it is the name.
+- **A name never ends in a number part.** So the rule above has no
+  exceptions, and an id can be read without knowing which names exist.
+  (`БЭСМ6` is one word; its digit is not a part.)
+- **Versions are whole numbers.**
+- **A name has one spelling,** and it follows ordinary Russian orthography: a
+  proper name is capitalised (`Катунь`, `Эпсилон`, `Минск22`), an
+  abbreviation is in capitals (`ФЭСМ`, `БЭСМ6`), a common noun is in lower
+  case (`строки`). Whoever names a feature thereby chooses its spelling.
+- **A name that differs from a known one only by case is still unknown,** but
+  the error says which name was probably meant. This holds for needed files
+  too, and on every file system: `катунь` never matches `Катунь.eps`.
+- **The version may be omitted.** `Катунь` selects the version the translator
+  provides. A program that names versions means the same under every
+  translator that accepts it; one that omits them may change meaning when the
+  translator changes. `--print-config FILE` shows the versions chosen.
 
 ## Grammar
 
@@ -75,8 +127,7 @@ an ordinary name.
 file    = header program
 header  = { entry }
 entry   = word item { "," item } ";"
-item    = atom [ "=" atom ]
-atom    = word | number | quoted
+item    = id | string
 ```
 
 The first word of an entry names the entry. Every entry ends with `;`,
@@ -85,10 +136,6 @@ including the last one before `начало`.
 An entry word written in the plural denotes the same entry as its singular,
 as with `список` / `списки` in the language (LS §3.3). Each entry's
 specification lists its accepted spellings.
-
-The `name = value` item form is not used by any entry in this draft. It is
-part of the grammar so that later entries can take named settings without a
-grammar change.
 
 ## Entries
 
@@ -99,53 +146,46 @@ that says what it **needs**.
 
 | Word | Plural | Items | Meaning |
 |---|---|---|---|
-| `язык` | | exactly one quoted specification id | The language specification the source is written against |
-| `машина` | | exactly one quoted profile id | The execution profile (PE §1.2) |
-| `описание` | `описания` | one or more quoted texts | A description of the program for human readers. No effect on translation or execution |
+| `язык` | | exactly one id | The language the source is written in. Today `Эпсилон-1972` |
+| `машина` | | exactly one id | The machine the program is written for (`docs/machines.md`) |
+| `описание` | `описания` | one or more strings | A description of the program for human readers. No effect on translation or execution |
+| `библиотека` | | exactly one id, with its version | The name and version under which other files may need this one (see [Needing a file](#needing-a-file)). Optional |
 
 ### What the program needs
 
 | Word | Items | Meaning |
 |---|---|---|
-| `нужно` | one or more quoted feature ids | The program depends on these features |
+| `нужно` | one or more ids | The program depends on these features |
 
 A feature is an extension (PE §1.3), a service or a library (PE §1.4). The
-source does not say which: the kind is a fact about the feature, recorded in
-the translator's feature table, and reported by `--print-config`.
+source does not say which: the kind is a fact about the feature, and is
+reported by `--print-config`.
 
-All three kinds therefore share **one namespace**: no two features have the
-same name, whatever their kinds (PE §6).
+All three kinds share **one namespace**: no two features have the same name,
+whatever their kinds (PE §6).
 
 ### Rules common to all
 
 - **Order.** Entries may come in any order, except that `язык`, if present,
   is the first entry. A future revision of this document may then change the
   rules for everything that follows it.
-- **Repetition.** `язык` and `машина` appear at most once. `описание` and
+- **Repetition.** `язык`, `машина` and `библиотека` appear at most once. `описание` and
   `нужно` may repeat, and their items accumulate.
 - **Duplicates.** Naming the same feature twice is an error, whether the two
   mentions carry the same version, different versions or none.
-- **Descriptions.** `описание` is an entry like the others: it must be
-  spelled correctly and its items must be quoted texts. Only the content of
-  the quotes is free.
+- **Kinds of item.** `описание` takes strings only; the other entries take
+  ids only.
 
-### Identifiers
+## Names in use
 
-A specification id is the bare revision string, for example
-`epsilon-1972-draft-0.1`.
+| Kind | Names |
+|---|---|
+| Language | `Эпсилон`, version `1972` |
+| Machines | `ФЭСМ`, `М220`, `БЭСМ6`, `Минск22` |
+| Features | `Катунь` (library, `docs/katun.md`), `строки` (extension: double-quoted strings in the program text) |
 
-A profile or feature id is `name` or `name@version`, for example `aoc-io` or
-`aoc-io@0.1`.
-
-- `name@version` selects exactly that version; a translator that does not
-  provide it rejects the program.
-- `name` alone selects the version the translator provides. If it provides
-  several, it selects its documented default for that name.
-
-A program that names versions means the same thing under every translator
-that accepts it. A program that omits them may change meaning when the
-translator is upgraded; `--print-config FILE` shows which versions were
-chosen.
+Earlier drafts and the present translator write these as `portable-45@0.1`,
+`m220`, `katun@0.1` and so on.
 
 ## Resolution
 
@@ -155,30 +195,150 @@ and the command line, then checks it. Each of these is a translation error:
 | Condition | PE reference |
 |---|---|
 | An unknown entry word, or an entry given items of the wrong kind or number | |
-| An unknown specification, profile or feature id | §3 |
-| A known id at a version the translator does not provide | §3 |
-| A feature whose declared dependencies are not all selected. Dependencies are never enabled implicitly | §3 |
+| An unknown language, machine or feature name | §3 |
+| A known name at a version the translator does not provide | §3 |
+| A library that needs a library which is unknown, or unavailable at the version asked for | §3 |
+| A library written for a machine other than the program's | §3 |
+| A `библиотека` entry without a version, or whose name is not the file's name | |
 | Two selected features that declare a conflict | §3 |
-| A feature that does not support the selected profile | §3 |
+| A feature that does not support the selected machine | §3 |
 
 Defaults, when neither the header nor the command line says otherwise:
 
-- Specification: the one the translator implements.
-- Profile: `portable-45`, reported as the default (PE §6).
-- Features: none.
+| Entry | Default |
+|---|---|
+| `язык` | The language the translator implements, `Эпсилон-1972` |
+| `машина` | `ФЭСМ`, at the version the translator provides; reported as the default (PE §6) |
+| `описание` | None |
+| `библиотека` | None: the file has no declared name or version |
+| `нужно` | Nothing |
+
+### A header governs its own file
+
+A header determines how the text of **its own file** is read, and nothing
+else does. A program may need other files, and each has its own header
+(see [Needing a file](#needing-a-file)).
+
+- **Extensions never travel.** An extension changes how text is read, so it
+  applies only to the file whose header names it. A program that wants
+  double-quoted strings writes `строки` in its own header, whatever its
+  libraries use. A library whose source uses an extension names it in the
+  library's header, and that changes nothing for the program.
+- **Nothing is enabled implicitly in a file's text** (PE §3). Reading a file's
+  header is enough to know which language it is written in.
+- **Libraries a library needs are loaded for it.** They add procedures and
+  storage; they do not change how any text is read. The program need not name
+  them. They appear in the resolved configuration, marked with the library
+  that asked for them. A clash between their names and the program's is the
+  usual duplicate-name error.
+
+So `нужно Катунь;` gives a program Katun's procedures, and
+`нужно Катунь, строки;` also lets it write `ТЕКСТ("…")`.
+
+An extension that changes behaviour at run time, not only how text is read,
+would be harder to confine to one file. None exists yet; the rule stands, and
+that case is to be worked out when it arises.
+
+## Needing a file
+
+**There is no separate kind of file called a library.** A library is simply a
+file that another file needs. Any EPSILON source file can be needed, and any
+can be translated on its own.
+
+`нужно Катунь` first looks among the features built into the translator
+(extensions and services). Failing that, it looks for the file `Катунь.eps`
+in the library directories, in this order:
+
+1. each `--library-path DIR` on the command line;
+2. each directory in the environment variable `EPSILON_LIB`, separated by
+   colons;
+3. the translator's default directory, fixed when it is built.
+
+The first file found is the one used.
+
+### What happens to a needed file
+
+Its statements are placed at the start of the program that needs it, before
+the program's own first statement. So its procedure descriptions become
+available, and its other statements run first, as initialisation.
+
+- Files needed by a needed file are placed before it. A file is included
+  once, however many files need it. A cycle is an error.
+- A needed file is included whole.
+- Nothing forbids `стоп` in a needed file, but the program would stop there.
+  A file meant to be needed does not stop; translated and run on its own, it
+  therefore ends without `стоп`, which is the ordinary failure for that.
+
+### The needed file's header
+
+```
+библиотека Катунь-1;
+описание "Катунь: печать текста и чисел";
+машина ФЭСМ-2;
+начало
+    …
+конец*
+```
+
+The entry `библиотека` is **optional**. It does not make the file a different
+kind of file; it declares the name and version under which the file is
+offered.
+
+- If present, it gives both parts: a name and a version. `библиотека Катунь;`
+  without a version is an error.
+- The name must be the file's name: `библиотека Катунь-1;` belongs in
+  `Катунь.eps`. This is checked whenever the entry is present, also when the
+  file is translated on its own.
+- A file without the entry can still be needed, by its file name, but only
+  without a version.
+
+| Entry | Effect when the file is needed |
+|---|---|
+| `библиотека` | `нужно Катунь-1` requires the file to say `библиотека Катунь-1`. A file with no `библиотека` satisfies `нужно Катунь` only |
+| `машина` | If stated, the needing program's machine must agree. If omitted, the file makes no claim |
+| `язык` | If stated, must agree with the program's |
+| `нужно` | Extensions for this file's own text; other files this file needs |
+| `описание` | None |
+
+### Private names
+
+The language has one global namespace (LS §2.3). It also reserves names
+beginning with `ь` for the internals of library procedures (LS §3.5), and the
+1972 system made such names local in practice: a tool replaced them with
+unique names when a procedure entered the library.
+
+Here that is one rule:
+
+**A name beginning with `ь` or `Ь` is private to the file it is written in.**
+
+- Every file may use such names, the main program included.
+- `ьн` in one file and `ьн` in another are different names. The translator
+  keeps them apart; diagnostics show the name as written.
+- Every other name is global. A file's author writes what it offers to others
+  as ordinary names and everything else with `ь`.
+- An open procedure described in one file and expanded in another still
+  refers to the private names of the file it was written in.
+- The scope is the file, not the procedure: two procedures in one file share
+  their `ь` names, as in 1972.
+
+Under `--strict-1972`, a name beginning with `ь` remains the error LS §3.5
+makes it.
 
 The resolved configuration is fixed before the program's first token is
-parsed. Extensions may therefore change how the program text is lexed and
-parsed, but never how the header is.
+parsed. Extensions may therefore change how the program text is read, but
+never how the header is.
 
 ## Command line
 
 | Option | Effect |
 |---|---|
-| `--profile ID` | Selects the profile |
-| `--need ID` | Adds a feature, of any kind. Replaces the present `--extension` option |
-| `--strict-1972` | Rejects any non-empty header |
+| `--machine ID` | Selects the machine. Replaces the present `--profile` option |
+| `--need ID` | Adds a feature, of any kind, as if the program's header named it. Replaces the present `--extension` option |
+| `--library-path DIR` | Adds a directory searched for library files, before those of `EPSILON_LIB` and the default one |
+| `--strict-1972` | Rejects any non-empty header, and cannot be combined with `--need` |
 | `--print-config FILE` | Prints the resolved configuration for that file |
+
+Ids on the command line are written as in a header: `--need Катунь-1`.
 
 Options and header are merged:
 
@@ -186,12 +346,10 @@ Options and header are merged:
   error if the two mentions agree.
 - Two mentions agree if they carry the same version, or if at least one
   carries none; the explicit version, if any, is the one selected.
-- A profile, or a feature version, given in both places with different
+- A machine, or a feature version, given in both places with different
   explicit values is an error. The command line never overrides the source.
-  To check a program against another profile, change or remove its
-  `машина` entry.
-
-The id forms accepted by the options are those of the header.
+  To check a program against another machine, change or remove its `машина`
+  entry.
 
 ## Diagnostics
 
@@ -202,14 +360,14 @@ Proposed codes (names are provisional):
 
 | Code | When |
 |---|---|
-| `E_HEADER_SYNTAX` | Malformed entry, unexpected token, missing `;` |
+| `E_HEADER_SYNTAX` | Malformed entry or id, unexpected token, missing `;` |
 | `E_HEADER_UNKNOWN` | Unknown entry word, or items the entry does not accept |
 | `E_HEADER_DUP` | `язык` or `машина` repeated; a feature named twice |
 | `E_HEADER_ORDER` | `язык` is not the first entry |
 | `E_HEADER_IN_STRICT` | A header under `--strict-1972` |
-| `E_FEATURE_UNKNOWN` | Unknown id, or unknown version of a known id |
-| `E_FEATURE_DEPENDENCY` | A dependency is not selected |
-| `E_FEATURE_CONFLICT` | Conflicting features, a profile a feature does not support, or header and command line disagree |
+| `E_FEATURE_UNKNOWN` | Unknown name, or unknown version of a known name |
+| `E_FEATURE_DEPENDENCY` | A library needed by a selected library is unknown or unavailable |
+| `E_FEATURE_CONFLICT` | Conflicting features, a machine a feature does not support, or header and command line disagree |
 
 ## Compatibility
 
@@ -217,9 +375,6 @@ Proposed codes (names are provisional):
   token. This includes the `epsilon` translator before headers are
   implemented, and any strict 1972 translator. No header can be "ignored" by
   them.
-- From this version on, every translator can at least *parse* any future
-  header, because the entry form is fixed. Whether it accepts the header
-  depends on knowing every entry word and id in it.
 - A source that needs no feature should carry no header, so that it stays
   acceptable to a translator without header support.
 
@@ -228,44 +383,54 @@ Proposed codes (names are provisional):
 Valid:
 
 ```
-машина 'portable-45@0.1'; нужно 'aoc-io@0.1';
+машина ФЭСМ-2; нужно Катунь-1, строки;
 начало стоп конец*
 ```
 
 ```
-описание 'сумма чисел от 1 до 10';
-нужно 'aoc-io';
+описание "сумма чисел от 1 до 10";
+нужно Катунь;
 начало стоп конец*
 ```
 
 Each of these is an error:
 
 ```
-нужно 'aoc-io@0.1'                    missing ";"                 E_HEADER_SYNTAX
-нужна 'aoc-io@0.1';                   unknown entry word          E_HEADER_UNKNOWN
-нужно 'aoc-oi@0.1';                   unknown feature             E_FEATURE_UNKNOWN
-нужно aoc;                            not a quoted id             E_HEADER_UNKNOWN
-машина 'm220@0.1'; язык '…';          язык is not first           E_HEADER_ORDER
-нужно 'aoc-io@0.1', 'aoc-io';         named twice                 E_HEADER_DUP
-описанее 'решение задачи 1';          unknown entry word          E_HEADER_UNKNOWN
-описание решение;                     not a quoted text           E_HEADER_UNKNOWN
+нужно Катунь-1                        missing ";"                 E_HEADER_SYNTAX
+нужна Катунь-1;                       unknown entry word          E_HEADER_UNKNOWN
+нужно Котунь-1;                       unknown feature             E_FEATURE_UNKNOWN
+нужно Катунь-9;                       unknown version             E_FEATURE_UNKNOWN
+нужно катунь;                         wrong case; "did you mean 'Катунь'?"   E_FEATURE_UNKNOWN
+нужно 'Катунь';                       single quotes               E_HEADER_SYNTAX
+нужно Катунь - 1;                     spaces inside an id         E_HEADER_SYNTAX
+машина М220; язык Эпсилон-1972;       язык is not first           E_HEADER_ORDER
+нужно Катунь-1, Катунь;               named twice                 E_HEADER_DUP
+описанее "решение задачи 1";          unknown entry word          E_HEADER_UNKNOWN
+описание решение;                     not a string                E_HEADER_UNKNOWN
 ```
 
 ## Decisions
 
 | Question | Decision |
 |---|---|
-| May `@version` be omitted? | Yes. A bare name selects the translator's version |
+| How ids are written | Bare names, parts joined by hyphens; no quotes |
+| How versions are written | A trailing `-number`; names never end in a number part; whole numbers only |
+| May the version be omitted? | Yes. A bare name selects the translator's version |
+| Free text | Double-quoted strings, used only by `описание` |
+| Single quotes | Not used in the header; reserved for code names |
+| Language of names | Russian, as in the program text |
+| Case in names | Exact. One spelling per name, by Russian orthography; no case-insensitive matching. A case slip gets a "did you mean" hint |
+| The machine's name | `ФЭСМ`, replacing `portable-45` |
 | Command line against header | Disagreement is an error; the command line never overrides the source |
 | Latin spellings of entry words | No. Cyrillic only, one spelling per word (plus its plural) |
-| Free-text description | Yes, through the `описание` entry |
+| All entries optional | Yes; each has a default, and a typical header is `описание` and `нужно` |
+| A file's name and version | The entry `библиотека NAME-N;`, optional, in any file; both parts required; the name must match the file name |
+| Libraries | No separate kind. A library is a file another file needs; any file can be needed |
+| Names beginning `ь` | Private to their file, in every file |
+| Scope of a header | Its own file. Extensions never travel between files; libraries needed by a library are loaded for it |
 | Separate entries per kind of dependency | No. One entry, `нужно`, and one namespace for extensions, services and libraries |
 
 ## Open questions
 
-1. **Local library files.** `нужно` selects a named feature from the
-   translator's table. Including a source file by path is not covered. It
-   belongs to the design of the library mechanism and would be a new entry
-   word, which this format allows without change.
-2. **Records.** How the resolved configuration is carried into the IR and
+1. **Records.** How the resolved configuration is carried into the IR and
    printed by `--print-config` is left to the implementation design.

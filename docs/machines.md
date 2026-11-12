@@ -16,12 +16,18 @@ A **machine** is one complete set of answers. It is what PE calls an
 *execution profile*, and what a program selects in its header:
 
 ```
-машина 'portable-45';
+машина ФЭСМ;
 ```
 
-A machine may be a real historical computer (`m220`, `besm6`, `minsk22`) or
-one defined here (`portable-45`). It has a name and a version, written
-`name@version`.
+A machine may be a real historical computer (`М220`, `БЭСМ6`, `Минск22`) or
+one defined here. Ours is **ФЭСМ**, фиктивная электронная счётная машина, the
+"fictitious electronic computing machine", named after БЭСМ. It has a name
+and a whole-number version, written `ФЭСМ-2` (`docs/program-header.md`).
+
+The present translator and the documents written before this one call the
+machines `portable-45`, `m220`, `besm6` and `minsk22`, with versions such as
+`@0.1`. They are renamed when the header is implemented: `portable-45@0.1`
+is `ФЭСМ-1`.
 
 A program is written for one machine. It is portable to another only if its
 meaning does not depend on anything the two machines answer differently
@@ -37,16 +43,16 @@ meaning does not depend on anything the two machines answer differently
 | **Execution policy** | What happens in every case the language leaves undefined: overflow, a negative result, an uninitialised read, a bad address, exhausted memory | Fixed in the VM; documented in `docs/portable-45.md` |
 
 A machine's document states all four. `docs/portable-45.md` is that document
-for `portable-45`.
+for ФЭСМ.
 
 ### Rules
 
 | | Word bits | Arithmetic bits | Significant characters | Subscript sums | Formals of any kind | Word lists |
 |---|---|---|---|---|---|---|
-| `portable-45` | 45 | 36 | whole name | yes | yes | yes |
-| `m220` | 45 | 36 | 5 | no | no | no |
-| `besm6` | 48 | 40 | 6 | yes | yes | no |
-| `minsk22` | 36 | 36 | 6 | yes | yes | yes |
+| `ФЭСМ` | 45 | 36 | whole name | yes | yes | yes |
+| `М220` | 45 | 36 | 5 | no | no | no |
+| `БЭСМ6` | 48 | 40 | 6 | yes | yes | no |
+| `Минск22` | 36 | 36 | 6 | yes | yes | yes |
 
 ### Command set
 
@@ -54,9 +60,9 @@ A machine's command set is in one of three states.
 
 | State | Meaning | Machines |
 |---|---|---|
-| **None** | Any machine command is an error | `portable-45@0.1` |
-| **Opaque** | Any command with balanced parentheses is accepted and preserved. Nothing else about it is checked, its meaning is not defined here, and it cannot be executed | `m220`, `besm6`, `minsk22` |
-| **Defined** | A list of commands, each fully specified; any other command is an error | `portable-45@0.2` (proposed) |
+| **None** | Any machine command is an error | `ФЭСМ-1` |
+| **Opaque** | Any command with balanced parentheses is accepted and preserved. Nothing else about it is checked, its meaning is not defined here, and it cannot be executed | `М220`, `БЭСМ6`, `Минск22` |
+| **Defined** | A list of commands, each fully specified; any other command is an error | `ФЭСМ-2` (proposed) |
 
 In a defined set, each command is specified by:
 
@@ -107,8 +113,9 @@ Every command of a machine defined in this project has the M-220 shape
 | `a1`, `a2` | Inputs. Read in this order before the command acts |
 | `a3` | Output. Written when the command completes |
 
-- A command's specification says which fields it uses and what may be written
-  in each.
+- A command's specification says which fields it uses. A used input may be
+  anything that can stand as an operand on the right of an assignment; a used
+  output may be anything that can stand on the left of one.
 - **An unused field is written `0`.** Anything else there is an error.
 - A command that needs more than two inputs or more than one result passes
   the rest through memory: a field holds the address of the cells.
@@ -133,10 +140,10 @@ Whether this becomes a per-machine choice is an
 The language leaves many cases undefined. A machine's policy says what
 happens in each.
 
-`portable-45`'s policy is that nothing is undefined: every such case is a
+ФЭСМ's policy is that nothing is undefined: every such case is a
 named runtime failure, and nothing is truncated, wrapped or zero-filled. A
 historical machine's policy would be whatever the hardware did. A machine
-bound to a host operating system could not promise as much as `portable-45`
+bound to a host operating system could not promise as much as ФЭСМ
 does.
 
 ## Backends
@@ -146,11 +153,11 @@ A **backend** executes or translates programs for one machine.
 - **Each backend implements exactly one machine**, including its command set,
   memory representation and execution policy. A backend names its machine and
   version.
-- **A machine may have several backends.** `portable-45` has the VM today; a
-  JavaScript or LLVM backend for `portable-45` would implement the same
+- **A machine may have several backends.** ФЭСМ has the VM today; a
+  JavaScript or LLVM backend for ФЭСМ would implement the same
   machine and must give the same results and the same failures.
 - **A machine with no backend is check-only.** Programs for it can be
-  translated and checked but not run. `m220`, `besm6` and `minsk22` are in
+  translated and checked but not run. `М220`, `БЭСМ6` and `Минск22` are in
   this state. There is no separate "runnable" property of a machine.
 - **`--backend NAME`** chooses among the backends of the selected machine. A
   backend for another machine is an error. Without the option, the machine's
@@ -182,7 +189,7 @@ Two consequences:
 - **The IR document is no longer the whole contract for a backend.** A backend
   author reads the IR document for the language-level instructions and the
   machine's document for the command set and the execution policy. The section
-  "What a backend must provide" in `docs/ir.md` is the `portable-45` contract
+  "What a backend must provide" in `docs/ir.md` is the ФЭСМ contract
   and belongs in `docs/portable-45.md`.
 - **The IR is shared only among machines with the same memory
   representation.** Lowering computes field shifts and element positions, so
@@ -192,19 +199,35 @@ Two consequences:
 
 | Machine | Command set | Backends | Status |
 |---|---|---|---|
-| `portable-45@0.1` | none | `vm` | Implemented |
-| `m220@0.1` | opaque | none | Check-only |
-| `besm6@0.1` | opaque | none | Check-only |
-| `minsk22@0.1` | opaque | none | Check-only |
+| `ФЭСМ-1` | none | `vm` | Implemented (as `portable-45@0.1`) |
+| `М220-1` | opaque | none | Check-only |
+| `БЭСМ6-1` | opaque | none | Check-only |
+| `Минск22-1` | opaque | none | Check-only |
 
-### Proposed: `portable-45@0.2`
+### Proposed: `ФЭСМ-2`
 
-`portable-45@0.1` with a defined command set of one command. The operation
-code is provisional.
+`ФЭСМ-1` with a defined command set of one command. It replaces version 1:
+the translator provides one version of each machine and keeps no earlier ones
+at this stage. The operation code is provisional.
 
 | Command | Fields | Meaning | Result | Failure |
 |---|---|---|---|---|
-| `(1, x, 0, r)` | `a1` = `x`: a number, a value name or a list element. `a2` unused. `a3` = `r`: a scalar | Sends the character whose Unicode code point is the value of `x` to the output device, encoded as UTF-8 | `r` is 0 if the character was accepted by the device, non-zero otherwise | `x` is not a Unicode scalar value |
+| `(1, x, 0, r)` | `a1` = `x`. `a2` unused. `a3` = `r` | Sends the character whose Unicode code point is the value of `x` to the printer, encoded as UTF-8 | `r` is 0, or 1 if the printer is known to have failed | `x` is not a Unicode scalar value |
+
+The printer works by lines:
+
+- Characters collect in the printer. Sending a line break (code point 10)
+  transmits the line.
+- A failure to transmit is therefore learned, at the latest, by the command
+  that sends the line break; that command's `r` is 1.
+- Once the printer has failed it stays failed: every later command gives
+  `r` = 1.
+- The printer may transmit earlier than the line break, for instance when a
+  line is very long. A failure is then reported by the command during which
+  it was learned.
+- Characters still in the printer when the program ends are transmitted then.
+- The behaviour is the same whether the output goes to a terminal, a file or
+  a pipe.
 
 This command is the only way anything leaves the machine. The Katun output
 library is to be written in EPSILON on top of it.
@@ -217,12 +240,12 @@ arguments.
 
 | Aspect | Outcome |
 |---|---|
-| Selecting it in the header | Fits: `машина 'linux@…'` |
+| Selecting it in the header | Fits: `машина Линукс;` |
 | One command with profile-defined fields | Fits (LS §7.11) |
 | One generic IR instruction | Fits |
 | Results | Requires output fields. Now part of the model |
 | Memory | Does not fit. A system call takes host addresses of bytes; cell numbers and high-end packing mean nothing to the host. The machine would need its own memory representation |
-| Execution policy | Cannot match `portable-45`. The host writes memory and returns values the translator cannot predict. The machine would have its own, weaker policy |
+| Execution policy | Cannot match ФЭСМ. The host writes memory and returns values the translator cannot predict. The machine would have its own, weaker policy |
 | Backend | Would not be the VM. A native backend is the natural one, which is why a backend belongs to one machine |
 
 ## What this changes
@@ -237,8 +260,8 @@ Nothing is implemented. When it is:
   input and output operands.
 - `docs/ir.md`: gains that instruction; loses the backend contract.
 - `docs/portable-45.md`: gains "Machine commands" and the backend contract.
-- PE and the CLI say "profile"; this document says "machine". They are the
-  same thing. Renaming `--profile` is not proposed here.
+- PE says "profile"; this document says "machine". They are the same thing.
+  The command-line option `--profile` becomes `--machine`.
 
 ## Open questions
 

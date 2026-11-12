@@ -1,0 +1,222 @@
+# Katun: the output library
+
+**Status: draft 0.2 of `Катунь-1`, not implemented.**
+
+Katun (Катунь, after the river in the Altai) is a library for printing text
+and numbers. A program selects it in its header:
+
+```
+описание "сумма чисел от 1 до 10";
+нужно Катунь, строки;
+начало
+    i:=0; s:=0;
+М1: i:=i+1; s:=s+i;
+    i<10? да М1;
+    ТЕКСТ("сумма = "); ЧИСЛО(0, 0, s); СТРОКА;
+    стоп
+конец*
+```
+
+```
+сумма = 55
+```
+
+Katun is written in EPSILON. Its source is the file `Катунь.eps` in the
+translator's library directory, for anyone to read or change.
+
+This document is the contract between Katun and the programs that use it. How
+the translator finds and loads a library is described in
+`docs/program-header.md`.
+
+## Historical basis
+
+The 1972 manual describes a «Катунь» processor for the M-220
+(`EPSILON-Katun-1972-Translation.md`, pp. 53–56 of the manual). This library
+is a **reconstruction inspired by it**, not a reproduction.
+
+| From the manual | Ours |
+|---|---|
+| The names `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, `РАЗМЕТКА`, `КАНАЛ` | The meaning of every parameter the manual leaves unstated |
+| `ТЕКСТ` takes a string or stored text | How text is stored; strings as a separate extension, `строки` |
+| `ЧИСЛО` has three parameters: storage form, output format, the number | The values of the first two |
+| `РАЗМЕТКА` has six numeric parameters | `КАНАЛ` having one |
+| Output accumulates in a list `КЛ` and is printed by `СТРОКА` | The size of `КЛ` |
+| Scalars beginning `СВ` connect the standard procedures | A single status scalar `СВ` and its values |
+| The library is written in EPSILON | |
+
+The preprocessor of the original, which rewrote programs before translation,
+is not reconstructed. In particular, the original's strings as actual
+parameters were part of its preprocessing; here they are a language extension
+of their own, `строки` (`docs/strings.md`), which a program selects
+separately.
+
+## Requirements
+
+| | |
+|---|---|
+| Feature id | `Катунь-1`, a library |
+| Machine | `ФЭСМ-2`, for its printer command `(1, x, 0, r)` (`docs/machines.md`) |
+| Other features | None. A program that wants to write `ТЕКСТ("…")` selects `строки` itself |
+
+Its header:
+
+```
+библиотека Катунь-1;
+описание "Катунь: печать текста и чисел";
+машина ФЭСМ-2;
+```
+
+Katun is written in EPSILON. It reaches the outside world only through the
+machine's printer command, which any program may also use directly.
+
+## The line
+
+Katun holds one line of output at a time, the **line**. `ТЕКСТ` and `ЧИСЛО`
+append characters to it; `СТРОКА` prints it and empties it. Nothing is printed
+until `СТРОКА` is called.
+
+The line holds at most **256 characters**. A character is one Unicode code
+point.
+
+**A call that does not fit appends nothing.** If the characters a call would
+add exceed the room left in the line, the line is unchanged and `СВ` is 1.
+
+## Status: `СВ`
+
+Every Katun procedure sets the scalar `СВ` before it returns.
+
+| `СВ` | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | The line is full; nothing was appended |
+| 2 | The printer failed |
+| 3 | A bad argument |
+| 4 | The procedure is not defined in this version |
+
+A program may test `СВ` after any call and may ignore it. Katun never ends the
+program by itself.
+
+## Procedures
+
+### `ТЕКСТ(т)`
+
+Appends a text to the line.
+
+`т` is the address of a stored text (see [Texts](#texts)): `ТЕКСТ(T)`, or,
+in a program that has selected `строки`, a string, `ТЕКСТ("сумма = ")`.
+
+Sets `СВ` to 0, or to 1 if the text does not fit.
+
+### `ЧИСЛО(вид, формат, x)`
+
+Appends the number `x` to the line in decimal.
+
+| Parameter | Meaning in version 1 |
+|---|---|
+| `вид` | How `x` is stored. Must be 0, an unsigned whole number. Other values are reserved for kinds of number the language does not yet have |
+| `формат` | The minimum width in characters. A shorter number is preceded by spaces. 0 means no padding. A longer number is printed in full |
+| `x` | The number, from 0 to 2³⁶−1 = 68719476735 |
+
+Sets `СВ` to 0; to 1 if the padded number does not fit; to 3 if `вид` is not 0
+or `x` is above 2³⁶−1.
+
+`ЧИСЛО(0, 0, 55)` appends `55`. `ЧИСЛО(0, 6, 55)` appends four spaces and `55`.
+
+Sign position and the insertion of spaces within a number, which the manual
+mentions, are not in this version.
+
+### `СТРОКА`
+
+Prints the line: sends each of its characters to the printer in order, then a
+line break (code point 10), then empties the line. An empty line prints as a
+blank line.
+
+Sets `СВ` to 0, or to 2 if the printer reported a failure. The printer
+transmits a line when it receives the line break (`docs/machines.md`), so a
+failure is normally learned at that point; if it is reported earlier, the
+remaining characters are not sent. The line is emptied in either case.
+
+### `РАЗМЕТКА(a, b, c, d, e, f)` — not yet defined
+
+Reserved for the layout of a document: in the manual, the widths of the left
+margin, centre and right margin and the heights of the top margin, centre and
+bottom margin.
+
+**In version 1 this procedure does nothing and sets `СВ` to 4.** It will be defined
+in a later version of Katun. A program should not rely on its doing nothing.
+
+### `КАНАЛ(k)` — not yet defined
+
+Reserved for choosing the output device.
+
+**In version 1 this procedure does nothing and sets `СВ` to 4.** It will be defined
+in a later version of Katun, and its parameters may change then: the manual
+does not state them. A program should not rely on its doing nothing.
+
+## Texts
+
+A stored text occupies consecutive cells:
+
+| Cell | Holds |
+|---|---|
+| first | the length *n*, in characters |
+| next *n* | one character each, as a Unicode code point |
+
+`ТЕКСТ` takes the address of the first cell. A program can build a text in a
+list of full words and pass the list's header:
+
+```
+список T[4×45]; T[1]:=3; T[2]:=1076; T[3]:=1072; T[4]:=33;
+ТЕКСТ(T); СТРОКА
+```
+
+prints `да!`.
+
+### Strings
+
+With the `строки` extension a program can write a text directly:
+`ТЕКСТ("сумма = ")`. A string is an operand whose value is the address of a
+stored text in exactly the format above (`docs/strings.md`), so `ТЕКСТ`
+cannot tell the two apart.
+
+Katun does not select `строки` and does not depend on it. A program that
+prints only numbers, or texts it has stored itself, needs only
+`нужно Катунь;`.
+
+## Failures
+
+Katun reports through `СВ`, but it is ordinary EPSILON running on the machine,
+and the machine's own failures still apply. In particular:
+
+- `ТЕКСТ(T)` with an address that is not a readable text fails as any bad
+  memory access does (`R_BAD_ADDRESS`, `R_UNINIT`).
+- A character that is not a Unicode scalar value fails in the printer command
+  when `СТРОКА` sends it.
+
+Such a failure is reported at the place in `Катунь.eps` where it happened.
+
+## Names
+
+Selecting Katun takes these names in the program's single global namespace:
+
+| Names | Use |
+|---|---|
+| `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, `РАЗМЕТКА`, `КАНАЛ` | The procedures |
+| `СВ` | The status scalar. A program reads it |
+| `КЛ` | The line. A program must not use it |
+| names beginning `ь` | Katun's internals. Private to `Катунь.eps`: they cannot clash with a program's names, even its own `ь` names (`docs/program-header.md`) |
+
+A program that declares any of the first seven gets the usual duplicate-name
+error.
+
+## Output
+
+The printer is the standard output of the translator, and characters are
+written as UTF-8. Values printed by `--dump` appear after all program output.
+
+## Not in version 1
+
+- `РАЗМЕТКА` and `КАНАЛ` (reserved, see above).
+- The "number of copies" of `СТРОКА`.
+- Sign position and spacing in `ЧИСЛО`; numbers above 2³⁶−1.
+- Any input. Katun prints; reading is a separate, later feature.

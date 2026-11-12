@@ -2,7 +2,7 @@
 
 `epsilon` is a translator for EPSILON, a 1972 systems language reconstructed
 from its reference manual. It checks source and runs it on a deterministic
-45-bit virtual machine. Pure C11, libc only, about 2,900 lines.
+45-bit virtual machine. Pure C11 with libc and POSIX, about 2,900 lines.
 
 ## Read first
 
@@ -108,8 +108,9 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
 
 ## Conventions
 
-- **C11 and libc only.** No other dependency, no generated code, no
-  platform-specific calls.
+- **C11, libc and POSIX only.** No other dependency and no generated code.
+  The translator need not build on non-POSIX systems. Keep a POSIX call in
+  the one file that needs it, with its feature-test macro.
 - **Errors.** Translation stages do not return error codes: they call
   `diag_fail(d, CODE, loc, fmt, …)`, which longjmps to `translate()`. The VM
   returns an `ErrCode` instead and never longjmps.
