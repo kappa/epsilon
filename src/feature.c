@@ -35,34 +35,174 @@ static const Profile *find_machine(Diag *d, const Id *id) {
     return p;
 }
 
-/* Without a version, the first row of that name. */
-static const Feature *find_feature(Diag *d, const Id *id, const Feature *t, size_t n) {
-    const char *near = NULL;
+/* Without a version, the first row of that name. NULL if no row has the name; *near is then
+   a row's name that equals it apart from case, or NULL. */
+static const Feature *find_feature(Diag *d, const Id *id, const Feature *t, size_t n, const char **near) {
+    *near = NULL;
     bool named = false;
     for (size_t i = 0; i < n; i++) {
         if (strcmp(t[i].name, id->name) != 0) {
-            if (!near && name_fold_equal(id->name, t[i].name)) near = t[i].name;
+            if (!*near && name_fold_equal(id->name, t[i].name)) *near = t[i].name;
             continue;
         }
         named = true;
         if (!id->has_version || t[i].version == id->version) return &t[i];
     }
-    if (!named) unknown(d, "feature", id, near);
-    no_version(d, "feature", id);
+    if (named) no_version(d, "feature", id);
+    return NULL;
+}
+
+typedef struct {
+    Arena *a; Diag *d; const LibPath *libs; const Profile *machine;
+    const Feature *table; size_t ntable;
+    struct { FileKey *data; size_t len, cap; } chain;        /* files being loaded, outermost first */
+    struct { Needed *data; size_t len, cap; } needed;        /* loaded, in splice order */
+    struct { FileKey *data; size_t len, cap; } keys;         /* of needed, index for index */
+} Loader;
+
+static const Feature **resolve_needs(Loader *, const Header *, const Selection *, size_t *nout, const char *by);
+
+static bool same_file(FileKey x, FileKey y) { return x.dev == y.dev && x.ino == y.ino; }
+
+static const Id *entry_id(const Header *h, HeaderWord w) {
+    for (size_t i = 0; i < h->nentries; i++)
+        if (h->entries[i].word == w) return &h->entries[i].items[0].id;
+    return NULL;
+}
+
+_Noreturn static void no_file(Loader *L, const Id *id, const char *by, const char *near) {
+    size_t len = 1;
+    for (size_t i = 0; i < L->libs->ndirs; i++) len += strlen(L->libs->dirs[i]) + 2;
+    char *dirs = arena_alloc(L->a, len);
+    for (size_t i = 0, used = 0; i < L->libs->ndirs; i++)
+        used += (size_t)snprintf(dirs + used, len - used, "%s%s", i ? ", " : "", L->libs->dirs[i]);
+    char who[256] = "";
+    if (by) snprintf(who, sizeof who, "'%s' needs ", by);
+    diag_fail(L->d, by ? E_FEATURE_DEPENDENCY : E_FEATURE_UNKNOWN, id->loc,
+              "%sunknown feature '%s': not built in, and no file '%s.eps' %s%s%s%s%s", who, id->name, id->name,
+              L->libs->ndirs ? "in " : "with no library directory to search", dirs,
+              near ? " — did you mean '" : "", near ? near : "", near ? "'?" : "");
+}
+
+/* A file found for `нужно X-N` must declare библиотека X-N. */
+static void check_version(Diag *d, const Id *id, const Needed *n) {
+    if (!id->has_version || (n->has_version && n->version == id->version)) return;
+    if (n->has_version)
+        diag_fail(d, E_FEATURE_UNKNOWN, id->loc, "'%s' is version %u in '%s', not %u", id->name, n->version, n->path, id->version);
+    diag_fail(d, E_FEATURE_UNKNOWN, id->loc, "'%s' has no entry 'библиотека', so it can be needed only without a version",
+              n->path);
+}
+
+static void load(Loader *L, const Id *id, const char *path, FileKey key, const char *by) {
+    Arena *a = L->a;
+    Diag *d = L->d;
+    size_t len;
+    const char *why;
+    const char *src = library_read(a, path, &len, &why);
+    if (!src) diag_fail(d, E_LIBRARY, id->loc, "cannot read '%s': %s", path, why);
+    Needed n = { .name = id->name, .path = path, .needed_by = by, .file = diag_add_file(d, a, path) };
+    TokenVec toks = lex(a, d, src, len, false, n.file);
+    const Token *t = toks.data;
+    Header h = header_parse(a, d, toks, false);
+    if (t[h.body].kind != T_BEGIN)
+        diag_fail(d, E_SYNTAX, t[0].loc, "expected 'начало', found '%s'", t[0].kind == T_EOF ? "the end of the file" : t[0].text);
+    size_t last = toks.len - 1;   /* T_EOF, after t[h.body] */
+    if (last < 3 || t[last - 1].kind != T_STAR || t[last - 2].kind != T_END)
+        diag_fail(d, E_SYNTAX, t[last - 1].loc, "a needed file must end with 'конец*'");
+    n.body = t + h.body + 1;
+    n.nbody = last - 2 - (h.body + 1);
+    n.end = t[last - 2].loc;
+
+    library_entry_check(d, &h, path);
+    const Id *lib = entry_id(&h, HE_LIBRARY), *machine = entry_id(&h, HE_MACHINE), *language = entry_id(&h, HE_LANGUAGE);
+    if (lib) { n.has_version = true; n.version = lib->version; }
+    check_version(d, id, &n);
+    if (machine && (strcmp(machine->name, L->machine->name) != 0 || (machine->has_version && machine->version != L->machine->version)))
+        diag_fail(d, E_FEATURE_CONFLICT, id->loc, "'%s' is written for machine '%s', the program for '%s'",
+                  path, machine->name, L->machine->id);
+    if (language && (strcmp(language->name, LANGUAGE) != 0 || (language->has_version && language->version != LANGUAGE_VERSION)))
+        diag_fail(d, E_FEATURE_CONFLICT, id->loc, "'%s' is written in language '%s', the program in '%s-%u'",
+                  path, language->name, LANGUAGE, (unsigned)LANGUAGE_VERSION);
+
+    VEC_PUSH(a, L->chain, key);
+    n.features = resolve_needs(L, &h, NULL, &n.nfeatures, id->name);
+    L->chain.len--;
+    VEC_PUSH(a, L->needed, n);
+    VEC_PUSH(a, L->keys, key);
+}
+
+/* The built-in feature id names, or NULL once the file of that name is loaded.
+   by: the name of the needed file whose header has id, NULL for the program. */
+static const Feature *need(Loader *L, const Id *id, const char *by) {
+    const char *near, *hint;
+    const Feature *f = find_feature(L->d, id, L->table, L->ntable, &near);
+    if (f) return f;
+    const char *path = library_find(L->a, L->libs, id->name, &hint);
+    if (!path) no_file(L, id, by, near ? near : hint);
+    FileKey key;
+    if (!file_key(path, &key)) diag_fail(L->d, E_LIBRARY, id->loc, "cannot read '%s'", path);
+    for (size_t i = 0; i < L->chain.len; i++)
+        if (same_file(L->chain.data[i], key))
+            diag_fail(L->d, E_FEATURE_DEPENDENCY, id->loc, "'%s' is already being loaded: needing it here makes a cycle", path);
+    for (size_t i = 0; i < L->keys.len; i++)
+        if (same_file(L->keys.data[i], key)) {
+            check_version(L->d, id, &L->needed.data[i]);
+            return NULL;
+        }
+    load(L, id, path, key, by);
+    return NULL;
 }
 
 typedef struct { const Feature *f; Id id; } Mention;
+
+/* The built-in features named by h's нужно entries and then by s (may be NULL), in that order;
+   the files named are loaded on the way. */
+static const Feature **resolve_needs(Loader *L, const Header *h, const Selection *s, size_t *nout, const char *by) {
+    size_t nheader = 0, ncli = s ? s->nneeds : 0;
+    for (size_t i = 0; i < h->nentries; i++)
+        if (h->entries[i].word == HE_NEED) nheader += h->entries[i].nitems;
+    Mention *m = arena_alloc(L->a, (nheader + ncli + 1) * sizeof *m);
+    size_t n = 0;
+    for (size_t i = 0; i < h->nentries; i++) {
+        const HeaderEntry *e = &h->entries[i];
+        if (e->word != HE_NEED) continue;
+        for (size_t j = 0; j < e->nitems; j++) {
+            const Id *id = &e->items[j].id;
+            const Feature *f = need(L, id, by);
+            for (size_t k = 0; k < n; k++)
+                if (strcmp(m[k].id.name, id->name) == 0)
+                    diag_fail(L->d, E_HEADER_DUP, id->loc, "feature '%s' is needed twice", id->name);
+            m[n++] = (Mention){ f, *id };
+        }
+    }
+    for (size_t i = 0; i < ncli; i++) {
+        const Id *id = &s->needs[i];
+        const Feature *f = need(L, id, by);
+        size_t k = 0;
+        while (k < n && strcmp(m[k].id.name, id->name) != 0) k++;
+        if (k == n) { m[n++] = (Mention){ f, *id }; continue; }
+        if (!id->has_version) continue;
+        if (m[k].id.has_version && m[k].id.version != id->version)
+            diag_fail(L->d, E_FEATURE_CONFLICT, m[k].id.loc, "feature '%s' is needed at version %u and at version %u",
+                      id->name, m[k].id.version, id->version);
+        m[k].f = f; m[k].id.version = id->version; m[k].id.has_version = true;
+    }
+
+    const Feature **fs = arena_alloc(L->a, (n + 1) * sizeof *fs);
+    *nout = 0;
+    for (size_t i = 0; i < n; i++)
+        if (m[i].f) fs[(*nout)++] = m[i].f;
+    return fs;
+}
 
 Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
                       const Feature *table, size_t ntable) {
     Config c = { .language = LANGUAGE, .language_version = LANGUAGE_VERSION };
     const Id *hmachine = NULL;
-    size_t nheader = 0;
     for (size_t i = 0; i < h->nentries; i++) {
         const HeaderEntry *e = &h->entries[i];
         if (e->word == HE_LANGUAGE) check_language(d, &e->items[0].id);
         if (e->word == HE_MACHINE) hmachine = &e->items[0].id;
-        if (e->word == HE_NEED) nheader += e->nitems;
         if (e->word == HE_LIBRARY) {
             c.library_name = e->items[0].id.name; c.library_version = e->items[0].id.version; c.is_library = true;
         }
@@ -78,36 +218,12 @@ Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
     }
     if (!c.machine) { c.machine = profile_find("ФЭСМ"); c.machine_default = true; }
 
-    Mention *m = arena_alloc(a, (nheader + s->nneeds + 1) * sizeof *m);
-    size_t n = 0;
-    for (size_t i = 0; i < h->nentries; i++) {
-        const HeaderEntry *e = &h->entries[i];
-        if (e->word != HE_NEED) continue;
-        for (size_t j = 0; j < e->nitems; j++) {
-            const Id *id = &e->items[j].id;
-            const Feature *f = find_feature(d, id, table, ntable);
-            for (size_t k = 0; k < n; k++)
-                if (strcmp(m[k].id.name, id->name) == 0)
-                    diag_fail(d, E_HEADER_DUP, id->loc, "feature '%s' is needed twice", id->name);
-            m[n++] = (Mention){ f, *id };
-        }
-    }
-    for (size_t i = 0; i < s->nneeds; i++) {
-        const Id *id = &s->needs[i];
-        const Feature *f = find_feature(d, id, table, ntable);
-        size_t k = 0;
-        while (k < n && strcmp(m[k].id.name, id->name) != 0) k++;
-        if (k == n) { m[n++] = (Mention){ f, *id }; continue; }
-        if (!id->has_version) continue;
-        if (m[k].id.has_version && m[k].id.version != id->version)
-            diag_fail(d, E_FEATURE_CONFLICT, m[k].id.loc, "feature '%s' is needed at version %u and at version %u",
-                      id->name, m[k].id.version, id->version);
-        m[k].f = f; m[k].id.version = id->version; m[k].id.has_version = true;
-    }
-
-    c.features = arena_alloc(a, (n + 1) * sizeof *c.features);
-    for (size_t i = 0; i < n; i++) c.features[i] = m[i].f;
-    c.nfeatures = n;
+    Loader L = { .a = a, .d = d, .libs = &s->libs, .machine = c.machine, .table = table, .ntable = ntable };
+    FileKey main_key;
+    if (d->files.len && file_key(d->files.data[0], &main_key)) VEC_PUSH(a, L.chain, main_key);
+    c.features = resolve_needs(&L, h, s, &c.nfeatures, NULL);
+    c.needed = L.needed.data;
+    c.nneeded = L.needed.len;
     return c;
 }
 
@@ -125,11 +241,14 @@ void library_entry_check(Diag *d, const Header *h, const char *path) {
     }
 }
 
-bool config_has(const Config *c, const char *name) {
-    for (size_t i = 0; i < c->nfeatures; i++)
-        if (strcmp(c->features[i]->name, name) == 0) return true;
+/* cppcheck-suppress staticFunction -- declared in feature.h for the lists in Needed.features, which no caller reads yet */
+bool features_have(const Feature *const *fs, size_t n, const char *name) {
+    for (size_t i = 0; i < n; i++)
+        if (strcmp(fs[i]->name, name) == 0) return true;
     return false;
 }
+
+bool config_has(const Config *c, const char *name) { return features_have(c->features, c->nfeatures, name); }
 
 const char *feature_id(Arena *a, const Feature *f) {
     size_t len = strlen(f->name) + 12;

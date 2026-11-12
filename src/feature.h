@@ -7,28 +7,40 @@
 #include "util.h"
 #include "diag.h"
 #include "header.h"
+#include "library.h"
 #include "profile.h"
 
 typedef enum { FK_EXTENSION, FK_SERVICE, FK_LIBRARY } FeatureKind;
 typedef struct { const char *name; unsigned version; FeatureKind kind; } Feature;
 extern const Feature feature_table[]; extern const size_t feature_count;
 
-typedef struct { Id machine; bool has_machine; Id *needs; size_t nneeds; } Selection;   /* from the command line; locs are zero */
+typedef struct { Id machine; bool has_machine; Id *needs; size_t nneeds;      /* from the command line; locs are zero */
+                 LibPath libs; } Selection;
+typedef struct { const char *name; bool has_version; unsigned version;   /* version: from its библиотека entry */
+                 const char *path; uint32_t file;                 /* index in Diag.files */
+                 const char *needed_by;                           /* NULL if the program named it */
+                 const Feature **features; size_t nfeatures;      /* built-in features this file selected */
+                 const Token *body; size_t nbody;                 /* strictly between its начало and final конец */
+                 SrcLoc end; } Needed;                            /* that final конец */
 typedef struct {
     const char *language; unsigned language_version;      /* "Эпсилон", 1972 */
     const Profile *machine; bool machine_default;
     bool has_backend;                                     /* set by translate(), not by config_resolve */
     const Feature **features; size_t nfeatures;           /* in the order first named: header, then command line */
     const char *library_name; unsigned library_version; bool is_library;   /* from a библиотека entry */
+    Needed *needed; size_t nneeded;                       /* in splice order: dependencies first */
 } Config;
 
+bool features_have(const Feature *const *, size_t n, const char *name);
 bool config_has(const Config *, const char *name);
 
 /* "name-version", in the arena. */
 const char *feature_id(Arena *, const Feature *);
 
 /* Merges the header and the command line (docs/program-header.md, "Resolution",
-   "Command line"). An error at a command-line id is at (SrcLoc){0}. Fails through diag_fail. */
+   "Command line"). A name not in the table is a file found through s->libs, loaded
+   with the files it needs (docs/program-header.md, "Needing a file") into Config.needed.
+   An error at a command-line id is at (SrcLoc){0}. Fails through diag_fail. */
 Config config_resolve(Arena *, Diag *, const Header *, const Selection *,
                       const Feature *table, size_t ntable);
 

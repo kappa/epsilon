@@ -9,6 +9,7 @@
 static Arena *last_arena, *sel_arena;
 static Diag last;
 static char out_buf[8192];
+static LibPath libs;
 
 static void release_last(void) { arena_free(last_arena); last_arena = NULL; }
 static void release_sel(void) { arena_free(sel_arena); sel_arena = NULL; }
@@ -16,10 +17,12 @@ static void release_sel(void) { arena_free(sel_arena); sel_arena = NULL; }
 const Selection *t_sel(const char *machine) {
     static Selection s;
     if (!sel_arena) { sel_arena = arena_new(); atexit(release_sel); }
-    s = (Selection){ .has_machine = machine != NULL };
+    s = (Selection){ .has_machine = machine != NULL, .libs = libs };
     if (machine && !id_parse(sel_arena, machine, &s.machine)) { fprintf(stderr, "helpers: '%s' is not an id\n", machine); abort(); }
     return &s;
 }
+
+void t_libs(const char **dirs, size_t n) { libs = (LibPath){ dirs, n }; }
 
 /* Translates src into a fresh arena, recording the outcome in `last`. */
 static bool run(const char *src, const char *machine, bool strict, Stage upto, Translation *t) {

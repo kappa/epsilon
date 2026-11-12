@@ -21,8 +21,9 @@ static const char usage_text[] =
     "       epsilon ir     [options] FILE      print the IR\n"
     "       epsilon tokens [--expanded] [options] FILE\n"
     "       epsilon --print-config [options] [FILE]\n"
-    "options: --machine ID (default ФЭСМ)  --need ID  --strict-1972  --backend NAME (default: the machine's)\n"
-    "         --dump A,B,...  --memory WORDS  --max-steps N\n";
+    "options: --machine ID (default ФЭСМ)  --need ID  --library-path DIR  --strict-1972\n"
+    "         --backend NAME (default: the machine's)  --dump A,B,...  --memory WORDS  --max-steps N\n"
+    "         library directories: each --library-path, then $EPSILON_LIB (colon-separated), then " EPSILON_LIBDIR "\n";
 
 static int usage(const char *fmt, ...) {
     va_list ap;
@@ -42,7 +43,7 @@ static const char *const command_names[] = { "check", "run", "ir", "tokens" };
 typedef struct {
     bool print_config, strict, expanded;
     const char *words[2], *machine, *backend, *dump, *memory, *max_steps;
-    const char **needs; size_t nwords, nneeds;
+    const char **needs, **libs; size_t nwords, nneeds, nlibs;
 } Args;
 
 /* A decimal unsigned integer: digits only, no sign, no overflow. */
@@ -61,7 +62,8 @@ static bool parse_count(const char *s, uint64_t *out) {
 
 /* Options may appear anywhere; at most two plain words (subcommand and FILE) are kept. */
 static int parse_args(int argc, char **argv, Arena *arena, Args *a) {
-    *a = (Args){ .needs = arena_alloc(arena, (size_t)argc * sizeof *a->needs) };
+    *a = (Args){ .needs = arena_alloc(arena, (size_t)argc * sizeof *a->needs),
+                 .libs = arena_alloc(arena, (size_t)argc * sizeof *a->libs) };
     for (int i = 1; i < argc; i++) {
         const char *s = argv[i];
         const char **value = NULL;
@@ -70,6 +72,7 @@ static int parse_args(int argc, char **argv, Arena *arena, Args *a) {
         if (strcmp(s, "--expanded") == 0)     { a->expanded = true; continue; }
         if (strcmp(s, "--machine") == 0)        value = &a->machine;
         else if (strcmp(s, "--need") == 0)      value = &a->needs[a->nneeds++];
+        else if (strcmp(s, "--library-path") == 0) value = &a->libs[a->nlibs++];
         else if (strcmp(s, "--backend") == 0)   value = &a->backend;
         else if (strcmp(s, "--dump") == 0)      value = &a->dump;
         else if (strcmp(s, "--memory") == 0)    value = &a->memory;
@@ -87,10 +90,12 @@ static int parse_args(int argc, char **argv, Arena *arena, Args *a) {
     return 0;
 }
 
-/* Fills sel from --machine and --need; an argument that is not an id is a usage error. */
+/* Fills sel from --machine, --need, --library-path and EPSILON_LIB; an argument that is not an id
+   is a usage error. */
 static int make_selection(Arena *arena, const Args *a, Selection *sel) {
     *sel = (Selection){ .has_machine = a->machine != NULL, .nneeds = a->nneeds,
-                        .needs = arena_alloc(arena, (a->nneeds ? a->nneeds : 1) * sizeof *sel->needs) };
+                        .needs = arena_alloc(arena, (a->nneeds ? a->nneeds : 1) * sizeof *sel->needs),
+                        .libs = libpath_build(arena, a->libs, a->nlibs, getenv("EPSILON_LIB"), EPSILON_LIBDIR) };
     if (a->machine && !id_parse(arena, a->machine, &sel->machine))
         return usage("--machine: '%s' is not an id", a->machine);
     for (size_t i = 0; i < a->nneeds; i++)
@@ -142,12 +147,26 @@ static void print_features(Arena *arena, const char *label, const Config *c, Fea
     printf("%s\n", shown ? "" : " (none)");
 }
 
+static void print_libraries(Arena *arena, const Config *c) {
+    printf("libraries:");
+    size_t shown = 0;
+    for (size_t i = 0; i < c->nfeatures; i++)
+        if (c->features[i]->kind == FK_LIBRARY) printf("%s%s", shown++ ? ", " : " ", feature_id(arena, c->features[i]));
+    for (size_t i = 0; i < c->nneeded; i++) {
+        const Needed *n = &c->needed[i];
+        printf("%s%s", shown++ ? ", " : " ", n->name);
+        if (n->has_version) printf("-%u", n->version);
+        printf(" (%s%s%s)", n->path, n->needed_by ? "; needed by " : "", n->needed_by ? n->needed_by : "");
+    }
+    printf("%s\n", shown ? "" : " (none)");
+}
+
 static void print_config(Arena *arena, const Config *c, const Backend *b) {
     printf("language: %s-%u\n", c->language, c->language_version);
     printf("machine: %s%s\n", c->machine->id, c->machine_default ? " (default)" : "");
     print_features(arena, "extensions", c, FK_EXTENSION);
     print_features(arena, "services", c, FK_SERVICE);
-    print_features(arena, "libraries", c, FK_LIBRARY);
+    print_libraries(arena, c);
     printf("backend: %s\n", b ? b->name : "(none)");
 }
 
@@ -234,7 +253,7 @@ static int cli(int argc, char **argv, Arena *arena) {
         if (a.nwords == 2 || (a.nwords == 1 && find_command(a.words[0]) < ncommands))
             return usage("--print-config takes no subcommand");
         if (a.expanded || a.dump || a.memory || a.max_steps)
-            return usage("--print-config takes only --machine, --need, --backend and --strict-1972");
+            return usage("--print-config takes only --machine, --need, --library-path, --backend and --strict-1972");
         return show_config(&a, a.nwords ? a.words[0] : NULL, &sel, arena);
     }
 

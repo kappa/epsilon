@@ -68,7 +68,7 @@ TEST(errors) {
 TEST(library_entry) {
     CHECK(hp("библиотека Катунь-1; описание \"а\"; начало", false) == E_OK && H.entries[0].word == HE_LIBRARY);
     CHECK(hp("описание \"а\"; библиотека Катунь-1; начало", false) == E_OK);
-    CHECK(hp("библиотека Катунь; начало", false) == E_HEADER_SYNTAX);
+    CHECK(hp("библиотека Катунь; начало", false) == E_HEADER_SYNTAX && D.loc.col == 12);
     CHECK(hp("библиотека \"Катунь\"; начало", false) == E_HEADER_UNKNOWN);
     CHECK(hp("библиотека А-1, Б-1; начало", false) == E_HEADER_UNKNOWN);
     CHECK(hp("библиотека А-1; библиотека А-1; начало", false) == E_HEADER_DUP);
@@ -101,7 +101,7 @@ static ErrCode rs(const char *src, const char *machine, const char *need) {
     if (hp(src, false) != E_OK) return D.code;
     Id m = { 0 }, n = { 0 };
     if ((machine && !id_parse(A, machine, &m)) || (need && !id_parse(A, need, &n))) return E_HEADER_SYNTAX;
-    Selection s = { m, machine != NULL, need ? &n : NULL, need != NULL };
+    Selection s = { m, machine != NULL, need ? &n : NULL, need != NULL, { NULL, 0 } };
     if (setjmp(D.jb)) return D.code;
     C = config_resolve(A, &D, &H, &s, T, sizeof T / sizeof T[0]);
     return D.code;

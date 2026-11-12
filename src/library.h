@@ -1,7 +1,9 @@
 #ifndef EPSILON_LIBRARY_H
 #define EPSILON_LIBRARY_H
 
+#include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "util.h"
 
@@ -18,6 +20,9 @@ const char *library_find(Arena *, const LibPath *, const char *name, const char 
 char *source_read(Arena *, const char *path, size_t *n, const char **why);
 /* As source_read, but a file larger than TRANSLATE_SOURCE_MAX is NULL with a reason. */
 char *library_read(Arena *, const char *path, size_t *n, const char **why);
+/* A file's identity, whatever path names it: device and inode. */
+typedef struct { uint64_t dev, ino; } FileKey;
+bool file_key(const char *path, FileKey *);       /* false if the path cannot be examined */
 #ifndef EPSILON_LIBDIR
 #define EPSILON_LIBDIR "lib"
 #endif

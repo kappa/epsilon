@@ -6,6 +6,7 @@ if [ $# -ne 1 ]; then echo "usage: $0 BIN" >&2; exit 64; fi
 bin=$1
 corpus=$(dirname "$0")/corpus
 sum=$corpus/core-1972/sum55.eps
+unset EPSILON_LIB
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
 
@@ -139,6 +140,27 @@ expect library-name-matches 0 check "$tmp/Малая.eps"
 cp "$tmp/Малая.eps" "$tmp/Другая.eps"
 expect library-name-differs 1 check "$tmp/Другая.eps" &&
     has library-name-differs err E_LIBRARY
+
+printf 'нужно Б; начало стоп конец*\n' > "$tmp/need.eps"
+need=$tmp/need.eps
+expect library-path 0 run --library-path tests/lib/c --dump бб "$need" &&
+    stdout_is library-path 'бб=2'
+if env EPSILON_LIB=tests/lib/nowhere:tests/lib/c "$bin" run --dump бб "$need" > "$tmp/out" 2> "$tmp/err" &&
+   [ "$(cat "$tmp/out")" = 'бб=2' ]; then
+    passed=$((passed + 1))
+else
+    echo "FAIL library-env: stdout '$(cat "$tmp/out")', stderr '$(cat "$tmp/err")'"
+    failed=$((failed + 1))
+fi
+expect library-missing 1 check "$need" &&
+    has library-missing err E_FEATURE_UNKNOWN
+expect need-flag 0 run --library-path tests/lib/c --need Б --dump бб "$sum" &&
+    stdout_is need-flag 'бб=2'
+expect print-config-needed 0 --print-config --library-path tests/lib/c "$need" &&
+    line_is print-config-needed 5 'libraries: В-3 (tests/lib/c/В.eps; needed by Б), Б-1 (tests/lib/c/Б.eps)'
+printf 'нужно Сам; начало стоп конец*\n' > "$tmp/Сам.eps"
+expect need-itself 1 check --library-path "$tmp" "$tmp/Сам.eps" &&
+    has need-itself err E_FEATURE_DEPENDENCY
 
 expect tokens-header 0 tokens "$hdr" &&
     line_is tokens-header 2 '1:8 NAME М220' &&

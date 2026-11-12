@@ -2,6 +2,28 @@
 #include "lower.h"
 #include "backend.h"
 
+#include <string.h>
+
+/* The tokens from body on, with each needed file's body and a ';' inserted after the
+   начало at body, in the order of c->needed (docs/program-header.md, "What happens to a needed file"). */
+static TokenVec splice(Arena *a, TokenVec all, size_t body, const Config *c) {
+    TokenVec prog = { all.data + body, all.len - body, all.len - body };
+    if (!c->nneeded || prog.data[0].kind != T_BEGIN) return prog;   /* an empty file has no начало */
+    size_t len = prog.len;
+    for (size_t i = 0; i < c->nneeded; i++) len += c->needed[i].nbody + 1;
+    TokenVec v = { arena_alloc(a, len * sizeof *v.data), 0, len };
+    v.data[v.len++] = prog.data[0];
+    for (size_t i = 0; i < c->nneeded; i++) {
+        const Needed *n = &c->needed[i];
+        memcpy(v.data + v.len, n->body, n->nbody * sizeof *n->body);
+        v.len += n->nbody;
+        v.data[v.len++] = (Token){ T_SEMI, ";", 1, n->end };
+    }
+    memcpy(v.data + v.len, prog.data + 1, (prog.len - 1) * sizeof *prog.data);
+    v.len += prog.len - 1;
+    return v;
+}
+
 bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t n,
                bool strict, Stage upto, Translation *out) {
     *out = (Translation){0};
@@ -25,8 +47,8 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     out->config = config_resolve(a, d, &out->header, sel, feature_table, feature_count);
     out->config.has_backend = backend_find(out->config.machine, NULL) != NULL;
     const Profile *p = out->config.machine;
-    size_t body = out->header.body;
-    TokenVec prog = { out->tokens.data + body, out->tokens.len - body, out->tokens.len - body };
+    TokenVec prog = splice(a, out->tokens, out->header.body, &out->config);
+    out->program = prog;
     if (!config_has(&out->config, "строки"))
         for (size_t i = 0; i < prog.len; i++)
             if (prog.data[i].kind == T_STRING)

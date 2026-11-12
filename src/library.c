@@ -117,3 +117,10 @@ char *library_read(Arena *a, const char *path, size_t *n, const char **why) {
     }
     return s;
 }
+
+bool file_key(const char *path, FileKey *k) {
+    struct stat st;
+    if (stat(path, &st) != 0) return false;
+    *k = (FileKey){ (uint64_t)st.st_dev, (uint64_t)st.st_ino };
+    return true;
+}
