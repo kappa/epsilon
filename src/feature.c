@@ -3,9 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
-/* C has no empty initialiser: the one row is a placeholder, not a feature. */
-const Feature feature_table[1] = { { NULL, 0, FK_EXTENSION } };
-const size_t feature_count = 0;
+const Feature feature_table[] = { { "строки", 1, FK_EXTENSION } };
+const size_t feature_count = sizeof feature_table / sizeof feature_table[0];
 
 static const char LANGUAGE[] = "Эпсилон";
 enum { LANGUAGE_VERSION = 1972 };
@@ -126,6 +125,12 @@ Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
     for (size_t i = 0; i < n; i++) c.features[i] = m[i].f;
     c.nfeatures = n;
     return c;
+}
+
+bool config_has(const Config *c, const char *name) {
+    for (size_t i = 0; i < c->nfeatures; i++)
+        if (strcmp(c->features[i]->name, name) == 0) return true;
+    return false;
 }
 
 const char *feature_id(Arena *a, const Feature *f) {

@@ -11,7 +11,7 @@
 
 typedef enum { FK_EXTENSION, FK_SERVICE, FK_LIBRARY } FeatureKind;
 typedef struct { const char *name; unsigned version; FeatureKind kind; } Feature;
-extern const Feature feature_table[]; extern const size_t feature_count;   /* empty in this plan */
+extern const Feature feature_table[]; extern const size_t feature_count;
 
 typedef struct { Id machine; bool has_machine; Id *needs; size_t nneeds; } Selection;   /* from the command line; locs are zero */
 typedef struct {
@@ -20,6 +20,8 @@ typedef struct {
     bool has_backend;                                     /* set by translate(), not by config_resolve */
     const Feature **features; size_t nfeatures;           /* in the order first named: header, then command line */
 } Config;
+
+bool config_has(const Config *, const char *name);
 
 /* "name-version", in the arena. */
 const char *feature_id(Arena *, const Feature *);

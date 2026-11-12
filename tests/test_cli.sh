@@ -122,9 +122,13 @@ printf 'машина М220; начало x:=; стоп конец*\n' > "$tmp/ba
 expect print-config-bad-body 0 --print-config "$tmp/badbody.eps" &&
     line_is print-config-bad-body 2 'machine: М220-1'
 
-# Once строки is a real feature, this case needs two other unknown names.
-expect two-unknown-needs 1 check --need строки --need Котунь "$sum" &&
-    has two-unknown-needs err "'строки'"
+expect two-unknown-needs 1 check --need Котунь --need Нигде "$sum" &&
+    has two-unknown-needs err "'Котунь'"
+
+printf 'нужно строки; начало x:="да"; стоп конец*\n' > "$tmp/strings.eps"
+expect print-config-strings 0 --print-config "$tmp/strings.eps" &&
+    line_is print-config-strings 3 'extensions: строки-1'
+expect check-strings 0 check "$tmp/strings.eps"
 
 printf 'машина М220;' > "$tmp/no-begin.eps"
 expect print-config-no-begin 1 --print-config "$tmp/no-begin.eps" &&

@@ -99,6 +99,19 @@ TEST(storage_order) {
         CHECK(sema_lookup(t.sema, names[i]) && sema_lookup(t.sema, names[i])->storage == i);
     arena_free(a);
 }
+TEST(strings) {
+    #define SS(body) t_err("нужно строки; начало " body " конец*", "ФЭСМ", STAGE_SEMA)
+    CHECK(SS("x:=\"да\"; y:=\"а\"+1; z:=\"а\"←3; стоп") == E_OK);
+    CHECK(SS("замкнутая процедура П(а); начало конец; П(\"да\"); стоп") == E_OK);
+    CHECK(SS("(1, \"а\", 0, r); стоп") == E_OK);
+    CHECK(SS("x:=↑\"а\"; стоп") == E_KIND);
+    CHECK(SS("(1, 65, 0, \"а\"); стоп") == E_KIND);
+    CHECK(SS("(1, 65, \"а\", r); стоп") == P_MACHINE_COMMAND);
+    CHECK(SS("код 'к'=101; x:='к'; стоп") == E_OK);                       /* single quotes unaffected */
+    CHECK(t_err("начало x:=\"да\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_CHAR);
+    CHECK(t_err("начало x:=\"да; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_UNTERMINATED_QUOTE);
+    #undef SS
+}
 TEST(command_storage_order) {
     Arena *a = arena_new(); Diag d = {0}; Translation t;
     const char *src = "начало (1, p, 0, q); стоп конец*";
@@ -122,5 +135,6 @@ int main(void) {
     RUN(confusable_warning);
     RUN(storage_order);
     RUN(command_storage_order);
+    RUN(strings);
     return t_summary();
 }

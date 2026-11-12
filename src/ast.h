@@ -14,8 +14,8 @@
    whole from tokens, so they keep their expansion index. */
 typedef struct { bool is_num; uint64_t num; const char *name; SrcLoc loc; } Atom;
 typedef struct { Atom a, b; TokKind op; } IndexExpr;            /* op: T_EOF (a only), T_PLUS, T_MINUS */
-typedef enum { PR_NUM, PR_CODE, PR_REF } PrimKind;
-typedef struct { PrimKind kind; uint64_t num; const char *name;  /* PR_CODE: code-name key */
+typedef enum { PR_NUM, PR_CODE, PR_REF, PR_STRING } PrimKind;
+typedef struct { PrimKind kind; uint64_t num; const char *name;  /* PR_CODE: code-name key; PR_STRING: num indexes Program.strings */
                  int nidx; IndexExpr idx[2]; SrcLoc loc; } Primary;
 typedef enum { EX_PRIM, EX_BIN, EX_SHIFT, EX_ADDR } ExprKind;
 typedef struct { ExprKind kind; TokKind op; Primary a, b; uint64_t count; } Expr;  /* EX_BIN: a op b; EX_SHIFT: a op count; EX_ADDR: a */
@@ -37,7 +37,10 @@ struct Stmt {
     Primary *args; size_t nargs;             /* ST_CALL; ST_MACHINE (defined set): a1, a2, a3 */
     TokenVec raw;                            /* ST_MACHINE (no defined set): tokens between the parentheses, no T_EOF */
 };
-typedef struct { StmtVec stmts; SrcLoc end_loc; } Program;   /* end_loc: the final `конец` */
+typedef struct {
+    StmtVec stmts; SrcLoc end_loc;                       /* end_loc: the final `конец` */
+    struct { const char **data; size_t len, cap; } strings;   /* raw UTF-8 text of each string, in parse order */
+} Program;
 
 /* LS App. A. Fails through diag_fail; strict rejects `*` as `×`. */
 Program *parse(Arena *, Diag *, const Profile *, TokenVec, bool strict);

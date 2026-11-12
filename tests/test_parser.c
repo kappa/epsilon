@@ -7,6 +7,7 @@
 #include "translate.h"
 
 #define P(body) "начало " body " конец*"
+#define PS(body) "нужно строки; начало " body " конец*"
 
 TEST(example_7_12) {
     Program *p = t_parse("начало i:=0; s:=0; М1: i:=i+1; s:=s+i; i<10? да М1; стоп конец*");
@@ -102,6 +103,17 @@ static char *nested_closed(int n) {
     sprintf(w, "; стоп конец*");
     return src;
 }
+TEST(strings) {
+    Program *p = t_parse(PS("x:=\"да\"; П(\"\", 5, \"да\"); (1, \"а\", 0, r); \"а\"=x? да М; М: стоп"));
+    CHECK(p->strings.len == 5);
+    CHECK_STR(p->strings.data[0], "да"); CHECK_STR(p->strings.data[1], ""); CHECK_STR(p->strings.data[4], "а");
+    CHECK(p->stmts.data[0].expr.a.kind == PR_STRING && p->stmts.data[0].expr.a.num == 0);
+    CHECK(p->stmts.data[1].args[2].kind == PR_STRING && p->stmts.data[1].args[2].num == 2);
+    CHECK(t_err(PS("\"а\":=1"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err(PS("список A[4×9]; x:=A[\"а\"]"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err(PS("список A[\"а\"×9]"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err(PS("x:=y←\"а\""), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+}
 TEST(closed_nesting_limit) {
     char *ok = nested_closed(256), *deep = nested_closed(300);
     CHECK(t_err(ok, "ФЭСМ", STAGE_SEMA) == E_OK);
@@ -124,5 +136,6 @@ int main(void) {
     RUN(closed_formals_are_value_names);
     RUN(star_alias);
     RUN(closed_nesting_limit);
+    RUN(strings);
     return t_summary();
 }

@@ -1,5 +1,6 @@
 #include "lower.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -46,6 +47,10 @@ static Operand atom_operand(const Lowerer *l, const Atom *x) {
 }
 
 static Operand operand(const Lowerer *l, const Primary *x) {
+    if (x->kind == PR_STRING) {
+        fputs("epsilon: lower: internal error: string operands are not lowered yet\n", stderr);
+        abort();
+    }
     if (x->kind == PR_NUM) return imm(x->num);
     if (x->kind == PR_CODE) return imm(sema_code(l->s, x->name)->set.lo);   /* simple: lo is the value */
     const Symbol *s = sym(l, x->name);

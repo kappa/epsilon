@@ -113,7 +113,6 @@ TEST(conflicts) {
     CHECK(rs("машина ФЭСМ; начало", "М220", NULL) == E_FEATURE_CONFLICT && D.loc.line == 1 && D.loc.col == 8);
     CHECK(rs("нужно Катунь-2; начало", NULL, "Катунь-3") == E_FEATURE_UNKNOWN);          /* 3 does not exist */
     CHECK(rs("нужно строки-1; начало", NULL, "строки-2") == E_FEATURE_CONFLICT && D.loc.line == 1 && D.loc.col == 7);
-    CHECK(rs("начало", NULL, NULL) == E_OK && feature_count == 0);
 }
 
 TEST(through_translate) {
@@ -123,8 +122,15 @@ TEST(through_translate) {
     CHECK(t_err("машина М220; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_CONFLICT);
     CHECK(t_err("стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX);                    /* no начало: not a header error */
     CHECK(t_err("описание \"x\"; начало x:=\"а\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_CHAR && t_loc().col == 25);
-    CHECK(t_err("нужно строки; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_UNKNOWN);
+    CHECK(t_err("нужно Котунь; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_UNKNOWN);
     CHECK(t_err("машина ФЭСМ; начало стоп конец*", "ФЭСМ", STAGE_HEADER) == E_OK);
+}
+TEST(strings_feature) {
+    CHECK(feature_count == 1 && strcmp(feature_table[0].name, "строки") == 0);
+    CHECK(t_err("нужно строки; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK);
+    CHECK(t_err("нужно строки-1; начало стоп конец*", "М220", STAGE_SEMA) == E_OK);
+    CHECK(t_err("нужно строки-2; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_UNKNOWN);
+    CHECK(t_err("нужно Строки; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_UNKNOWN && strstr(t_msg(), "did you mean 'строки'"));
 }
 TEST(no_begin_no_header) {
     CHECK(t_err("описание \"а\";", NULL, STAGE_HEADER) == E_SYNTAX && t_loc().col == 1 && strstr(t_msg(), "expected 'начало'"));
@@ -153,6 +159,7 @@ int main(void) {
     RUN(hint);
     RUN(conflicts);
     RUN(through_translate);
+    RUN(strings_feature);
     RUN(no_begin_no_header);
     RUN(machine_from_header_only);
     RUN(error_location_counts_header_lines);

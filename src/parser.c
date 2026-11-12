@@ -11,6 +11,7 @@ typedef struct {
     TokenVec toks; size_t i;          /* toks.data[i] is the current token; never moves past T_EOF */
     uint64_t max;                     /* largest word value */
     unsigned closed_depth;            /* closed-procedure descriptions currently open */
+    Program *prog;
 } Parser;
 
 static Token *cur(Parser *p) { return &p->toks.data[p->i]; }
@@ -77,7 +78,7 @@ static IndexExpr parse_index(Parser *p) {
     return x;
 }
 
-static bool starts_primary(TokKind k) { return k == T_NUMBER || k == T_QUOTED || k == T_NAME; }
+static bool starts_primary(TokKind k) { return k == T_NUMBER || k == T_QUOTED || k == T_NAME || k == T_STRING; }
 
 static Primary parse_primary(Parser *p) {
     Token *t = cur(p);
@@ -85,6 +86,12 @@ static Primary parse_primary(Parser *p) {
     if (!starts_primary(t->kind)) syntax(p, "a number, code name or value name");
     next(p);
     if (t->kind == T_NUMBER) { x.kind = PR_NUM; x.num = number(p, t); return x; }
+    if (t->kind == T_STRING) {
+        x.kind = PR_STRING;
+        x.num = p->prog->strings.len;
+        VEC_PUSH(p->a, p->prog->strings, t->text);
+        return x;
+    }
     x.kind = t->kind == T_QUOTED ? PR_CODE : PR_REF;
     x.name = key(p, t);
     if (x.kind == PR_REF && accept(p, T_LBRACK)) {
@@ -437,9 +444,9 @@ static void parse_list(Parser *p, StmtVec *out) {
 }
 
 Program *parse(Arena *a, Diag *d, const Profile *pr, TokenVec toks, bool strict) {
-    Parser p = { a, d, pr, strict, toks, 0,
-                 pr->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << pr->word_bits) - 1, 0 };
     Program *prog = arena_alloc(a, sizeof *prog);
+    Parser p = { a, d, pr, strict, toks, 0,
+                 pr->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << pr->word_bits) - 1, 0, prog };
     expect(&p, T_BEGIN, "'начало'");
     parse_list(&p, &prog->stmts);
     prog->end_loc = expect(&p, T_END, "';' or 'конец'")->loc;
