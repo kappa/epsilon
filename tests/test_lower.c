@@ -111,6 +111,17 @@ TEST(stored_texts_after_temporaries) {
     CHECK(p->static_cells == 4 && p->ndata == 2);                  /* а, б, two temporaries */
     CHECK(p->instrs[2].op == I_MOVE && p->instrs[2].a.kind == OPD_IMM && p->instrs[2].a.v == 5);
 }
+TEST(stored_texts_after_nested_temporaries) {
+    IrProgram *p = LS("замкнутая процедура R(б,в,г,е); начало конец; "
+                      "замкнутая процедура П(а); начало замкнутая процедура Q(о); начало R(1,2,3,4) конец; Q(а) конец; "
+                      "x:=\"я\"; П(x); стоп");
+    CHECK(p->static_cells == 11 && p->ndata == 2);                 /* seven names, four temporaries */
+    CHECK(p->instrs[17].op == I_MOVE && p->instrs[17].a.kind == OPD_IMM && p->instrs[17].a.v == 12);
+}
+TEST(stored_text_outside_bmp) {
+    IrProgram *p = LS("x:=\"\U0001F600\"; стоп");
+    CHECK(p->ndata == 2 && p->data[0] == 1 && p->data[1] == 128512);
+}
 TEST(no_strings_no_data) { CHECK(L("x:=1; стоп")->ndata == 0); }
 TEST(check_only_profile) { CHECK(t_err(P("стоп"), "М220", STAGE_LOWER) == P_NO_BACKEND); }
 
@@ -127,6 +138,8 @@ int main(void) {
     RUN(check_only_profile);
     RUN(stored_texts);
     RUN(stored_texts_after_temporaries);
+    RUN(stored_texts_after_nested_temporaries);
+    RUN(stored_text_outside_bmp);
     RUN(no_strings_no_data);
     return t_summary();
 }

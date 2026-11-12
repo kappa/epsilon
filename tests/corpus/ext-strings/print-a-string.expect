@@ -1,0 +1,4 @@
+source: docs/strings.md
+args: run
+exit: 0
+stdout: привет

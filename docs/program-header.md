@@ -1,7 +1,8 @@
 # The program header
 
-**Status: draft 0.2, implemented except `библиотека`, needing a file and
-private `ь` names (step 4); no feature exists yet.** Nothing here is a claim about
+**Status: draft 0.2, implemented except `библиотека`, needing a file,
+private `ь` names and the `Катунь` library (step 4). The one feature that
+exists is the extension `строки` (`docs/strings.md`).** Nothing here is a claim about
 historical EPSILON. "LS" is `EPSILON-Language-Specification-v0.1.md` and "PE"
 is `EPSILON-Profiles-and-Extensions-v0.1.md`.
 

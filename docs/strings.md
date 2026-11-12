@@ -1,6 +1,6 @@
 # Strings: the `строки` extension
 
-**Status: draft 0.1 of `строки-1`, not implemented.** A language extension in
+**Status: 0.1 of `строки-1`, implemented.** A language extension in
 the sense of PE §1.3. Nothing here is a claim about historical EPSILON.
 
 A file that selects the extension in its header may write text between double

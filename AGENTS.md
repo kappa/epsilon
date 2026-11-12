@@ -70,17 +70,25 @@ Done (PE §8 steps 1–2):
 - The program header (`docs/program-header.md`): `язык`, `машина`,
   `описание`/`описания`, `нужно`; ids with an optional `-number` version;
   `--machine`, `--need`, `--print-config [FILE]`. Double-quoted strings are
-  tokens, allowed only in the header.
-- CLI, conformance corpus (52 programs), docs.
+  tokens, allowed in the header and, with `строки`, in the program text.
+- The extension `строки-1` (`docs/strings.md`), the one row of
+  `feature_table`, accepted on every machine. A string is an operand whose
+  value is the address of its stored text: `1 + n` cells, the length and then
+  one code point per cell. Lowering puts all texts in `IrProgram.data`
+  (`ndata` cells), placed after the call temporaries and before the heap, and
+  replaces each string by the immediate address of its text; the VM fills
+  them in before the first instruction.
+- CLI, conformance corpus (61 programs), docs.
 
 Not started:
 
-- Any extension, service or library. `feature_table` is empty, so every
-  `нужно` and `--need` fails with `E_FEATURE_UNKNOWN`.
+- Any other extension, any service or library. Every `нужно` and `--need`
+  other than `строки` fails with `E_FEATURE_UNKNOWN`.
 - From the header document: the entry `библиотека`, needing a file,
-  `--library-path`, private `ь` names.
-- The `строки` extension and the `Катунь` library (`docs/strings.md`,
-  `docs/katun.md`; plans under `docs/superpowers/plans/`).
+  `--library-path`, private `ь` names, and the rule that an extension applies
+  only to the file whose header names it (there is only ever one file).
+- The `Катунь` library (`docs/katun.md`; plan under
+  `docs/superpowers/plans/`).
 - Input. A program's output is the printer command and `--dump`.
 - Planned next, in no fixed order: `aoc-io`, `signed-integers`, a hash-map
   library, an allocator, floating point, further backends (JavaScript, LLVM).
@@ -207,6 +215,13 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
   and version, and `backend_find(machine, name)` matches both. A new version
   of a machine has no backend until one is registered for it. "Check-only"
   just means no backend is registered; `Config.has_backend` records it.
+- **Each string is its own text.** Equal strings are not merged, and an
+  open procedure that copies a string makes a new one at each place it
+  lands. `"я" = "я"` compares two different addresses.
+- **Stored texts are writable memory.** They are ordinary defined cells, so
+  a program may change them through a list; executing the statement again
+  does not restore or recreate the text. `--memory` must hold them as well as
+  the static cells, else `R_OUT_OF_MEMORY` before the first instruction.
 - **Nothing in a header is skipped.** An unknown entry, name or version is a
   translation error. A name from a flag has no position and is reported as
   `command line: error[…]`.
@@ -243,7 +258,7 @@ Real, small, deliberately left:
 - **A backend:** implement `Backend.run` and add it, with its machine and
   version, to the `backends` table in `src/backend.c`. Follow "What a ФЭСМ
   backend must provide" in `docs/fesm.md`.
-- **An extension (PE §3):** none exists. Selection already works (`нужно`,
-  `--need`, `config_resolve`); the first extension adds its row to
-  `feature_table` and its own behaviour. `--print-config` already lists every
-  selected feature by kind, so it needs no change.
+- **An extension (PE §3):** a row in `feature_table`, as `строки` has, and
+  the behaviour it enables, tested on whether the configuration selects it.
+  Selection (`нужно`, `--need`, `config_resolve`) and `--print-config` need
+  no change.

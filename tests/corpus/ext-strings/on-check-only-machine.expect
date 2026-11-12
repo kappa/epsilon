@@ -1,0 +1,3 @@
+source: docs/strings.md
+args: check
+exit: 0

@@ -27,9 +27,9 @@ libraries: (none)
 backend: vm
 ```
 
-No extensions, services or libraries exist yet, so every `нужно` in a header
-and every `--need ID` fails with `E_FEATURE_UNKNOWN`
-(`docs/program-header.md`).
+The one feature that exists is the extension `строки-1` (`docs/strings.md`),
+accepted on every machine. Any other `нужно` in a header and any other
+`--need ID` fails with `E_FEATURE_UNKNOWN` (`docs/program-header.md`).
 
 ## Decisions
 
@@ -42,7 +42,7 @@ and every `--need ID` fails with `E_FEATURE_UNKNOWN`
 | `& ∨ ⊕`, comparisons | Full 45-bit unsigned | |
 | `← →` | Literal count 0…45 (larger is a translation error `E_SHIFT_COUNT`); bits leaving the word are dropped, zeros enter | |
 | Value too wide for a field / list element | Failure | `R_FIELD_OVERFLOW` |
-| Memory | Word-addressed. Address 0 is never valid. Cells 1…S are static: one per scalar, word and list header, in textual order of first appearance (destination before right-hand side), then call temporaries. Heap starts at S+1, bump-allocated, never freed. Default limit 1 048 576 words (`--memory`) | `R_OUT_OF_MEMORY` |
+| Memory | Word-addressed. Address 0 is never valid. Cells 1…S are static: one per scalar, word and list header, in textual order of first appearance (destination before right-hand side), then call temporaries. The stored texts of strings (`строки`, `docs/strings.md`) follow in T cells S+1…S+T, defined from the start and writable. Heap starts at S+T+1, bump-allocated, never freed. Default limit 1 048 576 words (`--memory`) | `R_OUT_OF_MEMORY` |
 | List declaration | Allocates ⌈len / ⌊45/width⌋⌉ fresh cells each execution. Zero cells needed ⇒ header := 0 | |
 | Element / field access | Element number 0 fails; the computed cell must lie in 1…heap top. No per-list bounds check (headers are freely reassignable, LS §2.6) | `R_INDEX_ZERO`, `R_BAD_ADDRESS`, `R_FIELD_INDEX` |
 | Uninitialised storage | Per-bit "defined" mask. A whole-cell write defines all 45 bits; a field or element write defines only its bits. A read narrower than the word (a field, or a list element narrower than 45 bits) fails unless all its bits are defined. A whole-word read (a scalar, word, header, word-list element or 45-bit list element) fails unless at least one bit is defined, and sees undefined bits as zero | `R_UNINIT` |
@@ -162,10 +162,10 @@ LS §3.2–3.3 leave the source encoding implementation-defined. Source files ar
 
 `*` always lexes as `T_STAR`; the parser accepts it as `×` in expressions and list declarations unless strict.
 
-No extension syntax is accepted: no comments, no nested expressions, no
-negative literals, no strings (LS §3.6, App. A item 5; PE §3). A double-quoted
-string lexes as a token so that the header can use one; from `начало` on it is
-`E_BAD_CHAR`.
+No extension syntax is accepted unless a feature selects it: no comments, no
+nested expressions, no negative literals (LS §3.6, App. A item 5; PE §3). A
+double-quoted string lexes as a token so that the header can use one; from
+`начало` on it is `E_BAD_CHAR` unless the configuration selects `строки`.
 
 ## Diagnostics and exit codes
 
@@ -218,8 +218,9 @@ Using any other label as data is `P_LABEL_AS_DATA` on every machine.
 A backend for ФЭСМ-2 runs the IR of `docs/ir.md` and gives the results and
 failures of this document. It must provide:
 
-- Word memory addressed from 1, with `static_cells` cells present at start and
-  a growable heap above them, limited by `--memory`.
+- Word memory addressed from 1, with `static_cells` cells present at start,
+  then the `ndata` cells of `data`, defined, and a growable heap above them,
+  limited by `--memory`.
 - Per-bit definedness, or an equivalent that gives the same `R_UNINIT` results.
 - The operand locating order and the failure codes of `docs/ir.md`.
 - The return stack with procedure identity per frame and the abandoning rule

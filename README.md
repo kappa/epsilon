@@ -84,7 +84,7 @@ epsilon tokens [--expanded] [options] FILE    one token per line: LINE:COL KIND 
 epsilon --print-config [options] [FILE]    print the configuration, with FILE's header if given
 
 --machine ID        default ФЭСМ; also М220, БЭСМ6, Минск22
---need ID           as if the header said нужно ID; always fails: no feature exists yet
+--need ID           as if the header said нужно ID; the one feature is строки
 --strict-1972       reject ASCII aliases and any header
 --backend NAME      default: the machine's; vm for ФЭСМ
 --dump A,B,…        (run) after стоп print NAME=decimal per line, in the given order; undefined cell prints NAME=<undefined>
@@ -143,16 +143,45 @@ $ ./build/epsilon check --machine М220 sum.eps
 sum.eps:2:8: error[E_FEATURE_CONFLICT]: the header selects machine 'ФЭСМ', the command line 'М220'
 ```
 
-No feature exists yet, so a program cannot need one: every `нужно` fails.
+`нужно` selects features. The one that exists is the extension `строки`
+([docs/strings.md](docs/strings.md)): it lets the program text contain
+double-quoted strings. A string's value is the address of its stored text:
+one cell holding the length, then one cell per character holding its code
+point. Save this as `hello.eps`:
 
-```sh
-$ printf 'нужно строки;\nначало стоп конец*\n' > need.eps
-$ ./build/epsilon check need.eps
-need.eps:1:7: error[E_FEATURE_UNKNOWN]: unknown feature 'строки'
+```epsilon
+нужно строки;
+начало
+    список S[0×45];
+    S:="привет";
+    n:=S[1];
+    i:=1;
+Ц:  i:=i+1;
+    (1, S[i], 0, r);
+    i≤n? да Ц;
+    (1, 10, 0, r);
+    стоп
+конец*
 ```
 
-The entry `библиотека`, needing a file, `--library-path` and private `ь`
-names are described in the header document but not yet implemented.
+```sh
+$ ./build/epsilon run hello.eps
+привет
+```
+
+Assigning the string to the list header `S` makes `S[1]` the length and
+`S[2]`… the characters. Without `нужно строки` (or `--need строки`) a
+double quote after `начало` is an error:
+
+```sh
+$ sed 1d hello.eps > nohdr.eps
+$ ./build/epsilon check nohdr.eps
+nohdr.eps:3:8: error[E_BAD_CHAR]: the character '"' is not an EPSILON symbol
+```
+
+Any other name after `нужно` is `E_FEATURE_UNKNOWN`. The entry
+`библиотека`, needing a file, `--library-path`, private `ь` names and the
+`Катунь` library are described in the documents but not yet implemented.
 
 ## Documents
 
@@ -167,5 +196,6 @@ All documents are listed in [docs/README.md](docs/README.md). The main ones:
 - [The ФЭСМ-2 machine](docs/fesm.md): word size, arithmetic range, memory,
   machine commands, failure codes and source encoding of this implementation,
   and what a ФЭСМ backend must provide
+- [Strings](docs/strings.md): the `строки` extension and stored texts
 - [The intermediate representation](docs/ir.md): what `epsilon ir` prints and
   the instructions a backend must implement

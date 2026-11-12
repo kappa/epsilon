@@ -72,7 +72,8 @@ Memory is an array of words addressed from 1. Address 0 is never valid.
 |---|---|
 | 1 … N | Named storage, one cell per scalar, word, list header and closed-procedure formal, in textual order of first appearance (destination before right-hand side). N = `nsyms` |
 | N+1 … `static_cells` | Call temporaries, as many as the largest number of actuals in any closed call with two or more actuals |
-| `static_cells`+1 … | Heap. Bump-allocated by `alloc`, never freed |
+| `static_cells`+1 … `static_cells`+`ndata` | Stored texts, the contents of `data`, defined before the first instruction and writable |
+| `static_cells`+`ndata`+1 … | Heap. Bump-allocated by `alloc`, never freed |
 
 A list header is an ordinary cell holding the address of the list's first
 heap cell (or 0 for a list that needed no cells). Headers can be read,
@@ -97,10 +98,11 @@ Each cell also carries a mask of the bits that have been written; see
 | `syms`, `nsyms` | Named storage in address order: `syms[i].addr == i+1` |
 | `procs`, `nprocs` | Body range of each closed procedure, in ascending `entry` order |
 | `static_cells` | Number of static cells (named storage plus call temporaries) |
+| `data`, `ndata` | The stored texts of all strings, laid out from cell `static_cells`+1, in the order the strings occur in the program after expansion. Empty without strings |
 | `exps`, `nexps` | Open-procedure expansion table, indexed by `loc.exp`, for "expanded from" notes on runtime failures. The VM backend currently takes these from the `Diag` instead |
 
-`epsilon ir` prints only `instrs`. Layouts, code sets, symbols and procedure
-ranges are not shown.
+`epsilon ir` prints only `instrs`. Layouts, code sets, stored texts, symbols
+and procedure ranges are not shown.
 
 ### Layout
 
@@ -291,6 +293,7 @@ Each executed instruction is one step for `--max-steps` (`R_STEP_LIMIT`).
 | closed-procedure description | `jump` over the body, the body, `ret` |
 | closed call | `move`s into the formals, then `call` |
 | raw machine command, on a machine with a defined set | `cmd` |
+| string `"…"` (with `строки`), as an operand | the immediate address of its stored text, `#A`; its text goes into `data` |
 
 A list declaration is an executable instruction at the place where it is
 written. Declarations of words, constants and codes emit nothing.
@@ -318,6 +321,30 @@ outside the set.
 ```
 
 Cells: `x`=1, `r`=2. On ФЭСМ-2 this prints `A` and sets `r` to 0.
+
+### String
+
+```
+нужно строки;
+начало
+    x:="да";
+    y:="";
+    стоп
+конец*
+```
+
+```
+0000 move @1 <- #3
+0001 move @2 <- #6
+0002 stop
+0003 trap R_FELL_OFF_END
+```
+
+Cells: `x`=1, `y`=2, so `static_cells` is 2. `data` holds 2, 1076, 1072
+(the text of `"да"`, cells 3…5) and 0 (the text of `""`, cell 6), and the
+heap starts at cell 7. In the listing a string is only its address: the
+characters are not shown. Each string has its own text, so two equal
+strings are two different immediates.
 
 ### Storage operands
 

@@ -1,0 +1,5 @@
+source: docs/strings.md
+args: run --dump n,c
+exit: 0
+stdout: n=2
+stdout: c=1076

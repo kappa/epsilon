@@ -1,0 +1,4 @@
+source: docs/strings.md
+args: run --dump d
+exit: 0
+stdout: d=2
