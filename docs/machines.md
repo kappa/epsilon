@@ -1,0 +1,248 @@
+# Machines
+
+**Status: draft 0.1, not implemented.** This document defines what a machine
+is and how backends relate to machines. Where it describes the present
+translator it says so. "LS" is `EPSILON-Language-Specification-v0.1.md` and
+"PE" is `EPSILON-Profiles-and-Extensions-v0.1.md`.
+
+## What a machine is
+
+The 1972 manual describes one reference language and several *concrete
+representations*, one per computer (LS §2.1). The language deliberately leaves
+open what only a computer can settle: how wide a word is, how far arithmetic
+reaches, how many characters of a name count, what the machine commands are.
+
+A **machine** is one complete set of answers. It is what PE calls an
+*execution profile*, and what a program selects in its header:
+
+```
+машина 'portable-45';
+```
+
+A machine may be a real historical computer (`m220`, `besm6`, `minsk22`) or
+one defined here (`portable-45`). It has a name and a version, written
+`name@version`.
+
+A program is written for one machine. It is portable to another only if its
+meaning does not depend on anything the two machines answer differently
+(LS §2.1).
+
+## The four parts of a machine
+
+| Part | Answers | Present state |
+|---|---|---|
+| **Rules** | Word size; arithmetic range; how many characters of a name are significant; which language forms are restricted | One row per machine in `src/profile.c` |
+| **Command set** | Which raw machine commands (LS §7.11) exist and what they do | A yes/no flag; no machine defines a command |
+| **Memory representation** | How cells are addressed; how fields and list elements are packed into words | The same for every machine, fixed in the translator |
+| **Execution policy** | What happens in every case the language leaves undefined: overflow, a negative result, an uninitialised read, a bad address, exhausted memory | Fixed in the VM; documented in `docs/portable-45.md` |
+
+A machine's document states all four. `docs/portable-45.md` is that document
+for `portable-45`.
+
+### Rules
+
+| | Word bits | Arithmetic bits | Significant characters | Subscript sums | Formals of any kind | Word lists |
+|---|---|---|---|---|---|---|
+| `portable-45` | 45 | 36 | whole name | yes | yes | yes |
+| `m220` | 45 | 36 | 5 | no | no | no |
+| `besm6` | 48 | 40 | 6 | yes | yes | no |
+| `minsk22` | 36 | 36 | 6 | yes | yes | yes |
+
+### Command set
+
+A machine's command set is in one of three states.
+
+| State | Meaning | Machines |
+|---|---|---|
+| **None** | Any machine command is an error | `portable-45@0.1` |
+| **Opaque** | Any command with balanced parentheses is accepted and preserved. Nothing else about it is checked, its meaning is not defined here, and it cannot be executed | `m220`, `besm6`, `minsk22` |
+| **Defined** | A list of commands, each fully specified; any other command is an error | `portable-45@0.2` (proposed) |
+
+In a defined set, each command is specified by:
+
+- **Form.** The operation code and the fields, in order. For each field: what
+  may be written there (a number, a value name, a list element, …) and
+  whether it is an **input**, read before the command acts, or an **output**,
+  written when it completes. For machines defined in this project the form is
+  fixed; see [The four-field form](#the-four-field-form).
+- **Meaning.** What the command does, including the order of its effects.
+- **Results.** What each output field receives. A command that can fail for
+  reasons outside the program's control (a device error, for example) reports
+  that through an output field, so the program can react.
+- **Failures.** The cases that end the program, each with a named runtime
+  code. These are misuses of the command, such as an operand outside its
+  domain, not conditions of the outside world.
+
+Rules that hold for every defined set on a machine defined in this project:
+
+- **Any program may use them.** A command of the selected machine can be
+  written anywhere a statement can, in user programs and library source
+  alike. There is no privileged code.
+- **A command is not data.** A label on a command is a jump target only. On
+  the M-220 such a label names the instruction word, which the program may
+  modify (LS §7.11); that belongs to the historical machines.
+- **Adding, removing or changing a command makes a new version of the
+  machine.**
+
+A command outside the selected machine's set is `P_MACHINE_COMMAND`.
+
+An opaque set checks no shape, not even the four-field M-220 form that
+LS §7.11 documents. This is deliberate and low priority. It is to be revisited
+when a historical machine gets a real backend, for example one producing
+binaries for a BESM-6 emulator: that machine's command set then becomes a
+defined one.
+
+#### The four-field form
+
+Every command of a machine defined in this project has the M-220 shape
+(LS §7.11):
+
+```
+(op, a1, a2, a3)
+```
+
+| Field | Role |
+|---|---|
+| `op` | The operation code, written in octal as on the M-220 |
+| `a1`, `a2` | Inputs. Read in this order before the command acts |
+| `a3` | Output. Written when the command completes |
+
+- A command's specification says which fields it uses and what may be written
+  in each.
+- **An unused field is written `0`.** Anything else there is an error.
+- A command that needs more than two inputs or more than one result passes
+  the rest through memory: a field holds the address of the cells.
+
+The shape is "two operands and a place for the result", which is also the
+shape of the IR's instructions, so a command needs no variable-length field
+list anywhere in the translator.
+
+### Memory representation
+
+Today every machine uses the representation built into the translator:
+
+- memory is an array of words addressed by cell number, from 1;
+- fields and packed list elements are laid out from the high end of the word;
+- a list header holds the cell number of the list's first cell.
+
+Whether this becomes a per-machine choice is an
+[open question](#open-questions).
+
+### Execution policy
+
+The language leaves many cases undefined. A machine's policy says what
+happens in each.
+
+`portable-45`'s policy is that nothing is undefined: every such case is a
+named runtime failure, and nothing is truncated, wrapped or zero-filled. A
+historical machine's policy would be whatever the hardware did. A machine
+bound to a host operating system could not promise as much as `portable-45`
+does.
+
+## Backends
+
+A **backend** executes or translates programs for one machine.
+
+- **Each backend implements exactly one machine**, including its command set,
+  memory representation and execution policy. A backend names its machine and
+  version.
+- **A machine may have several backends.** `portable-45` has the VM today; a
+  JavaScript or LLVM backend for `portable-45` would implement the same
+  machine and must give the same results and the same failures.
+- **A machine with no backend is check-only.** Programs for it can be
+  translated and checked but not run. `m220`, `besm6` and `minsk22` are in
+  this state. There is no separate "runnable" property of a machine.
+- **`--backend NAME`** chooses among the backends of the selected machine. A
+  backend for another machine is an error. Without the option, the machine's
+  default backend is used.
+
+Running a program for a machine with no backend is `P_NO_BACKEND`.
+
+## The IR
+
+The IR (`docs/ir.md`) stays one representation shared by all machines. It
+expresses the language: cells, fields, list elements, assignments, branches,
+closed calls.
+
+**Machine commands pass through the IR generically.** There is one
+instruction for them. It carries the command's operation code and its fields,
+inputs and outputs alike, and it has no meaning in the IR itself: the
+machine's backends give it one. The IR therefore does not change when a
+machine gains a command.
+
+A sketch of the listing form for the command `(1, x, 0, r)`, with `x` in
+cell 5 and `r` in cell 6:
+
+```
+0007 cmd 1 @5 #0 -> @6
+```
+
+Two consequences:
+
+- **The IR document is no longer the whole contract for a backend.** A backend
+  author reads the IR document for the language-level instructions and the
+  machine's document for the command set and the execution policy. The section
+  "What a backend must provide" in `docs/ir.md` is the `portable-45` contract
+  and belongs in `docs/portable-45.md`.
+- **The IR is shared only among machines with the same memory
+  representation.** Lowering computes field shifts and element positions, so
+  the representation is already built into the instructions' operands.
+
+## Machines today
+
+| Machine | Command set | Backends | Status |
+|---|---|---|---|
+| `portable-45@0.1` | none | `vm` | Implemented |
+| `m220@0.1` | opaque | none | Check-only |
+| `besm6@0.1` | opaque | none | Check-only |
+| `minsk22@0.1` | opaque | none | Check-only |
+
+### Proposed: `portable-45@0.2`
+
+`portable-45@0.1` with a defined command set of one command. The operation
+code is provisional.
+
+| Command | Fields | Meaning | Result | Failure |
+|---|---|---|---|---|
+| `(1, x, 0, r)` | `a1` = `x`: a number, a value name or a list element. `a2` unused. `a3` = `r`: a scalar | Sends the character whose Unicode code point is the value of `x` to the output device, encoded as UTF-8 | `r` is 0 if the character was accepted by the device, non-zero otherwise | `x` is not a Unicode scalar value |
+
+This command is the only way anything leaves the machine. The Katun output
+library is to be written in EPSILON on top of it.
+
+## A stress test: a `linux` machine
+
+Not planned. It was used to test whether this model holds: a machine whose
+single command performs any Linux system call, given the call number and its
+arguments.
+
+| Aspect | Outcome |
+|---|---|
+| Selecting it in the header | Fits: `машина 'linux@…'` |
+| One command with profile-defined fields | Fits (LS §7.11) |
+| One generic IR instruction | Fits |
+| Results | Requires output fields. Now part of the model |
+| Memory | Does not fit. A system call takes host addresses of bytes; cell numbers and high-end packing mean nothing to the host. The machine would need its own memory representation |
+| Execution policy | Cannot match `portable-45`. The host writes memory and returns values the translator cannot predict. The machine would have its own, weaker policy |
+| Backend | Would not be the VM. A native backend is the natural one, which is why a backend belongs to one machine |
+
+## What this changes
+
+Nothing is implemented. When it is:
+
+- `src/profile.c`: the `machine_commands` flag becomes a command set (none,
+  opaque, or a table); the `executable` flag goes.
+- `src/backend.[ch]`: a backend records its machine; lookup is by machine and
+  name.
+- `src/ir.h`, `src/lower.c`, `src/vm.c`: one machine-command instruction with
+  input and output operands.
+- `docs/ir.md`: gains that instruction; loses the backend contract.
+- `docs/portable-45.md`: gains "Machine commands" and the backend contract.
+- PE and the CLI say "profile"; this document says "machine". They are the
+  same thing. Renaming `--profile` is not proposed here.
+
+## Open questions
+
+1. **Memory representation per machine.** Should addressing and packing be
+   part of a machine's definition, with the IR and lowering parameterised by
+   them? Not needed until a second machine with a backend exists. Also
+   recorded in PE §9.

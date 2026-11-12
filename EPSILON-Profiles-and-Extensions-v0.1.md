@@ -306,6 +306,7 @@ Suggested build sequence:
 | Hash-map implementation in EPSILON | **Preferred**, fixed-capacity first | AoC library |
 | Global names and non-hygienic macros | **Keep historical behavior by default** | Compiler and macro tests |
 | Input/output external bindings | **Recommended**, API names/encoding TBD | AoC usability |
+| Memory representation as a property of the machine | **Open.** Addressing (cell numbers) and list packing (from the high end of the word) are fixed in the translator today. A machine whose commands exchange memory with a host, such as a hypothetical `linux` machine taking system calls, would need to define its own | A second runnable machine |
 | Feature selection | **Program header** before `начало` (`docs/program-header.md`); one namespace for extensions, services and libraries | Reproducible builds |
 
 A design decision becomes normative only when it is moved from **TBD/proposed** into the relevant versioned profile, extension, service, or library specification and accompanied by tests.
