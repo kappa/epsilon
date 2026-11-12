@@ -2,7 +2,7 @@
 
 `epsilon` is a translator for EPSILON, a 1972 systems language reconstructed
 from its reference manual. It checks source and runs it on a deterministic
-45-bit virtual machine. Pure C11 with libc and POSIX, about 3,500 lines.
+45-bit virtual machine. Pure C11 with libc and POSIX, about 4,000 lines.
 
 ## Read first
 
@@ -11,7 +11,8 @@ from its reference manual. It checks source and runs it on a deterministic
 | `docs/README.md` | The list of all documents, with what each is and whether it is implemented |
 | `docs/EPSILON-Language-Specification-v0.1.md` ("LS") | The language. Binding authority for behaviour |
 | `docs/EPSILON-Profiles-and-Extensions-v0.1.md` ("PE") | Profiles, extensions, the roadmap (§8), conformance corpus layout |
-| `docs/program-header.md` | The header before `начало`: entries, ids, must-understand, the command line |
+| `docs/program-header.md` | The header before `начало`: entries, ids, must-understand, needing a file, private `ь` names, clashes between files, the command line |
+| `docs/katun.md` | The library Katun: the contract `lib/Катунь.eps` implements |
 | `docs/machines.md` | What a machine is: command sets (none, opaque, defined), the four-field command form, backends belong to one machine |
 | `docs/fesm.md` | The machine ФЭСМ-2: every choice this implementation made where LS leaves a gap, with failure codes; its machine commands; what a ФЭСМ backend must provide |
 | `docs/ir.md` | The IR and the instructions a backend must implement |
@@ -52,7 +53,7 @@ clang-tidy has no such check, so remove a `NOLINT` when you touch its line.
 
 ## State
 
-Done (PE §8 steps 1–2):
+Done (PE §8 steps 1–2, and the output half of step 3):
 
 - The core 1972 language: lexer, open-procedure expansion, parser, semantic
   checks, IR, VM.
@@ -68,9 +69,29 @@ Done (PE §8 steps 1–2):
   lowering with `P_NO_BACKEND`. The old ids and the options `--profile` and
   `--extension` are gone, with no aliases.
 - The program header (`docs/program-header.md`): `язык`, `машина`,
-  `описание`/`описания`, `нужно`; ids with an optional `-number` version;
-  `--machine`, `--need`, `--print-config [FILE]`. Double-quoted strings are
-  tokens, allowed in the header and, with `строки`, in the program text.
+  `описание`/`описания`, `библиотека`, `нужно`; ids with an optional
+  `-number` version; `--machine`, `--need`, `--print-config [FILE]`.
+  Double-quoted strings are tokens, allowed in the header and, with `строки`,
+  in the program text.
+- Needed files. A `нужно` name that is not in `feature_table` is the file
+  `NAME.eps`, matched byte for byte, in each `--library-path DIR`, then each
+  directory of `EPSILON_LIB`, then the default directory `EPSILON_LIBDIR`
+  (the Makefile sets it to the absolute path of `lib/`). Each file is lexed
+  and its header read like a program's, its own needs loaded first, and its
+  body spliced in after the program's `начало`; a file is identified by
+  device and inode and included once. `библиотека NAME-N;` is optional, must
+  name its file, and is what `нужно NAME-N` checks. Errors: `E_LIBRARY`
+  (unreadable, wrong `библиотека` name), `E_FEATURE_DEPENDENCY` (cycle,
+  chain over 256), `E_FEATURE_UNKNOWN` with a case hint, `E_FEATURE_CONFLICT`
+  (another machine or language). `--print-config` lists them on `libraries:`.
+- Per-file rules. An extension applies only to the file whose header names
+  it (`строки` is checked per token's file). Names beginning `ь`/`Ь` are
+  private to their file, in every file, of every kind including code names;
+  `--strict-1972` keeps `E_RESERVED_NAME`. Any other name is one name across
+  files, and a clash between files is `E_DUP_NAME` in the file loaded later,
+  citing the other.
+- The library `Катунь-1` (`docs/katun.md`): `lib/Катунь.eps`, written in
+  EPSILON on the printer command. No C code knows its name.
 - The extension `строки-1` (`docs/strings.md`), the one row of
   `feature_table`, accepted on every machine. A string is an operand whose
   value is the address of its stored text: `1 + n` cells, the length and then
@@ -78,18 +99,15 @@ Done (PE §8 steps 1–2):
   (`ndata` cells), placed after the call temporaries and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (61 programs), docs.
+- CLI, conformance corpus (84 programs), docs.
 
 Not started:
 
-- Any other extension, any service or library. Every `нужно` and `--need`
-  other than `строки` fails with `E_FEATURE_UNKNOWN`.
-- From the header document: the entry `библиотека`, needing a file,
-  `--library-path`, private `ь` names, and the rule that an extension applies
-  only to the file whose header names it (there is only ever one file).
-- The `Катунь` library (`docs/katun.md`; plan under
-  `docs/superpowers/plans/`).
-- Input. A program's output is the printer command and `--dump`.
+- Any other extension, any service, any other library. A `нужно` or
+  `--need` name that is neither `строки` nor a file found in the library
+  directories fails with `E_FEATURE_UNKNOWN`.
+- Input. A program's output is the printer command (directly or through
+  Katun) and `--dump`.
 - Planned next, in no fixed order: `aoc-io`, `signed-integers`, a hash-map
   library, an allocator, floating point, further backends (JavaScript, LLVM).
 
@@ -100,10 +118,13 @@ Pipeline, one stage per file, driven by `translate()` in `src/translate.c`:
 ```
 lexer.c → header.c → feature.c → expand.c → parser.c → sema.c → lower.c → backend.c → vm.c
 tokens    Header     Config      tokens     AST        Sema     IrProgram
+                     └ library.c: find and read each needed file, which is lexed and its header read in turn
 ```
 
-The header stage splits the tokens at the first `начало`; later stages see
-only the program tokens and `Config.machine`.
+The header stage splits the tokens at the first `начало`. `config_resolve`
+loads the needed files into `Config.needed`, and `translate()` splices their
+bodies in after the program's `начало`. Later stages see only the spliced
+program tokens, `Config.machine`, and the file of each token's `loc`.
 
 | File | Role |
 |---|---|
@@ -111,7 +132,8 @@ only the program tokens and `Config.machine`.
 | `src/diag.[ch]` | `ErrCode` list, `SrcLoc`, `Diag`, `diag_fail` (longjmp), expansion notes |
 | `src/profile.[ch]` | Machine table (`Profile`): word bits, arithmetic bits, name significance, restrictions, command set; `command_find` |
 | `src/header.[ch]` | Header parser; `id_parse` |
-| `src/feature.[ch]` | `feature_table`; `config_resolve` merges header and command line into a `Config` |
+| `src/feature.[ch]` | `feature_table`; `config_resolve` merges header and command line into a `Config` and loads the needed files (`Needed`, in load order); `library_entry_check` |
+| `src/library.[ch]` | The one file with directory and `stat` calls: `libpath_build` (search order), `library_find` (exact name, case hint), `source_read`/`library_read`, `file_key` (device and inode) |
 | `src/token.h`, `src/lexer.c` | Tokens; Unicode operators and their ASCII aliases |
 | `src/expand.[ch]` | Open procedures, expanded as token text before parsing |
 | `src/ast.h`, `src/parser.c` | AST and recursive-descent parser |
@@ -121,15 +143,18 @@ only the program tokens and `Config.machine`.
 | `src/vm.[ch]` | The ФЭСМ virtual machine |
 | `src/backend.[ch]` | Backend registry, each backend naming one machine and version (`vm` for `ФЭСМ-2` only); `backend_find(machine, name)`; `--dump` output |
 | `src/main.c` | CLI |
+| `lib/Катунь.eps` | The library Katun, in EPSILON. `lib/` is the default library directory of a build |
 
 Tests:
 
 | Path | What |
 |---|---|
 | `tests/test.h`, `tests/harness.c` | Minimal harness: `TEST`, `RUN`, `CHECK`, `CHECK_U64`, `CHECK_STR` |
-| `tests/helpers.[ch]` | `t_err`, `t_sel`, `t_kinds`, `t_expanded`, `t_parse`, `t_run`, `t_run_with`, `t_run_out` (captures printer output), `t_loc`, `t_msg` |
-| `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve` |
-| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`. Group `header` holds the header programs, `ext-strings` the `строки` extension programs; `profile-portable-45` and `profile-m220` keep their old names |
+| `tests/helpers.[ch]` | `t_err`, `t_err_strict`, `t_sel`, `t_libs` (library directories for every later `t_sel`; default none), `t_kinds`, `t_expanded`, `t_parse`, `t_run`, `t_run_with`, `t_run_out` (captures printer output), `t_loc` (includes `file`), `t_msg` |
+| `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
+| `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, exact case, directories named `.eps`) |
+| `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
+| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs; `profile-portable-45` and `profile-m220` keep their old names |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |
 
 A corpus `.expect` file:
@@ -197,9 +222,11 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
 - **Jumping out of a closed procedure abandons the call** (LS §7.8). The VM
   pops return frames using the body ranges in `IrProgram.procs`. Any new
   backend must do the same.
-- **Limits.** Source 16 MB; open-procedure nesting 256; closed-procedure
-  description nesting 256 (`E_NESTING`); 4M tokens copied during expansion
-  (`E_OPEN_SIZE`); call depth 1024; memory 1,048,576 words by default.
+- **Limits.** Source 16 MB, each needed file too; open-procedure nesting
+  256; closed-procedure description nesting 256 (`E_NESTING`); a chain of
+  needed files 256 deep (`E_FEATURE_DEPENDENCY`); 4M tokens copied during
+  expansion (`E_OPEN_SIZE`); call depth 1024; memory 1,048,576 words by
+  default.
 - **Historical machines do not enforce their alphabets**, only the
   restrictions listed in `docs/fesm.md`.
 - **Machines are still `Profile` in the code.** `src/profile.c`,
@@ -225,6 +252,39 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
 - **Nothing in a header is skipped.** An unknown entry, name or version is a
   translation error. A name from a flag has no position and is reported as
   `command line: error[…]`.
+- **A library is just a needed file spliced before the program.** There is
+  no library kind. The bodies of `Config.needed` go in once, in order, right
+  after the program's `начало`, each followed by a `;` located at that file's
+  final `конец`. A needed file's statements therefore run first; one meant to
+  be needed has no `стоп`, so run on its own it falls off the end
+  (`R_FELL_OFF_END`), Katun included.
+- **Every token knows its file.** `SrcLoc.file` indexes `Diag.files`; 0 is
+  the main file. Messages print each location with its own file. `tokens
+  FILE` shows only the main file; `tokens --expanded` shows the spliced
+  program, needed files at their own line:col with no file shown. Tokens
+  copied by an open procedure keep the file of the procedure's description,
+  actuals the file of the call.
+- **Load order is not file numbering.** `Config.needed` is in load order,
+  dependencies first, and that is the splice order. A file's number is given
+  when its loading starts, before its own needs load: if А needs В, А is
+  file 1 and В file 2, but В comes first. Sema ranks files by load order
+  (`load_ranks`), the main file last.
+- **A clash is reported in the file loaded later.** Within one file every
+  check is as before; between files `clash()` in `sema.c` turns a
+  redeclaration or incompatible use into `E_DUP_NAME` at the later file,
+  citing the other. So a program that reuses a library name gets the error at
+  its own line.
+- **Private names are told apart in the key, never in the text.**
+  `name_key` appends `NAME_MARK` (0xFF, never valid UTF-8) and the file
+  number to a `ь` name of a needed file, after the machine's significant-
+  prefix cut. The main file's names carry no mark. Token text, `IrSym.name`,
+  `--dump` and messages show the name as written; `diag` strips marks from
+  messages, and `IrSym.hidden` keeps `--dump` from finding a needed file's
+  private names. `expand.c` compares text, so it checks the file itself.
+- **Paths are escaped in messages, not in the prefix.** A path inside a
+  message passes through `diag_path`, which writes non-UTF-8 bytes as
+  `\xHH`, so a mark can only come from a key; the `PATH:LINE:COL` prefix is
+  printed raw.
 
 ## Known gaps
 
@@ -239,6 +299,15 @@ Real, small, deliberately left:
 - `IrProgram.exps` is filled but the VM backend reads expansions from `Diag`.
 - `R_RETURN_WITHOUT_CALL` is reported at the procedure header, not the `конец`.
 - The corpus runs against the optimised build, not the sanitized one.
+- Only `ь` names have file scope; every other name is global, as in 1972.
+- An extension that acts at run time, not only on how text is read, could not
+  be confined to one file. None exists.
+- A clash between files of two code names, or of two open procedures of the
+  same name, is reported in the later file but cites no other location.
+- `IrProgram` has no table of file names; the VM backend takes them from
+  `Diag`, as it does expansions.
+- `--print-config` does not show the extensions a needed file selects for its
+  own text.
 
 ## Adding things
 
@@ -246,7 +315,7 @@ Real, small, deliberately left:
   `diag.h` if none fits, a unit test, a corpus program.
 - **A machine:** a row in `src/profile.c`; restrictions are checked in
   `sema.c`; document it in `docs/fesm.md`.
-- **A built-in feature** (extension, service or library): a row in
+- **A built-in feature** (extension or service): a row in
   `feature_table` (`src/feature.c`), then the behaviour it enables.
 - **An instruction or operand kind:** `ir.h`, `ir_print`, `lower.c`, `vm.c`,
   `docs/ir.md`, tests in `test_lower.c` and `test_vm*.c`.
@@ -262,3 +331,8 @@ Real, small, deliberately left:
   the behaviour it enables, tested on whether the configuration selects it.
   Selection (`нужно`, `--need`, `config_resolve`) and `--print-config` need
   no change.
+- **A library written in EPSILON:** a file `lib/NAME.eps` with
+  `библиотека NAME-1;` and, if it uses machine commands, `машина`. Public
+  names plain, everything else beginning `ь`; no `стоп`. A contract under
+  `docs/` (as `docs/katun.md`), a corpus group `tests/corpus/lib-NAME/`.
+  No C change: nothing in `src/` names a library.

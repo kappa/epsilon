@@ -1,8 +1,9 @@
 # The program header
 
-**Status: draft 0.2, implemented except `библиотека`, needing a file,
-private `ь` names and the `Катунь` library (step 4). The one feature that
-exists is the extension `строки` (`docs/strings.md`).** Nothing here is a claim about
+**Status: 0.2, implemented.** The one built-in feature is the
+extension `строки` (`docs/strings.md`); any other name is looked for as a
+file, and the one library that comes with the translator is `Катунь`
+(`docs/katun.md`, `lib/Катунь.eps`). Nothing here is a claim about
 historical EPSILON. "LS" is `EPSILON-Language-Specification-v0.1.md` and "PE"
 is `EPSILON-Profiles-and-Extensions-v0.1.md`.
 
@@ -200,8 +201,10 @@ and the command line, then checks it. Each of these is a translation error:
 | An unknown language, machine or feature name | §3 |
 | A known name at a version the translator does not provide | §3 |
 | A library that needs a library which is unknown, or unavailable at the version asked for | §3 |
-| A library written for a machine other than the program's | §3 |
+| A library written for a machine or language other than the program's | §3 |
 | A `библиотека` entry without a version, or whose name is not the file's name | |
+| A needed file that cannot be read, has no `начало` or does not end with `конец*` | |
+| A cycle of needed files, or a chain of them more than 256 deep | |
 | Two selected features that declare a conflict | §3 |
 | A feature that does not support the selected machine | §3 |
 
@@ -241,6 +244,10 @@ An extension that changes behaviour at run time, not only how text is read,
 would be harder to confine to one file. None exists yet; the rule stands, and
 that case is to be worked out when it arises.
 
+The resolved configuration is fixed before the program's first token is
+parsed. Extensions may therefore change how the program text is read, but
+never how the header is.
+
 ## Needing a file
 
 **There is no separate kind of file called a library.** A library is simply a
@@ -254,9 +261,24 @@ in the library directories, in this order:
 1. each `--library-path DIR` on the command line;
 2. each directory in the environment variable `EPSILON_LIB`, separated by
    colons;
-3. the translator's default directory, fixed when it is built.
+3. the translator's default directory, fixed when it is built. `make` sets
+   it to the absolute path of `lib/` in the source tree; `epsilon` with no
+   arguments prints it.
 
-The first file found is the one used.
+The first file found is the one used. Empty entries in `EPSILON_LIB` are
+ignored, and so is a directory that cannot be opened.
+
+- **The match is exact.** A directory entry matches only if it is, byte for
+  byte, `Катунь.eps`, and only if it is a regular file (a symbolic link to one
+  counts). This holds on a file system that ignores case. If nothing matches,
+  the error lists the directories searched; if some directory holds a file
+  whose name differs only by case, it adds "did you mean" with that name.
+- **A file is identified by its device and inode,** not by its path. Two
+  paths to one file, such as a symbolic link and its target, are one file:
+  it is included once.
+- **The path shown** in diagnostics and by `--print-config` is the directory
+  as given, joined with the file name: `--library-path lib` gives
+  `lib/Катунь.eps`.
 
 ### What happens to a needed file
 
@@ -265,11 +287,21 @@ the program's own first statement. So its procedure descriptions become
 available, and its other statements run first, as initialisation.
 
 - Files needed by a needed file are placed before it. A file is included
-  once, however many files need it. A cycle is an error.
-- A needed file is included whole.
+  once, however many files need it. A cycle is an error, and so is needing
+  the main file itself.
+- The order is that of loading: each file's own needs first, then the file,
+  then the next name. If the program needs А and Б and both need В, the
+  order is В, А, Б, and В's statements run once.
+- A chain of files needing files may be at most 256 deep.
+- A needed file is included whole: the tokens between its `начало` and its
+  final `конец*`, followed by a `;` (reported, if ever, at that `конец`). It
+  must have a `начало` and must end with `конец*`.
 - Nothing forbids `стоп` in a needed file, but the program would stop there.
   A file meant to be needed does not stop; translated and run on its own, it
-  therefore ends without `стоп`, which is the ordinary failure for that.
+  therefore ends without `стоп`, which is the ordinary failure for that
+  (`R_FELL_OFF_END`).
+- Every token keeps its file. A diagnostic, at translation or at run time,
+  names the file and the line and column within it.
 
 ### The needed file's header
 
@@ -302,6 +334,10 @@ offered.
 | `нужно` | Extensions for this file's own text; other files this file needs |
 | `описание` | None |
 
+`машина` and `язык` are compared by name and, where the needed file gives
+one, by version: `машина ФЭСМ;` in a needed file agrees with a program on
+`ФЭСМ-2`.
+
 ### Private names
 
 The language has one global namespace (LS §2.3). It also reserves names
@@ -322,13 +358,45 @@ Here that is one rule:
   refers to the private names of the file it was written in.
 - The scope is the file, not the procedure: two procedures in one file share
   their `ь` names, as in 1972.
+- The rule covers every kind of name: scalars, words, lists, labels, closed
+  and open procedures, formals and code names. `'ьк'` in one file and `'ьк'`
+  in another are two codes. An open procedure whose name begins with `ь` can
+  be called only from its own file; from another, the call is to an
+  undeclared procedure.
+- The machine's significant-prefix rule applies within a file as usual. On
+  `М220`, `ьсчётчик` and `ьсчётные` in one file are one name; in two files
+  they are two.
+- `--dump ьн` shows the main file's `ьн`. A needed file's private names
+  cannot be dumped.
 
-Under `--strict-1972`, a name beginning with `ь` remains the error LS §3.5
-makes it.
+Under `--strict-1972`, a value or program name beginning with `ь` remains
+the error LS §3.5 makes it, `E_RESERVED_NAME`. A strict program has no
+header, so it needs no file.
 
-The resolved configuration is fixed before the program's first token is
-parsed. Extensions may therefore change how the program text is read, but
-never how the header is.
+### Names shared between files
+
+Every name that does not begin with `ь` is one name across all the files of
+a program. Using another file's name as what it is is the point: a program
+calls a library's procedure, reads and assigns its scalars.
+
+Any other use is a clash: declaring the name again, of whatever kind; making
+it a label; using another file's procedure or label as a value; naming as a
+closed procedure's formal another file's label or procedure (on `М220`,
+any of its names). A clash between two files is `E_DUP_NAME`, reported in
+the file loaded later. The message cites the position in the other file, or
+the call of the open procedure whose expansion put the name there; a clash
+of two code names or of two open procedures of the same name cites none.
+The main file is always loaded last, so a program that reuses a library's
+name gets the error at its own line:
+
+```
+$ ./build/epsilon check --library-path lib clash.eps
+clash.eps:3:11: error[E_DUP_NAME]: 'СВ' clashes with the scalar 'СВ' at lib/Катунь.eps:5:35
+```
+
+where `clash.eps` declares `слово СВ[3:6];` after `нужно Катунь;`. Between
+two needed files, the one later in the loading order above gets the error.
+Within one file, every check is as without needed files.
 
 ## Command line
 
@@ -336,11 +404,32 @@ never how the header is.
 |---|---|
 | `--machine ID` | Selects the machine. Replaces the former `--profile` option |
 | `--need ID` | Adds a feature, of any kind, as if the program's header named it. Replaces the former `--extension` option |
-| `--library-path DIR` | Adds a directory searched for library files, before those of `EPSILON_LIB` and the default one |
+| `--library-path DIR` | Adds a directory searched for needed files, before those of `EPSILON_LIB` and the default one. May be repeated |
 | `--strict-1972` | Rejects any non-empty header, and cannot be combined with `--need` |
-| `--print-config FILE` | Prints the resolved configuration for that file |
+| `--print-config FILE` | Prints the resolved configuration for that file, after loading the files it needs |
 
-Ids on the command line are written as in a header: `--need Катунь-1`.
+Ids on the command line are written as in a header: `--need Катунь-1`. A
+file named by `--need` is needed by the program, as if its header said so.
+
+`--print-config` lists the needed files on its `libraries:` line, in loading
+order, each with the version from its `библиотека` entry if it has one, the
+path it was found at, and, for a file the program did not name itself, the
+file that needed it first. For the program `dia.eps`, `нужно А, Б;`, where
+`А.eps` has no `библиотека` entry and needs `В`, `В.eps` is
+`библиотека В-3` and `Б.eps` is `библиотека Б-1`:
+
+```
+$ ./build/epsilon --print-config --library-path tests/lib/c dia.eps
+language: Эпсилон-1972
+machine: ФЭСМ-2 (default)
+extensions: (none)
+services: (none)
+libraries: В-3 (tests/lib/c/В.eps; needed by А), А (tests/lib/c/А.eps), Б-1 (tests/lib/c/Б.eps)
+backend: vm
+```
+
+The `extensions:` line is the main file's; the extensions a needed file
+selects for its own text are not listed.
 
 Options and header are merged:
 
@@ -357,19 +446,24 @@ Options and header are merged:
 
 Header errors are reported like any other, at the line and column of the
 offending token; lines are counted from the top of the file, header included.
-
-Proposed codes (names are provisional):
+An error in a needed file's header is reported in that file. An error about
+finding or accepting a needed file is reported at the id that names it.
+Paths inside a message write each byte that is not valid UTF-8 as `\xHH`;
+the `PATH:LINE:COL` prefix shows the path as given.
 
 | Code | When |
 |---|---|
-| `E_HEADER_SYNTAX` | Malformed entry or id, unexpected token, missing `;` |
+| `E_HEADER_SYNTAX` | Malformed entry or id, unexpected token, missing `;`; a `библиотека` id without a version |
 | `E_HEADER_UNKNOWN` | Unknown entry word, or items the entry does not accept |
-| `E_HEADER_DUP` | `язык` or `машина` repeated; a feature named twice |
+| `E_HEADER_DUP` | `язык`, `машина` or `библиотека` repeated; a feature named twice |
 | `E_HEADER_ORDER` | `язык` is not the first entry |
 | `E_HEADER_IN_STRICT` | A header under `--strict-1972` |
-| `E_FEATURE_UNKNOWN` | Unknown name, or unknown version of a known name |
-| `E_FEATURE_DEPENDENCY` | A library needed by a selected library is unknown or unavailable |
-| `E_FEATURE_CONFLICT` | Conflicting features, a machine a feature does not support, or header and command line disagree |
+| `E_FEATURE_UNKNOWN` | Unknown name: not built in, and no file of that name (the message lists the directories searched). Unknown version of a known name; a needed file whose `библиотека` entry has another version, or that has none when a version is asked for |
+| `E_FEATURE_DEPENDENCY` | A file needed by a needed file cannot be found; a cycle of needed files, or needing the main file; a chain more than 256 deep |
+| `E_FEATURE_CONFLICT` | Conflicting features, a machine a feature does not support, or header and command line disagree; a needed file written for another machine or language |
+| `E_LIBRARY` | A `библиотека` entry whose name is not the file's; a needed file that cannot be read, or larger than the source limit |
+| `E_SYNTAX` | A needed file with no `начало`, or not ending with `конец*` |
+| `E_DUP_NAME` | A clash between files ([Names shared between files](#names-shared-between-files)) |
 
 ## Compatibility
 
@@ -431,8 +525,6 @@ Each of these is an error:
 | Names beginning `ь` | Private to their file, in every file |
 | Scope of a header | Its own file. Extensions never travel between files; libraries needed by a library are loaded for it |
 | Separate entries per kind of dependency | No. One entry, `нужно`, and one namespace for extensions, services and libraries |
-
-## Open questions
-
-1. **Records.** How the resolved configuration is carried into the IR and
-   printed by `--print-config` is left to the implementation design.
+| Records of the configuration | `--print-config` prints it, needed files included. The IR records the machine and the main file's built-in features (`docs/ir.md`) |
+| A clash between files | `E_DUP_NAME` in the file loaded later, citing the other |
+| How deep files may need files | 256 levels, like the other nesting limits |

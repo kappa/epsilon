@@ -17,20 +17,31 @@ make test       # sanitized unit tests (needs clang) and the conformance corpus
 Save this as `sum.eps` (UTF-8):
 
 ```epsilon
+нужно Катунь, строки;
 начало
     i:=0;
     s:=0;
 М1: i:=i+1;
     s:=s+i;
     i<10? да М1;
+    ТЕКСТ("сумма = "); ЧИСЛО(0, 0, s); СТРОКА;
     стоп
 конец*
 ```
 
-Ask the VM to show storage after `стоп`:
+```sh
+$ ./build/epsilon run sum.eps
+сумма = 55
+```
+
+The first line is the [header](#header): it asks for the output library
+Катунь ([docs/katun.md](docs/katun.md)), which provides `ТЕКСТ`, `ЧИСЛО`
+and `СТРОКА`, and for strings in double quotes. `--dump` shows storage after
+`стоп`, after everything printed:
 
 ```sh
 $ ./build/epsilon run --dump s sum.eps
+сумма = 55
 s=55
 ```
 
@@ -84,7 +95,8 @@ epsilon tokens [--expanded] [options] FILE    one token per line: LINE:COL KIND 
 epsilon --print-config [options] [FILE]    print the configuration, with FILE's header if given
 
 --machine ID        default ФЭСМ; also М220, БЭСМ6, Минск22
---need ID           as if the header said нужно ID; the one feature is строки
+--need ID           as if the header said нужно ID: строки, or a file ID.eps
+--library-path DIR  look for needed files in DIR, before $EPSILON_LIB and the default directory; may be repeated
 --strict-1972       reject ASCII aliases and any header
 --backend NAME      default: the machine's; vm for ФЭСМ
 --dump A,B,…        (run) after стоп print NAME=decimal per line, in the given order; undefined cell prints NAME=<undefined>
@@ -97,37 +109,38 @@ Options may come before or after FILE. Operators are written in Unicode (`−`
 historical restrictions but do not execute:
 
 ```sh
-$ ./build/epsilon run --machine М220 sum.eps
-sum.eps:1:1: profile error[P_NO_BACKEND]: machine 'М220-1' is check-only; it has no backend to run the program
+$ ./build/epsilon run --machine М220 digits.eps
+digits.eps:1:1: profile error[P_NO_BACKEND]: machine 'М220-1' is check-only; it has no backend to run the program
 ```
 
 ## Header
 
 A program may begin with a header before `начало`, saying what it is about
 and which machine it is written for ([docs/program-header.md](docs/program-header.md)).
-Add one to `sum.eps`:
+Add one to `digits.eps`:
 
 ```epsilon
-описание "сумма чисел от 1 до 10";
+описание "цифры от 0 до 9";
 машина ФЭСМ;
 начало
-    i:=0;
-    s:=0;
-М1: i:=i+1;
-    s:=s+i;
-    i<10? да М1;
+    c:=48;
+Ц:  (1, c, 0, r);
+    c:=c+1;
+    c≤57? да Ц;
+    (1, 10, 0, r);
     стоп
 конец*
 ```
 
 The entries are `язык` (only `Эпсилон-1972`; first if present), `машина`,
-`описание` or `описания` (one or more strings) and `нужно`. Every entry is
+`описание` or `описания` (one or more strings), `библиотека` (see
+[Writing a library](#writing-a-library)) and `нужно`. Every entry is
 optional. An id is a bare name with an optional version, `М220` or `М220-1`;
 ФЭСМ exists at version 2, the other machines at version 1. The header words are not reserved after
 `начало`. `--print-config` shows what a header resolves to:
 
 ```sh
-$ ./build/epsilon --print-config sum.eps
+$ ./build/epsilon --print-config digits.eps
 language: Эпсилон-1972
 machine: ФЭСМ-2
 extensions: (none)
@@ -139,12 +152,13 @@ backend: vm
 The header and the command line must agree:
 
 ```sh
-$ ./build/epsilon check --machine М220 sum.eps
-sum.eps:2:8: error[E_FEATURE_CONFLICT]: the header selects machine 'ФЭСМ', the command line 'М220'
+$ ./build/epsilon check --machine М220 digits.eps
+digits.eps:2:8: error[E_FEATURE_CONFLICT]: the header selects machine 'ФЭСМ', the command line 'М220'
 ```
 
-`нужно` selects features. The one that exists is the extension `строки`
-([docs/strings.md](docs/strings.md)): it lets the program text contain
+`нужно` selects features: the extension `строки`, or a needed file such as
+Катунь ([Libraries](#libraries)). `строки`
+([docs/strings.md](docs/strings.md)) lets the program text contain
 double-quoted strings. A string's value is the address of its stored text:
 one cell holding the length, then one cell per character holding its code
 point. Save this as `hello.eps`:
@@ -179,9 +193,81 @@ $ ./build/epsilon check nohdr.eps
 nohdr.eps:3:8: error[E_BAD_CHAR]: the character '"' is not an EPSILON symbol
 ```
 
-Any other name after `нужно` is `E_FEATURE_UNKNOWN`. The entry
-`библиотека`, needing a file, `--library-path`, private `ь` names and the
-`Катунь` library are described in the documents but not yet implemented.
+The extension applies only to the file whose header names it: Катунь does
+not select it, and `sum.eps` above does.
+
+## Libraries
+
+Any other name after `нужно` is a file: `нужно Катунь;` looks for
+`Катунь.eps` in these directories, in order, and uses the first one found:
+
+1. each `--library-path DIR`, in the order given;
+2. each directory of the environment variable `EPSILON_LIB`, separated by
+   colons;
+3. the default directory, `lib/` of the source tree as an absolute path,
+   fixed by `make`. Running `epsilon` with no arguments prints it.
+
+The name must match exactly, case included; `нужно катунь;` is
+`E_FEATURE_UNKNOWN`, with a hint naming `Катунь`. The statements of the
+needed file are placed before the program's own, files it needs first, each
+file once ([docs/program-header.md](docs/program-header.md#needing-a-file)).
+`--print-config` lists what was loaded and from where:
+
+```sh
+$ ./build/epsilon --print-config --library-path lib sum.eps
+language: Эпсилон-1972
+machine: ФЭСМ-2 (default)
+extensions: строки-1
+services: (none)
+libraries: Катунь-1 (lib/Катунь.eps)
+backend: vm
+```
+
+The one library that comes with the translator is Катунь,
+[lib/Катунь.eps](lib/Катунь.eps), the output library of
+[docs/katun.md](docs/katun.md).
+
+### Writing a library
+
+There is no library kind of file. Any `.eps` file can be needed, and can
+still be checked on its own. The names it offers are ordinary names; names
+beginning with `ь` are private to the file, so they never meet the names of
+the program or of another library. A name used in two files is one name, and
+declaring it again in another file is `E_DUP_NAME`. Save this as
+`Квадрат.eps`:
+
+```epsilon
+библиотека Квадрат-1;
+описание "квадрат числа";
+начало
+замкнутая процедура КВАДРАТ(ьх);
+начало
+    КВ:=ьх×ьх
+конец
+конец*
+```
+
+and this as `sq.eps`:
+
+```epsilon
+нужно Квадрат, Катунь;
+начало
+    КВАДРАТ(12); ЧИСЛО(0, 0, КВ); СТРОКА;
+    стоп
+конец*
+```
+
+```sh
+$ ./build/epsilon run --library-path . sq.eps
+144
+$ EPSILON_LIB=. ./build/epsilon run sq.eps
+144
+```
+
+The entry `библиотека Квадрат-1;` is optional. It gives the file a version,
+so that `нужно Квадрат-1;` can ask for it, and it must name the file it is in.
+A library does not end in `стоп`: run on its own it fails with
+`R_FELL_OFF_END`, as any program does that reaches `конец*`.
 
 ## Documents
 
@@ -197,5 +283,6 @@ All documents are listed in [docs/README.md](docs/README.md). The main ones:
   machine commands, failure codes and source encoding of this implementation,
   and what a ФЭСМ backend must provide
 - [Strings](docs/strings.md): the `строки` extension and stored texts
+- [Katun](docs/katun.md): the output library `Катунь`
 - [The intermediate representation](docs/ir.md): what `epsilon ir` prints and
   the instructions a backend must implement

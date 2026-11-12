@@ -229,8 +229,8 @@ The printer works by lines:
   a pipe.
 
 This command is the only way anything leaves the machine. The Katun output
-library (`docs/katun.md`, not yet implemented) is to be written in EPSILON on
-top of it.
+library (`docs/katun.md`, `lib/Катунь.eps`) is written in EPSILON on top of
+it.
 
 ## A stress test: a `linux` machine
 

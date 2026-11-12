@@ -67,6 +67,9 @@ it lands is a separate string.
 The extension applies to the file whose header names it, and to no other
 (`docs/program-header.md`). A library that selects `строки` may use strings
 in its own source; that does not allow them in the program, and the reverse.
+A string is judged by the file it is written in: one in the body of an open
+procedure counts for the file that describes the procedure, wherever it is
+expanded, and one in an actual parameter for the file of the call.
 
 In a file that has not selected it, a double quote in the program text is an
 error, as it is today: a complete `"…"` is an illegal character

@@ -27,9 +27,11 @@ libraries: (none)
 backend: vm
 ```
 
-The one feature that exists is the extension `строки-1` (`docs/strings.md`),
-accepted on every machine. Any other `нужно` in a header and any other
-`--need ID` fails with `E_FEATURE_UNKNOWN` (`docs/program-header.md`).
+The one built-in feature is the extension `строки-1` (`docs/strings.md`),
+accepted on every machine. Any other name in `нужно` or `--need` is looked
+for as a needed file in the library directories, and fails with
+`E_FEATURE_UNKNOWN` if there is none (`docs/program-header.md`, "Needing a
+file").
 
 ## Decisions
 
@@ -55,8 +57,10 @@ accepted on every machine. Any other `нужно` in a header and any other
 | Labels as data | Rejected at translation, including a label on a machine command | `P_LABEL_AS_DATA` |
 | Printer character | The value sent must be a Unicode scalar value: 0…0xD7FF or 0xE000…0x10FFFF | `R_BAD_CHARACTER` |
 | Significant name length | Whole name | |
+| Names beginning `ь` or `Ь` | Private to the file they are written in (`docs/program-header.md`, "Private names"), in the main file too. Under `--strict-1972` a value or program name beginning so is rejected (LS §3.5); a code name is not checked | `E_RESERVED_NAME` |
+| A name used in two files | One name. Declaring it again, of any kind, or using another file's procedure or label as a value, is a clash, reported in the file loaded later and citing the other (`docs/program-header.md`, "Names shared between files") | `E_DUP_NAME` |
 | `список слов` | Supported (LS §4.5 documents it for Minsk-22; enabling it here is a choice of this machine) | |
-| Limits | Source ≤ 16 MiB; open-procedure nesting ≤ 256; closed-procedure description nesting ≤ 256; expanded program ≤ 4 000 000 tokens | `E_SOURCE_TOO_BIG`, `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE` |
+| Limits | Source ≤ 16 MiB (each needed file too); open-procedure nesting ≤ 256; closed-procedure description nesting ≤ 256; expanded program ≤ 4 000 000 tokens; files needing files ≤ 256 deep | `E_SOURCE_TOO_BIG` (`E_LIBRARY` for a needed file), `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE`, `E_FEATURE_DEPENDENCY` |
 
 Further facts of this implementation:
 
@@ -151,7 +155,7 @@ LS §3.2–3.3 leave the source encoding implementation-defined. Source files ar
 - Whitespace (space, tab, CR, LF) separates tokens and never occurs inside a name or number. A leading UTF-8 BOM is skipped.
 - Letters: Latin `A–Z a–z`, Cyrillic U+0410–U+044F plus `Ё ё`, Greek U+0391–U+03A9 and U+03B1–U+03C9.
 - Reserved words (exact lowercase spelling): `начало конец стоп на да слово список константа код процедура замкнутая открытая слов`, plus plural describers `слова списки константы коды`, which lex to the same token kind as their singular.
-- The header words `язык машина описание описания нужно` are not reserved: after `начало` they are ordinary names.
+- The header words `язык машина описание описания библиотека нужно` are not reserved: after `начало` they are ordinary names.
 - Invalid UTF-8 anywhere in the source, including inside quoted code names and
   annotations, is `E_BAD_UTF8`.
 - ASCII aliases, rejected with `E_ALIAS_IN_STRICT` under `--strict-1972`:
@@ -183,6 +187,12 @@ most 8 levels; deeper chains end with one line
 level. A duplicate name whose earlier declaration was copied by an expansion
 cites the call of that expansion. LINE and
 COL are 1-based; COL counts code points. The first error ends translation.
+
+FILE is the file the position is in: the main file as named on the command
+line, or a needed file at the path it was found at. A position inside a needed
+file's open procedure, expanded in another file, is in the needed file. A
+path inside a message writes each byte that is not valid UTF-8 as `\xHH`;
+FILE itself is printed as given.
 
 | Exit | Meaning |
 |---|---|

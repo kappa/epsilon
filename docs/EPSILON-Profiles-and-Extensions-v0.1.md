@@ -223,6 +223,8 @@ Macros must account for the historical absence of scope/hygiene. In particular, 
 
 Preserved or reconstructed machine-specific standard procedures should live in clearly named **historical compatibility packages**. A modern `aoc-io` implementation must not use a historical library name while changing its meaning. Катунь, where reconstructed, should be documented as a distinct historical-inspired formatting/library system, not silently identified with modern host I/O.
 
+**Status in the `epsilon` translator:** Катунь exists as such a reconstruction, `Катунь-1` ([`docs/katun.md`](katun.md)): an output library written in EPSILON (`lib/Катунь.eps`) over the printer command of the machine `ФЭСМ-2`, offering `ТЕКСТ`, `ЧИСЛО`, `СТРОКА` and the reserved `РАЗМЕТКА` and `КАНАЛ`. It prints only; it is not `aoc-io`. A library is any EPSILON source file that another file needs, and names beginning `ь` are private to their file ([`docs/program-header.md`](program-header.md)).
+
 ## 6. Feature selection, metadata, and reproducibility
 
 The mechanism is the **program header**, specified in [`docs/program-header.md`](program-header.md), together with compiler flags. The header stands before the program's `начало`. The program text itself, from `начало` to `конец*`, gains no `import` or feature directive and remains 1972 EPSILON.
@@ -272,7 +274,9 @@ Maintain separate regression groups:
 | `profile-m220` | Historical machine-specific restrictions and any verified emulation |
 | `ext-signed-integers` | Negative arithmetic, conversions, limits |
 | `ext-floating-point` | Rounding, exceptional values, representation |
+| `ext-strings` | Double-quoted strings and stored texts (`строки`) |
 | `service-aoc-io` | Bytes, EOF, files, failures |
+| `lib-katun` | The Катунь output library: texts, numbers, the line, status values, clashes |
 | `lib-hash-fixed` / `lib-hash-dynamic` | Collisions, resizing, persistent table state |
 | `negative-feature-tests` | Syntax/semantics rejected when an extension is disabled |
 
@@ -286,7 +290,7 @@ Suggested build sequence:
 
 1. Historical lexer/parser, macro expansion, source-level diagnostics, executable core subset.
 2. Deterministic portable-45 virtual-word memory, scalar/field/list semantics, and conformance tests.
-3. `aoc-io` byte/line input and integer-output procedures.
+3. `aoc-io` byte/line input and integer-output procedures. *Output is done in the `epsilon` translator, through the printer command of `ФЭСМ-2` and the library Катунь (§5.5); input is the remaining part.*
 4. `signed-integers` with explicit arithmetic/representation decisions.
 5. A pure-EPSILON fixed-capacity hash map with collision tests.
 6. Optional portable memory service and a resizable hash-map library.
@@ -307,9 +311,10 @@ Suggested build sequence:
 | Runtime allocator API; pointers vs handles | **TBD**; word-addressed arena preferred | Resizable libraries |
 | Hash-map implementation in EPSILON | **Preferred**, fixed-capacity first | AoC library |
 | Global names and non-hygienic macros | **Keep historical behavior by default** | Compiler and macro tests |
-| Input/output external bindings | **Recommended**, API names/encoding TBD | AoC usability |
+| Input/output external bindings | Output: **adopted** in the `epsilon` translator as the printer command of `ФЭСМ-2` (UTF-8) and the library Катунь (§5.5). Input: **TBD** | AoC usability |
 | Memory representation as a property of the machine | **Open.** Addressing (cell numbers) and list packing (from the high end of the word) are fixed in the translator today. A machine whose commands exchange memory with a host, such as a hypothetical `linux` machine taking system calls, would need to define its own | A second runnable machine |
 | Feature selection | **Program header** before `начало` (`docs/program-header.md`); one namespace for extensions, services and libraries; a header governs its own file | Reproducible builds |
+| Libraries | **Adopted** in the `epsilon` translator: a library is an EPSILON source file another file needs, found by name in the library directories and placed before the file that needs it; names beginning `ь` are private to their file; a clash between files is a duplicate name (`docs/program-header.md`) | All libraries |
 
 A design decision becomes normative only when it is moved from **TBD/proposed** into the relevant versioned profile, extension, service, or library specification and accompanied by tests.
 

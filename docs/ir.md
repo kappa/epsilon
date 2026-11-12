@@ -89,7 +89,7 @@ Each cell also carries a mask of the bits that have been written; see
 | Field | Meaning |
 |---|---|
 | `profile_id` | Id of the machine the program was lowered for, e.g. `ФЭСМ-2` |
-| `features`, `nfeatures` | Ids (`name-version`) of the features the configuration selected, in the order first named |
+| `features`, `nfeatures` | Ids (`name-version`) of the built-in features the main file's configuration selected, in the order first named. Needed files are not recorded, nor the features they select for their own text |
 | `word_bits` | Word size in bits (45) |
 | `arith_bits` | Operands and results of `+ − × /` must fit in this many bits (36) |
 | `instrs`, `ninstrs` | The instructions. Execution starts at index 0. The last one is always `trap R_FELL_OFF_END` |
@@ -98,7 +98,7 @@ Each cell also carries a mask of the bits that have been written; see
 | `syms`, `nsyms` | Named storage in address order: `syms[i].addr == i+1`. `name` is the name as written, cut to the machine's significant characters. `hidden` is true for a private name (beginning `ь` or `Ь`) of a needed file: `--dump` skips such entries, so it names only the main file's private names and the global ones |
 | `procs`, `nprocs` | Body range of each closed procedure, in ascending `entry` order |
 | `static_cells` | Number of static cells (named storage plus call temporaries) |
-| `data`, `ndata` | The stored texts of all strings, laid out from cell `static_cells`+1, in the order the strings occur in the program after expansion. Empty without strings |
+| `data`, `ndata` | The stored texts of all strings, laid out from cell `static_cells`+1, in the order the strings occur in the program after splicing and expansion, so the texts of needed files come first. Empty without strings |
 | `exps`, `nexps` | Open-procedure expansion table, indexed by `loc.exp`, for "expanded from" notes on runtime failures. The VM backend currently takes these from the `Diag` instead |
 
 `epsilon ir` prints only `instrs`. Layouts, code sets, stored texts, symbols
@@ -220,8 +220,12 @@ typedef struct {
 } Instr;
 ```
 
-`loc` is the source position of the statement (line, column, expansion index)
-and is where a runtime failure in that instruction is reported.
+`loc` is the source position of the statement (line, column, expansion index,
+file) and is where a runtime failure in that instruction is reported. `file`
+is an index into the translation's list of files, 0 for the main file and
+then the needed files in the order loading reached them. The IR holds no
+table of file names: a backend reports a position through the `Diag` of the
+translation, as it does expansion notes.
 
 Operands are read in the order `a`, `b`; the destination is located and
 written last. A failure leaves the destination untouched.

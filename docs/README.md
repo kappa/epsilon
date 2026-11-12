@@ -21,23 +21,31 @@ code), *record* (kept for history; not maintained).
 
 | Document | What it is | Status |
 |---|---|---|
-| [program-header.md](program-header.md) | The header before `начало`: `язык`, `машина`, `описание`, `библиотека`, `нужно`. Ids and versions, must-understand, needing a file, private `ь` names | implemented, except `библиотека`, needing a file, private `ь` names and `Катунь` (draft) |
+| [program-header.md](program-header.md) | The header before `начало`: `язык`, `машина`, `описание`, `библиотека`, `нужно`. Ids and versions, must-understand, needing a file, private `ь` names | implemented |
 | [machines.md](machines.md) | What a machine is (rules, command set, memory representation, execution policy), how backends relate to machines, the four-field command form, and ФЭСМ-2 with its printer command | implemented |
 | [fesm.md](fesm.md) | The machine the translator implements, `ФЭСМ-2` (formerly `portable-45@0.1`), and the check-only historical machines: every choice made where the language leaves a gap, with failure codes and limits; machine commands and the printer; what a ФЭСМ backend must provide | implemented |
 | [strings.md](strings.md) | The `строки` extension: double-quoted strings, stored texts, where a string may stand | implemented |
-| [katun.md](katun.md) | The Катунь output library: `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, the status scalar `СВ`, limits, and what is reconstructed against what is ours | draft |
+| [katun.md](katun.md) | The Катунь output library: `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, the status scalar `СВ`, limits, and what is reconstructed against what is ours. Implemented by `lib/Катунь.eps` | implemented |
 
 ## Inside the translator
 
 | Document | What it is | Status |
 |---|---|---|
 | [ir.md](ir.md) | The intermediate representation: operands, instructions, how source lowers (machine commands to `cmd`, strings to the addresses of stored texts), closed procedures, the listing printed by `epsilon ir` | implemented |
-| [superpowers/specs/2026-11-11-header-machine-katun-design.md](superpowers/specs/2026-11-11-header-machine-katun-design.md) | Implementation design for the header, ФЭСМ-2, strings and Katun, in four steps, implementing program-header.md, machines.md, strings.md and katun.md. Steps 1, 2 and 3 are built | draft |
+| [superpowers/specs/2026-11-11-header-machine-katun-design.md](superpowers/specs/2026-11-11-header-machine-katun-design.md) | Implementation design for the header, ФЭСМ-2, strings and Katun, in four steps, implementing program-header.md, machines.md, strings.md and katun.md. All four steps are built | record |
 | [superpowers/plans/2026-11-11-program-header.md](superpowers/plans/2026-11-11-program-header.md) | Implementation plan for step 1 of that design: the header, feature selection and the Russian machine names, in seven tasks. Carried out | record |
 | [superpowers/plans/2026-11-11-fesm-2-printer.md](superpowers/plans/2026-11-11-fesm-2-printer.md) | Plan for step 2: machine command sets, ФЭСМ-2, the `cmd` instruction and the printer in the VM, in five tasks. Carried out | record |
 | [superpowers/plans/2026-11-11-strings-extension.md](superpowers/plans/2026-11-11-strings-extension.md) | Plan for step 3: the `строки` extension and stored texts in the IR, in three tasks. Carried out | record |
-| [superpowers/plans/2026-11-11-needed-files-katun.md](superpowers/plans/2026-11-11-needed-files-katun.md) | Plan for step 4: finding and splicing needed files, per-file rules, private `ь` names, name clashes, and `lib/Катунь.eps`, in eight tasks | draft |
+| [superpowers/plans/2026-11-11-needed-files-katun.md](superpowers/plans/2026-11-11-needed-files-katun.md) | Plan for step 4: finding and splicing needed files, per-file rules, private `ь` names, name clashes, and `lib/Катунь.eps`, in eight tasks. Carried out | record |
 | [superpowers/plans/2026-11-11-epsilon-translator-core.md](superpowers/plans/2026-11-11-epsilon-translator-core.md) | The plan from which the present translator was built. Its file paths predate later moves | record |
+
+## Libraries
+
+Libraries are EPSILON source, not documents; each has its contract above.
+
+| File | What it is |
+|---|---|
+| [../lib/Катунь.eps](../lib/Катунь.eps) | `Катунь-1`, the output library of [katun.md](katun.md). `lib/` is the translator's default library directory |
 
 ## Elsewhere
 

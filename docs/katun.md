@@ -1,6 +1,6 @@
 # Katun: the output library
 
-**Status: draft 0.2 of `Катунь-1`, not implemented.**
+**Status: 0.2 of `Катунь-1`, implemented.**
 
 Katun (Катунь, after the river in the Altai) is a library for printing text
 and numbers. A program selects it in its header:
@@ -21,8 +21,9 @@ and numbers. A program selects it in its header:
 сумма = 55
 ```
 
-Katun is written in EPSILON. Its source is the file `Катунь.eps` in the
-translator's library directory, for anyone to read or change.
+Katun is written in EPSILON. Its source is the file `lib/Катунь.eps` of the
+source tree, for anyone to read or change. That directory is the default
+library directory of a build, so `нужно Катунь;` finds it with no option.
 
 This document is the contract between Katun and the programs that use it. How
 the translator finds and loads a library is described in
@@ -96,6 +97,9 @@ Every Katun procedure sets the scalar `СВ` before it returns.
 A program may test `СВ` after any call and may ignore it. Katun never ends the
 program by itself.
 
+Katun's own statements run before the program's first statement, so the line
+is empty and `СВ` is 0 before the first call.
+
 ## Procedures
 
 ### `ТЕКСТ(т)`
@@ -105,7 +109,9 @@ Appends a text to the line.
 `т` is the address of a stored text (see [Texts](#texts)): `ТЕКСТ(T)`, or,
 in a program that has selected `строки`, a string, `ТЕКСТ("сумма = ")`.
 
-Sets `СВ` to 0, or to 1 if the text does not fit.
+Sets `СВ` to 0, or to 1 if the text does not fit. The length is compared
+with the room left before any character is read, so a text whose length cell
+is larger than 256 gives 1 and nothing else is read.
 
 ### `ЧИСЛО(вид, формат, x)`
 
@@ -118,7 +124,9 @@ Appends the number `x` to the line in decimal.
 | `x` | The number, from 0 to 2³⁶−1 = 68719476735 |
 
 Sets `СВ` to 0; to 1 if the padded number does not fit; to 3 if `вид` is not 0
-or `x` is above 2³⁶−1.
+or `x` is above 2³⁶−1. The arguments are checked first: a bad argument gives
+3 even when the line is full. A width of any size is accepted; one above 256
+never fits.
 
 `ЧИСЛО(0, 0, 55)` appends `55`. `ЧИСЛО(0, 6, 55)` appends four spaces and `55`.
 
@@ -135,6 +143,8 @@ Sets `СВ` to 0, or to 2 if the printer reported a failure. The printer
 transmits a line when it receives the line break (`docs/machines.md`), so a
 failure is normally learned at that point; if it is reported earlier, the
 remaining characters are not sent. The line is emptied in either case.
+
+A line that is not printed when the program reaches `стоп` is lost.
 
 ### `РАЗМЕТКА(a, b, c, d, e, f)` — not yet defined
 
@@ -193,7 +203,19 @@ and the machine's own failures still apply. In particular:
 - A character that is not a Unicode scalar value fails in the printer command
   when `СТРОКА` sends it.
 
-Such a failure is reported at the place in `Катунь.eps` where it happened.
+Such a failure is reported at the place in `Катунь.eps` where it happened,
+with the path at which the file was found:
+
+```
+$ ./build/epsilon run --library-path lib bad.eps
+lib/Катунь.eps:11:30: runtime failure[R_BAD_ADDRESS]: address 0 is outside memory 1…281
+```
+
+for a program `bad.eps` that calls `ТЕКСТ(0)`.
+
+Translated and run on its own, `Катунь.eps` passes `check` and fails `run`
+with `R_FELL_OFF_END`, as a file meant to be needed does
+(`docs/program-header.md`).
 
 ## Names
 
@@ -206,8 +228,11 @@ Selecting Katun takes these names in the program's single global namespace:
 | `КЛ` | The line. A program must not use it |
 | names beginning `ь` | Katun's internals. Private to `Катунь.eps`: they cannot clash with a program's names, even its own `ь` names (`docs/program-header.md`) |
 
-A program that declares any of the first seven gets the usual duplicate-name
-error.
+A program that declares any of the first seven again, as a word, list,
+label or procedure, or uses a procedure as a scalar or a value, gets
+`E_DUP_NAME` at its own line, citing the name's place in `Катунь.eps`
+(`docs/program-header.md`, "Names shared between files"). Reading `СВ`, or
+assigning it, is not a declaration: it is the same scalar.
 
 ## Output
 

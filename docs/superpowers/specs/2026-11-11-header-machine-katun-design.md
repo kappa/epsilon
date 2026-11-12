@@ -1,7 +1,7 @@
 # Program header, ФЭСМ-2, strings, and Katun: implementation design
 
 **Date:** 2026-11-11
-**Status:** approved. Steps 1–3 (the program header, ФЭСМ-2, the `строки` extension) are built; step 4 (needed files and Katun) is not yet.
+**Status:** approved and built: steps 1–3 (the program header, ФЭСМ-2, the `строки` extension) and step 4 (needed files and Katun). Kept as a record; the contracts in `docs/` describe what the code does.
 
 ## Intent
 
