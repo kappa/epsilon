@@ -1,0 +1,43 @@
+# Documents
+
+Every document of the project, with what it is for. Keep this list current:
+update it in the same change that adds, renames, removes or changes the
+status of a document.
+
+**Status** says how the document relates to the translator today:
+*implemented* (describes what the code does), *draft* (agreed design, not yet
+built), *reference* (about the language or its history, independent of the
+code), *record* (kept for history; not maintained).
+
+## The language
+
+| Document | What it is | Status |
+|---|---|---|
+| [EPSILON-Language-Specification-v0.1.md](EPSILON-Language-Specification-v0.1.md) | "LS". The 1972 reference language, reconstructed from the manual: lexical rules, declarations, statements, procedures, what is left to each machine. The authority for the translator's behaviour | reference |
+| [EPSILON-Profiles-and-Extensions-v0.1.md](EPSILON-Profiles-and-Extensions-v0.1.md) | "PE". The architecture around the language: machines (profiles), extensions, services, libraries, the conformance corpus, the order of work and the decision register | reference |
+| [EPSILON-Katun-1972-Translation.md](EPSILON-Katun-1972-Translation.md) | The manual's section on the «Катунь» processor, pp. 53–56: English translation, Russian transcription, and what the text does and does not establish | reference |
+
+## What a program can rely on
+
+| Document | What it is | Status |
+|---|---|---|
+| [program-header.md](program-header.md) | The header before `начало`: `язык`, `машина`, `описание`, `библиотека`, `нужно`. Ids and versions, must-understand, needing a file, private `ь` names | draft |
+| [machines.md](machines.md) | What a machine is (rules, command set, memory representation, execution policy), how backends relate to machines, the four-field command form, and ФЭСМ-2 with its printer command | draft |
+| [portable-45.md](portable-45.md) | The machine the translator implements today, `portable-45@0.1` (to become ФЭСМ): every choice made where the language leaves a gap, with failure codes and limits | implemented |
+| [strings.md](strings.md) | The `строки` extension: double-quoted strings, stored texts, where a string may stand | draft |
+| [katun.md](katun.md) | The Катунь output library: `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, the status scalar `СВ`, limits, and what is reconstructed against what is ours | draft |
+
+## Inside the translator
+
+| Document | What it is | Status |
+|---|---|---|
+| [ir.md](ir.md) | The intermediate representation: operands, instructions, how source lowers, closed procedures, the listing printed by `epsilon ir`, and what a backend must provide | implemented |
+| [superpowers/specs/2026-11-11-header-machine-katun-design.md](superpowers/specs/2026-11-11-header-machine-katun-design.md) | Implementation design for the header, ФЭСМ-2, strings and Katun, in four steps. Implements the four drafts above | draft |
+| [superpowers/plans/2026-11-11-epsilon-translator-core.md](superpowers/plans/2026-11-11-epsilon-translator-core.md) | The plan from which the present translator was built. Its file paths predate later moves | record |
+
+## Elsewhere
+
+| File | What it is |
+|---|---|
+| [../README.md](../README.md) | What the translator is, how to build it, command-line usage |
+| [../AGENTS.md](../AGENTS.md) | The state of the project and its conventions, for anyone (or any agent) about to change the code |

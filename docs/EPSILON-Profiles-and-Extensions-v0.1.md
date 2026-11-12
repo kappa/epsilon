@@ -225,7 +225,7 @@ Preserved or reconstructed machine-specific standard procedures should live in c
 
 ## 6. Feature selection, metadata, and reproducibility
 
-The mechanism is the **program header**, specified in [`docs/program-header.md`](docs/program-header.md), together with compiler flags. The header stands before the program's `начало`. The program text itself, from `начало` to `конец*`, gains no `import` or feature directive and remains 1972 EPSILON.
+The mechanism is the **program header**, specified in [`docs/program-header.md`](program-header.md), together with compiler flags. The header stands before the program's `начало`. The program text itself, from `начало` to `конец*`, gains no `import` or feature directive and remains 1972 EPSILON.
 
 ```text
 язык Эпсилон-1972;

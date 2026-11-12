@@ -5,7 +5,7 @@ Choices of the portable-45@0.1 profile. None of this is a claim about historical
 This document is the resource and behaviour disclosure that LS §9.4 asks of an
 implementation. It fills the "TBD" rows of PE §2 for the `epsilon` translator.
 "LS" is `EPSILON-Language-Specification-v0.1.md`, "PE" is
-`EPSILON-Profiles-and-Extensions-v0.1.md`, both in the repository root.
+`EPSILON-Profiles-and-Extensions-v0.1.md`, both in `docs/`.
 
 `epsilon --print-config` reports the resolved configuration (PE §6):
 

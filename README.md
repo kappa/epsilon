@@ -69,8 +69,10 @@ historical restrictions but do not execute.
 
 ## Documents
 
-- [EPSILON Language Specification v0.1](EPSILON-Language-Specification-v0.1.md)
-- [EPSILON Profiles and Extensions v0.1](EPSILON-Profiles-and-Extensions-v0.1.md)
+All documents are listed in [docs/README.md](docs/README.md). The main ones:
+
+- [EPSILON Language Specification v0.1](docs/EPSILON-Language-Specification-v0.1.md)
+- [EPSILON Profiles and Extensions v0.1](docs/EPSILON-Profiles-and-Extensions-v0.1.md)
 - [The portable-45@0.1 profile](docs/portable-45.md): word size, arithmetic
   range, memory, failure codes and source encoding of this implementation
 - [The intermediate representation](docs/ir.md): what `epsilon ir` prints and

@@ -8,11 +8,15 @@ from its reference manual. It checks source and runs it on a deterministic
 
 | Document | Use it for |
 |---|---|
-| `EPSILON-Language-Specification-v0.1.md` ("LS") | The language. Binding authority for behaviour |
-| `EPSILON-Profiles-and-Extensions-v0.1.md` ("PE") | Profiles, extensions, the roadmap (§8), conformance corpus layout |
+| `docs/README.md` | The list of all documents, with what each is and whether it is implemented |
+| `docs/EPSILON-Language-Specification-v0.1.md` ("LS") | The language. Binding authority for behaviour |
+| `docs/EPSILON-Profiles-and-Extensions-v0.1.md` ("PE") | Profiles, extensions, the roadmap (§8), conformance corpus layout |
 | `docs/portable-45.md` | Every choice this implementation made where LS leaves a gap, with failure codes |
 | `docs/ir.md` | The IR and what a backend must implement |
 | `README.md` | CLI usage |
+
+All documents live under `docs/`. When you add, rename, remove or change the
+status of one, update `docs/README.md` in the same change.
 
 The specs are large. Search them for the section you need instead of reading
 them whole. Cite sections as `LS §7.8`, `PE §4.1`.
