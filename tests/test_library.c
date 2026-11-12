@@ -1,3 +1,5 @@
+#include <errno.h>
+
 #include "test.h"
 #include "util.h"
 #include "library.h"
@@ -21,6 +23,15 @@ TEST(exact_case_and_hint) {
     CHECK_STR(h, "Малая");
     CHECK(find(a, 2, "Малая.eps", &h) == NULL);
 }
+TEST(empty_name) {
+    const char *a[] = { "tests/lib/a" }, *h;
+    CHECK(find(a, 1, "", &h) == NULL && h == NULL);
+}
+TEST(directory_is_not_a_match) {
+    const char *a[] = { "tests/lib/a" }, *ab[] = { "tests/lib/a", "tests/lib/b" }, *h;
+    CHECK(find(a, 1, "Папка", &h) == NULL);
+    CHECK_STR(find(ab, 2, "Папка", &h), "tests/lib/b/Папка.eps");
+}
 TEST(path_building) {
     Arena *ar = arena_new(); const char *flags[] = { "x", "y" };
     LibPath p = libpath_build(ar, flags, 2, "e1::e2:", "d");
@@ -38,15 +49,23 @@ TEST(read_existing) {
 }
 TEST(read_missing) {
     Arena *ar = arena_new(); size_t n = 0; const char *why = NULL;
-    CHECK(library_read(ar, "tests/lib/nowhere/Нет.eps", &n, &why) == NULL && why != NULL);
+    CHECK(library_read(ar, "tests/lib/nowhere/Нет.eps", &n, &why) == NULL && why && strstr(why, strerror(ENOENT)));
+    arena_free(ar);
+}
+TEST(read_directory) {
+    Arena *ar = arena_new(); size_t n = 0; const char *why = NULL;
+    CHECK(library_read(ar, "tests/lib/a/Папка.eps", &n, &why) == NULL && why != NULL);
     arena_free(ar);
 }
 
 int main(void) {
     RUN(search_order);
     RUN(exact_case_and_hint);
+    RUN(empty_name);
+    RUN(directory_is_not_a_match);
     RUN(path_building);
     RUN(read_existing);
     RUN(read_missing);
+    RUN(read_directory);
     return t_summary();
 }

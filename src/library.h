@@ -12,7 +12,11 @@ LibPath libpath_build(Arena *, const char **flag_dirs, size_t nflags, const char
 /* The path of the first directory entry named exactly NAME.eps, or NULL. On NULL, *hint is the
    base name (without .eps) of an entry that equals NAME after case folding, or NULL. */
 const char *library_find(Arena *, const LibPath *, const char *name, const char **hint);
-/* The file's bytes, NUL-terminated, with *n set; or NULL with *why set to a short reason. */
+/* The file's bytes, NUL-terminated, with *n set; or NULL with *why set to a short reason that carries
+   the system's error text. Reads at most TRANSLATE_SOURCE_MAX + 1 bytes and accepts all of them, so
+   translate can report an oversized file as E_SOURCE_TOO_BIG. */
+char *source_read(Arena *, const char *path, size_t *n, const char **why);
+/* As source_read, but a file larger than TRANSLATE_SOURCE_MAX is NULL with a reason. */
 char *library_read(Arena *, const char *path, size_t *n, const char **why);
 #ifndef EPSILON_LIBDIR
 #define EPSILON_LIBDIR "lib"

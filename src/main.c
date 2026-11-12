@@ -2,7 +2,6 @@
 /* NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #define _POSIX_C_SOURCE 200809L
 
-#include <errno.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -11,6 +10,7 @@
 #include <string.h>
 
 #include "backend.h"
+#include "library.h"
 #include "translate.h"
 
 enum { EXIT_TRANSLATION = 1, EXIT_WRITE_ERROR = 2, EXIT_USAGE = 64 };
@@ -116,39 +116,11 @@ static int split_dump(Arena *arena, const char *list, RunOpts *ro) {
     return 0;
 }
 
-/* Reads at most one byte more than translate accepts, so an oversized file is E_SOURCE_TOO_BIG. */
-static char *read_file(const char *path, size_t *n) {
-    FILE *f = fopen(path, "rb");
-    if (!f) {
-        fprintf(stderr, "epsilon: cannot open '%s': %s\n", path, strerror(errno));
-        return NULL;
-    }
-    size_t cap = 65536, len = 0, limit = (size_t)TRANSLATE_SOURCE_MAX + 1;
-    char *buf = malloc(cap);
-    const char *why = buf ? NULL : "out of host memory";
-    errno = 0;
-    while (!why && len < limit) {
-        if (len == cap) {
-            cap = cap * 2 < limit ? cap * 2 : limit;
-            char *grown = realloc(buf, cap);
-            if (!grown) { why = "out of host memory"; break; }
-            buf = grown;
-        }
-        /* cppcheck-suppress [pointerOutOfBoundsCond, nullPointerArithmeticOutOfMemory] -- the loop is not
-           entered when malloc fails, and len < cap here */
-        size_t want = cap - len, got = fread(buf + len, 1, want, f);
-        len += got;
-        if (got < want) break;
-    }
-    if (!why && ferror(f)) why = errno ? strerror(errno) : "read error";
-    if (why) {
-        fprintf(stderr, "epsilon: cannot read '%s': %s\n", path, why);
-        free(buf);
-        buf = NULL;
-    }
-    fclose(f);
-    *n = len;
-    return buf;
+static char *read_file(Arena *arena, const char *path, size_t *n) {
+    const char *why;
+    char *src = source_read(arena, path, n, &why);
+    if (!src) fprintf(stderr, "epsilon: %s: %s\n", path, why);
+    return src;
 }
 
 static void print_tokens(const TokenVec *v) {
@@ -190,7 +162,7 @@ static int pick_backend(const Args *a, const Config *c, const Backend **b) {
 /* Resolves the header of file (an empty source without one) with sel and prints the configuration. */
 static int show_config(const Args *a, const char *file, const Selection *sel, Arena *arena) {
     size_t n = 0;
-    char *src = file ? read_file(file, &n) : NULL;
+    char *src = file ? read_file(arena, file, &n) : NULL;
     if (file && !src) return EXIT_USAGE;
     Diag d = { .warn_out = stderr };
     diag_add_file(&d, arena, file ? file : "command line");
@@ -203,7 +175,6 @@ static int show_config(const Args *a, const char *file, const Selection *sel, Ar
     } else if (!(status = pick_backend(a, &t.config, &b))) {
         print_config(arena, &t.config, b);
     }
-    free(src);
     return status;
 }
 
@@ -214,7 +185,7 @@ static int translate_file(const Args *a, const char *file, Subcommand cmd, const
         if (e) return e;
     }
     size_t n;
-    char *src = read_file(file, &n);
+    char *src = read_file(arena, file, &n);
     if (!src) return EXIT_USAGE;
 
     Diag d = { .warn_out = stderr };
@@ -241,7 +212,6 @@ static int translate_file(const Args *a, const char *file, Subcommand cmd, const
         /* NOLINTNEXTLINE(clang-analyzer-core.NullDereference) -- lower succeeded, so the machine has a default backend, and pick_backend set b */
         status = b->run(t.ir, ro, stdout, &d);
     }
-    free(src);
     return status;
 }
 

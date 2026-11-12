@@ -5,9 +5,11 @@
 #include "library.h"
 
 #include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "translate.h"
 
@@ -29,28 +31,31 @@ LibPath libpath_build(Arena *a, const char **flag_dirs, size_t nflags, const cha
 }
 
 const char *library_find(Arena *a, const LibPath *p, const char *name, const char **hint) {
+    *hint = NULL;
     size_t nlen = strlen(name), elen = sizeof EXT - 1;
+    if (!nlen) return NULL;
     char *want = arena_alloc(a, nlen + elen + 1);
     memcpy(want, name, nlen);
     memcpy(want + nlen, EXT, elen + 1);
-    *hint = NULL;
     for (size_t i = 0; i < p->ndirs; i++) {
         DIR *dir = opendir(p->dirs[i]);
         if (!dir) continue;
-        const char *found = NULL;
-        for (const struct dirent *e; !found && (e = readdir(dir)) != NULL;) {
+        char *found = NULL;
+        for (const struct dirent *e; (e = readdir(dir)) != NULL;) {
             size_t len = strlen(e->d_name);
             if (strcmp(e->d_name, want) == 0) {
                 size_t dlen = strlen(p->dirs[i]);
-                char *path = arena_alloc(a, dlen + 1 + len + 1);
-                memcpy(path, p->dirs[i], dlen);
-                path[dlen] = '/';
-                memcpy(path + dlen + 1, e->d_name, len + 1);
-                found = path;
-            } else if (!*hint && len > elen && strcmp(e->d_name + len - elen, EXT) == 0) {
-                char *base = arena_strndup(a, e->d_name, len - elen);
-                if (name_fold_equal(base, name)) *hint = base;
+                found = arena_alloc(a, dlen + 1 + len + 1);
+                memcpy(found, p->dirs[i], dlen);
+                found[dlen] = '/';
+                memcpy(found + dlen + 1, e->d_name, len + 1);
+                struct stat st;
+                if (stat(found, &st) != 0 || !S_ISREG(st.st_mode)) found = NULL;
+                break;
             }
+            /* Both end in ".eps", which folds to itself, so this compares the base names. */
+            if (!*hint && len > elen && strcmp(e->d_name + len - elen, EXT) == 0 && name_fold_equal(e->d_name, want))
+                *hint = arena_strndup(a, e->d_name, len - elen);
         }
         closedir(dir);
         if (found) {
@@ -61,17 +66,27 @@ const char *library_find(Arena *a, const LibPath *p, const char *name, const cha
     return NULL;
 }
 
-char *library_read(Arena *a, const char *path, size_t *n, const char **why) {
+static const char *reason(Arena *a, const char *what, int err) {
+    const char *text = strerror(err);
+    size_t n = strlen(what) + 2 + strlen(text) + 1;
+    char *r = arena_alloc(a, n);
+    snprintf(r, n, "%s: %s", what, text);
+    return r;
+}
+
+char *source_read(Arena *a, const char *path, size_t *n, const char **why) {
     *n = 0;
     *why = NULL;
+    errno = 0;
     FILE *f = fopen(path, "rb");
     if (!f) {
-        *why = "cannot open";
+        *why = errno ? reason(a, "cannot open", errno) : "cannot open";
         return NULL;
     }
     size_t cap = 65536, len = 0, limit = (size_t)TRANSLATE_SOURCE_MAX + 1;
     char *buf = malloc(cap);
     if (!buf) *why = "out of host memory";
+    errno = 0;
     while (!*why && len < limit) {
         if (len == cap) {
             cap = cap * 2 < limit ? cap * 2 : limit;
@@ -85,11 +100,20 @@ char *library_read(Arena *a, const char *path, size_t *n, const char **why) {
         len += got;
         if (got < want) break;
     }
-    if (!*why && ferror(f)) *why = "read error";
-    if (!*why && len > (size_t)TRANSLATE_SOURCE_MAX) *why = "larger than the source size limit";
+    if (!*why && ferror(f)) *why = errno ? reason(a, "cannot read", errno) : "cannot read";
     fclose(f);
     char *s = *why ? NULL : arena_strndup(a, buf, len);
     free(buf);
     if (s) *n = len;
+    return s;
+}
+
+char *library_read(Arena *a, const char *path, size_t *n, const char **why) {
+    char *s = source_read(a, path, n, why);
+    if (s && *n > (size_t)TRANSLATE_SOURCE_MAX) {
+        *n = 0;
+        *why = "larger than the source size limit";
+        return NULL;
+    }
     return s;
 }
