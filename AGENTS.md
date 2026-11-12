@@ -99,7 +99,7 @@ Done (PE §8 steps 1–2, and the output half of step 3):
   (`ndata` cells), placed after the call temporaries and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (84 programs), docs.
+- CLI, conformance corpus (85 programs), docs.
 
 Not started:
 

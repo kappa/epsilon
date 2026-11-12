@@ -377,9 +377,10 @@ Here that is one rule:
 - `--dump ьн` shows the main file's `ьн`. A needed file's private names
   cannot be dumped.
 
-Under `--strict-1972`, a value or program name beginning with `ь` or `Ь` remains
-the error LS §3.5 makes it, `E_RESERVED_NAME`. A strict program has no
-header, so it needs no file.
+Under `--strict-1972`, a value, program or code name beginning with `ь` or
+`Ь` remains the error LS §3.5 makes it, `E_RESERVED_NAME`; a code name is
+rejected at its `код` declaration. A strict program has no header, so it
+needs no file.
 
 ### Names shared between files
 

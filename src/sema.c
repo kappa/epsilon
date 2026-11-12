@@ -104,7 +104,8 @@ static const char *kind_word(SymKind k) {
     return words[k];
 }
 
-/* LS §2.3: reserved prefix (strict only; otherwise a private name); profile keys of program names must keep a letter. */
+/* LS §3.5: reserved prefix (strict only; otherwise a private name), for code names too; profile keys of program names
+   must keep a letter. */
 static void check_name(Checker *c, const char *key, SrcLoc loc, bool program_name) {
     if (c->strict && name_private(key))
         diag_fail(c->d, E_RESERVED_NAME, loc, "names beginning with 'Ь' or 'ь' are reserved for library internals: '%s'", key);
@@ -339,6 +340,7 @@ static void check_stmt(Checker *c, const Stmt *s) {
         declare(c, s->name, s->name_loc, SY_CONST, false)->value = s->value;
         break;
     case ST_CODE:
+        check_name(c, s->name, s->name_loc, false);
         if (sema_code(&c->t->pub, s->name))
             diag_fail(c->d, E_DUP_NAME, s->name_loc, "code '%s' is already declared", s->name);
         map_put(c->a, &c->t->codes, s->name, c->t->codev.len);

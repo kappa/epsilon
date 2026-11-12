@@ -56,6 +56,11 @@ TEST(strict_keeps_the_prohibition) {
     CHECK(t_err_strict("начало ьн:=1; стоп конец*", STAGE_SEMA) == E_RESERVED_NAME && t_loc().col == 8);
     CHECK(t_err("начало ьн:=1; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK);
 }
+TEST(strict_rejects_private_code_names) {
+    CHECK(t_err_strict("начало код 'ьк'=1; стоп конец*", STAGE_SEMA) == E_RESERVED_NAME && t_loc().col == 12);
+    CHECK(t_err_strict("начало код 'Ьк'=1; стоп конец*", STAGE_SEMA) == E_RESERVED_NAME);
+    CHECK(t_err("начало код 'ьк'=1; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK);
+}
 TEST(private_open_procedure) {
     CHECK(t_run("нужно Скрытая; начало стоп конец*", "итог", v) == E_OK && v[0] == 2);
     CHECK(t_err("нужно Скрытая; начало ьШаг; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_UNDECLARED && t_loc().file == 0);
@@ -128,6 +133,7 @@ int main(void) {
     RUN(private_names);
     RUN(private_names_shown_as_written);
     RUN(strict_keeps_the_prohibition);
+    RUN(strict_rejects_private_code_names);
     RUN(private_open_procedure);
     RUN(private_names_beyond_significant_prefix);
     RUN(language_version_in_message);

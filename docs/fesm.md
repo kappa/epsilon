@@ -57,7 +57,7 @@ file").
 | Labels as data | Rejected at translation, including a label on a machine command | `P_LABEL_AS_DATA` |
 | Printer character | The value sent must be a Unicode scalar value: 0…0xD7FF or 0xE000…0x10FFFF | `R_BAD_CHARACTER` |
 | Significant name length | Whole name | |
-| Names beginning `ь` or `Ь` | Private to the file they are written in (`docs/program-header.md`, "Private names"), in the main file too. Under `--strict-1972` a value or program name beginning so is rejected (LS §3.5); a code name is not checked | `E_RESERVED_NAME` |
+| Names beginning `ь` or `Ь` | Private to the file they are written in (`docs/program-header.md`, "Private names"), in the main file too. Under `--strict-1972` a value, program or code name beginning so is rejected at its declaration or first use (LS §3.5) | `E_RESERVED_NAME` |
 | A name used in two files | One name. Declaring it again, of any kind, or using another file's procedure or label as a value, is a clash, reported in the file loaded later and citing the other (`docs/program-header.md`, "Names shared between files") | `E_DUP_NAME` |
 | `список слов` | Supported (LS §4.5 documents it for Minsk-22; enabling it here is a choice of this machine) | |
 | Limits | Source ≤ 16 MiB (each needed file too); open-procedure nesting ≤ 256; closed-procedure description nesting ≤ 256; expanded program ≤ 4 000 000 tokens; files needing files ≤ 256 deep | `E_SOURCE_TOO_BIG` (`E_LIBRARY` for a needed file), `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE`, `E_FEATURE_DEPENDENCY` |
