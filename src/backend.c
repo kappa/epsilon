@@ -21,6 +21,7 @@ static int vm_backend_run(const IrProgram *p, const RunOpts *o, FILE *out, Diag 
     Vm *vm = vm_new(p, vo);
     int status = 0;
     if (vm_run(vm, d) != E_OK) {
+        fflush(out);
         diag_print(d, stderr);
         status = 2;
     } else {

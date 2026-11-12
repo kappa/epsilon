@@ -43,7 +43,9 @@ neg.eps:1:11: error[E_SYNTAX]: expected a number, code name or value name, found
 ```
 
 Exit codes: 0 `стоп` reached or check passed, 1 translation error, 2 runtime
-failure (or a write error on standard output), 64 usage error.
+failure (or a write error on standard output), 64 usage error. A failed
+write to standard output gives 2 even if the program saw it in the printer's
+result, handled it and reached `стоп`.
 
 ## Printing
 
@@ -69,7 +71,7 @@ $ ./build/epsilon run digits.eps
 ```
 
 Output is sent a line at a time, on each line break (code point 10), and at
-the end of the run. A value that is not a Unicode scalar value is
+the end of the run; it may also be sent earlier, when the output buffer fills. A value that is not a Unicode scalar value is
 `R_BAD_CHARACTER`.
 
 ## Usage

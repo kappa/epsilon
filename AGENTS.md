@@ -148,7 +148,8 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
   the class: `E_` translation error, `P_` profile error, `R_` runtime failure,
   `W_` warning. Do not rename or reuse an existing code.
 - **Exit codes.** 0 success, 1 translation error, 2 runtime failure or write
-  error, 64 usage error.
+  error, 64 usage error. A write error on standard output gives 2 even if the
+  program saw it through the printer's result and reached `стоп`.
 - **Memory.** Everything a translation produces lives in one arena; nothing is
   freed individually. The VM owns its memory with `malloc` and `vm_free`.
 - **No undefined behaviour passes silently.** Where LS leaves a case

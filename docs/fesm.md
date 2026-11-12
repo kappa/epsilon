@@ -91,7 +91,7 @@ form of the M-220 (LS §7.11, `docs/machines.md`):
 | Field | Role |
 |---|---|
 | `op` | The operation code, written in octal |
-| `a1`, `a2` | Inputs, read in this order before the command acts. A used input may be anything that can stand on the right of an assignment |
+| `a1`, `a2` | Inputs, read in this order before the command acts. A used input may be anything that can stand as an operand on the right of an assignment: a number, a value name, a list element; not an expression such as `x+71`, `↑x` or `x←3` |
 | `a3` | Output, written when the command completes. A used output may be anything that can stand on the left of an assignment |
 
 An unused field is written `0`; anything else there is `P_MACHINE_COMMAND`.
@@ -118,6 +118,9 @@ The printer is standard output, and it works by lines:
   A failure is then reported by the command during which it was learned.
 - Characters still in the printer when the program ends are transmitted then.
   A failure at that point is a write error on standard output, exit 2.
+- Once the printer has failed, the run exits 2 with `epsilon: write error on
+  standard output`, whenever the failure was learned and even if the program
+  saw it in `r`, handled it and reached `стоп`.
 - The behaviour is the same whether the output goes to a terminal, a file or
   a pipe.
 
@@ -183,9 +186,9 @@ COL are 1-based; COL counts code points. The first error ends translation.
 
 | Exit | Meaning |
 |---|---|
-| 0 | `стоп` reached, or the check passed |
+| 0 | `стоп` reached with no printer failure, or the check passed |
 | 1 | translation error (core or profile) |
-| 2 | runtime failure, or a write error on standard output (`epsilon: write error on standard output` on stderr) |
+| 2 | runtime failure, or a write error on standard output (`epsilon: write error on standard output` on stderr). A printer failure gives 2 even when the program handled it and reached `стоп` |
 | 64 | usage error: unknown subcommand, option, backend or dump name; bad option value; malformed id on the command line; `--need` with `--strict-1972`; unreadable file |
 
 ## Historical machines: check only

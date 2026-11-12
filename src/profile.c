@@ -10,7 +10,7 @@ static const Command fesm_commands[] = {
 /* LS §2.1. */
 const Profile profile_table[] = {
     /* name      id           ver word arith sig  index_sum formal_any word_lists commands */
-    { "ФЭСМ",    "ФЭСМ-2",    2,  45,  36,   0,   true,     true,      true,      { CS_DEFINED, fesm_commands, 1 } },
+    { "ФЭСМ",    "ФЭСМ-2",    2,  45,  36,   0,   true,     true,      true,      { CS_DEFINED, fesm_commands, sizeof fesm_commands / sizeof fesm_commands[0] } },
     { "М220",    "М220-1",    1,  45,  36,   5,   false,    false,     false,     { CS_OPAQUE, NULL, 0 } },
     { "БЭСМ6",   "БЭСМ6-1",   1,  48,  40,   6,   true,     true,      false,     { CS_OPAQUE, NULL, 0 } },
     { "Минск22", "Минск22-1", 1,  36,  36,   6,   true,     true,      true,      { CS_OPAQUE, NULL, 0 } },

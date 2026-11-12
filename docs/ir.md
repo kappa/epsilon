@@ -239,7 +239,7 @@ written last. A failure leaves the destination untouched.
 | `I_RET` | `ret` | Pop the return address and go there | `R_RETURN_WITHOUT_CALL` |
 | `I_STOP` | `stop` | End the run successfully | |
 | `I_TRAP` | `trap CODE` | Fail with the error code in `aux` | always |
-| `I_CMD` | `cmd OP A B -> D` | A machine command with operation code `aux`: inputs `a`, `b` (an unused input is `#0`), output `dst` (unused: `OPD_NONE`, printed `_`). The IR gives it no meaning; the machine's backends do | defined by the machine |
+| `I_CMD` | `cmd OP A B -> D` | A machine command with operation code `aux`, which the listing prints in decimal while source writes it in octal: inputs `a`, `b` (an unused input is `#0`), output `dst` (unused: `OPD_NONE`, printed `_`). The IR gives it no meaning; the machine's backends do | defined by the machine |
 
 Details:
 

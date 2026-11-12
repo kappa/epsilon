@@ -165,6 +165,38 @@ EOF
     fi
 fi
 
+# A closed pipe is a printer failure the program sees, not a signal that kills it.
+cat > "$tmp/pipe.eps" <<'EOF'
+начало
+    (1,65,0,r); (1,10,0,r);
+    i:=0;
+М1: i:=i+1;
+    (1,65,0,r); (1,10,0,r);
+    r=1? да Отказ;
+    i<20000? да М1;
+    стоп;
+Отказ: z:=0; y:=1/z
+конец*
+EOF
+( "$bin" run --max-steps 1000000 "$tmp/pipe.eps" 2> "$tmp/err"; echo $? > "$tmp/status" ) | head -c 1 > /dev/null
+status=$(cat "$tmp/status")
+if [ "$status" = 2 ] && grep -q R_DIV_ZERO "$tmp/err" && ! grep -qi "broken pipe" "$tmp/err"; then
+    passed=$((passed + 1))
+else
+    echo "FAIL closed-pipe: exit $status, want 2 and R_DIV_ZERO: $(cat "$tmp/err")"
+    failed=$((failed + 1))
+fi
+
+# Output written before a runtime failure, even an unfinished line, comes first in a combined log.
+printf 'начало (1,72,0,r); z:=0; y:=1/z конец*\n' > "$tmp/flush.eps"
+"$bin" run "$tmp/flush.eps" > "$tmp/log" 2>&1
+if [ "$(head -c 1 "$tmp/log")" = H ] && grep -q R_DIV_ZERO "$tmp/log"; then
+    passed=$((passed + 1))
+else
+    echo "FAIL flush-before-failure: log is '$(cat "$tmp/log")'"
+    failed=$((failed + 1))
+fi
+
 printf "начало код 'x'=1; стоп конец*\n" > "$tmp/quoted.eps"
 if expect tokens-quoted 0 tokens "$tmp/quoted.eps"; then
     if grep -qx "1:[0-9]* QUOTED 'x'" "$tmp/out"; then

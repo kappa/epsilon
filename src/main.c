@@ -1,4 +1,9 @@
+/* POSIX reserves this name for the application to define, before any header. */
+/* NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
+#define _POSIX_C_SOURCE 200809L
+
 #include <errno.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -287,6 +292,10 @@ static int run_cli(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
+#ifdef SIGPIPE
+    /* A closed pipe is then a write error on stdout, which the printer reports to the program. */
+    signal(SIGPIPE, SIG_IGN);
+#endif
     int status = run_cli(argc, argv);
     if (fflush(stdout) != 0 || ferror(stdout)) {
         fputs("epsilon: write error on standard output\n", stderr);

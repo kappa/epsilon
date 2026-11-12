@@ -358,6 +358,7 @@ static void parse_command(Parser *p, Stmt *s) {
     next(p);
     Token *op = cur(p);
     if (op->kind != T_NUMBER) syntax(p, "an octal operation code");
+    s->name_loc = op->loc;
     for (uint32_t i = 0; i < op->len; i++) {
         unsigned digit = (unsigned)(op->text[i] - '0');
         if (digit > 7) diag_fail(p->d, E_SYNTAX, op->loc, "operation code %s is not octal", op->text);

@@ -463,8 +463,10 @@ static int step(Vm *vm, uint32_t *pc) {
     case I_ALLOC:
         return allocate(vm, in);
     case I_CMD:
-        if (in->aux != 1) bad_ir(vm, "unknown machine command");
-        return print_char(vm, in);
+        switch (in->aux) {
+        case 1: return print_char(vm, in);
+        default: bad_ir(vm, "unknown machine command");
+        }
     }
     bad_ir(vm, "unknown opcode");
 }

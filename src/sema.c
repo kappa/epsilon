@@ -149,7 +149,7 @@ static Symbol *value_name(Checker *c, const char *key, SrcLoc loc) {
     bool opaque = c->p->commands.kind == CS_OPAQUE;
     if (s->kind == SY_LABEL && !(opaque && s->decl->kind == ST_MACHINE))
         diag_fail(c->d, P_LABEL_AS_DATA, loc, "label '%s' is used as data; %s", key,
-                  opaque ? "only labels of machine commands may be" : "this profile allows no label as data");
+                  opaque ? "only labels of machine commands may be" : "this machine allows no label as data");
     if (s->kind == SY_CLOSED || s->kind == SY_OPEN)
         diag_fail(c->d, E_KIND, loc, "%s '%s' is used as a value", kind_word(s->kind), key);
     return s;
@@ -188,7 +188,7 @@ static void check_ref(Checker *c, const Primary *x, bool dest) {
     for (int i = 0; i < x->nidx; i++) {
         const IndexExpr *ix = &x->idx[i];
         if (ix->op != T_EOF && !c->p->index_sum)
-            diag_fail(c->d, P_INDEX_FORM, ix->a.loc, "this profile allows only a single number or name as a subscript");
+            diag_fail(c->d, P_INDEX_FORM, ix->a.loc, "this machine allows only a single number or name as a subscript");
         uint64_t v;
         bool known = check_atom(c, &ix->a, true, &v);
         if (ix->op != T_EOF) check_atom(c, &ix->b, true, &(uint64_t){0});
@@ -262,7 +262,7 @@ static void check_formals(Checker *c, const Stmt *s) {
         Symbol *old = find(c, f->name);
         if (!old) new_scalar(c, f->name, f->loc);
         else if (!c->p->formal_any_kind)
-            diag_fail(c->d, P_FORMAL, f->loc, "formal '%s' must be a new name under this profile; it is a %s",
+            diag_fail(c->d, P_FORMAL, f->loc, "formal '%s' must be a new name on this machine; it is a %s",
                       f->name, kind_word(old->kind));
         else if (!has_storage(old->kind))
             diag_fail(c->d, E_KIND, f->loc, "%s '%s' cannot be a formal", kind_word(old->kind), f->name);
@@ -272,7 +272,7 @@ static void check_formals(Checker *c, const Stmt *s) {
 /* docs/machines.md, "The four-field form". */
 static void check_command(Checker *c, const Stmt *s) {
     const Command *k = s->value <= UINT_MAX ? command_find(c->p, (unsigned)s->value) : NULL;
-    if (!k) diag_fail(c->d, P_MACHINE_COMMAND, s->loc, "machine %s has no command %" PRIo64, c->p->id, s->value);
+    if (!k) diag_fail(c->d, P_MACHINE_COMMAND, s->name_loc, "machine %s has no command %" PRIo64, c->p->id, s->value);
     const bool used[3] = { k->a1, k->a2, k->a3 };
     for (int i = 0; i < 3; i++) {
         const Primary *f = &s->args[i];
@@ -328,7 +328,7 @@ static void check_stmt(Checker *c, const Stmt *s) {
         break;
     case ST_WORDLIST:
         if (!c->p->word_lists)
-            diag_fail(c->d, P_WORD_LIST, s->loc, "'список слов' is not available under this profile");
+            diag_fail(c->d, P_WORD_LIST, s->loc, "'список слов' is not available on this machine");
         /* fall through */
     case ST_LIST:
         sym = declare(c, s->name, s->name_loc, s->kind == ST_LIST ? SY_LIST : SY_WORDLIST, false);
@@ -353,7 +353,7 @@ static void check_stmt(Checker *c, const Stmt *s) {
     case ST_MACHINE:
         if (c->p->commands.kind == CS_DEFINED) check_command(c, s);
         else if (c->p->commands.kind != CS_OPAQUE)
-            diag_fail(c->d, P_MACHINE_COMMAND, s->loc, "raw machine commands are not available under this profile");
+            diag_fail(c->d, P_MACHINE_COMMAND, s->loc, "raw machine commands are not available on this machine");
         break;
     }
 }

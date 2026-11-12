@@ -26,7 +26,7 @@ typedef struct Stmt Stmt;
 typedef struct { Stmt *data; size_t len, cap; } StmtVec;
 struct Stmt {
     StmtKind kind; const char *label; SrcLoc loc, label_loc;     /* label NULL if none */
-    const char *name; SrcLoc name_loc;       /* declared name, call target, jump target (ST_GOTO, ST_COND) */
+    const char *name; SrcLoc name_loc;       /* declared name, call target, jump target (ST_GOTO, ST_COND); name_loc: ST_MACHINE (defined set) operation code */
     Primary dst; Expr expr;                  /* ST_ASSIGN */
     Primary lhs, rhs; TokKind relop;         /* ST_COND; for T_IN/T_NOTIN rhs.kind == PR_CODE */
     uint64_t value;                          /* ST_CONST; ST_MACHINE (defined set): operation code */

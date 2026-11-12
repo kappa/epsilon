@@ -65,7 +65,7 @@ TEST(machine_command_checks) {
     CHECK(S("x:=65; (1, x, 0, r); y:=r", PO) == E_OK);
     CHECK(S("(1, 65, 0, r)", PO) == E_OK);
     CHECK(S("список A[4×9]; A[1]:=65; (1, A[1], 0, A[2])", PO) == E_OK);
-    CHECK(S("(2, 65, 0, r)", PO) == P_MACHINE_COMMAND);
+    CHECK(S("(2, 65, 0, r)", PO) == P_MACHINE_COMMAND && t_loc().col == 9);
     CHECK(S("(50, 2500, 0, 0)", PO) == P_MACHINE_COMMAND);
     CHECK(S("(1, 65, 5, r)", PO) == P_MACHINE_COMMAND);
     CHECK(S("(1, 65, x, r)", PO) == P_MACHINE_COMMAND);
