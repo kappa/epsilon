@@ -122,9 +122,12 @@ static void load(Loader *L, const Id *id, const char *path, FileKey key, const c
     const Id *lib = entry_id(&h, HE_LIBRARY), *machine = entry_id(&h, HE_MACHINE), *language = entry_id(&h, HE_LANGUAGE);
     if (lib) { n.has_version = true; n.version = lib->version; }
     check_version(a, d, id, &n);
-    if (machine && (strcmp(machine->name, L->machine->name) != 0 || (machine->has_version && machine->version != L->machine->version)))
-        diag_fail(d, E_FEATURE_CONFLICT, id->loc, "'%s' is written for machine '%s', the program for '%s'",
-                  diag_path(a, path), machine->name, L->machine->id);
+    if (machine && (strcmp(machine->name, L->machine->name) != 0 || (machine->has_version && machine->version != L->machine->version))) {
+        char version[16] = "";
+        if (machine->has_version) snprintf(version, sizeof version, "-%u", machine->version);
+        diag_fail(d, E_FEATURE_CONFLICT, id->loc, "'%s' is written for machine '%s%s', the program for '%s'",
+                  diag_path(a, path), machine->name, version, L->machine->id);
+    }
     if (language && (strcmp(language->name, LANGUAGE) != 0 || (language->has_version && language->version != LANGUAGE_VERSION))) {
         char version[16] = "";
         if (language->has_version) snprintf(version, sizeof version, "-%u", language->version);

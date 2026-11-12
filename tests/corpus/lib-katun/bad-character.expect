@@ -1,0 +1,5 @@
+source: docs/katun.md
+args: run
+exit: 2
+stderr: R_BAD_CHARACTER
+stderr: Катунь.eps:

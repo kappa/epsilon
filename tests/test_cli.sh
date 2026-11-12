@@ -42,6 +42,13 @@ has_line() {
     failed=$((failed + 1))
 }
 
+# has_prefix NAME TEXT: some line of the stdout of the last expect starts with TEXT.
+has_prefix() {
+    if cut -c1-${#2} "$tmp/out" | grep -qxF -- "$2"; then passed=$((passed + 1)); return; fi
+    echo "FAIL $1: no stdout line starting '$2' in: $(cat "$tmp/out")"
+    failed=$((failed + 1))
+}
+
 # line_is NAME N TEXT: line N of the stdout of the last expect is exactly TEXT.
 line_is() {
     got=$(sed -n "$2p" "$tmp/out")
@@ -172,13 +179,7 @@ expect katun-checks-alone 0 check lib/Катунь.eps
 expect katun-runs-alone 2 run lib/Катунь.eps &&
     has katun-runs-alone err R_FELL_OFF_END
 expect katun-config 0 --print-config "$corpus/lib-katun/sum.eps" &&
-    has_line katun-config 'extensions: строки-1'
-if grep -q '^libraries: Катунь-1 (' "$tmp/out"; then
-    passed=$((passed + 1))
-else
-    echo "FAIL katun-config: no line starting 'libraries: Катунь-1 (' in: $(cat "$tmp/out")"
-    failed=$((failed + 1))
-fi
+    has_line katun-config 'extensions: строки-1' && has_prefix katun-config 'libraries: Катунь-1 ('
 
 # chain DIR N: DIR/Ц1.eps … DIR/ЦN.eps, each needing the next; DIR/chain.eps needs Ц1.
 chain() {
@@ -246,6 +247,28 @@ EOF
         passed=$((passed + 1))
     else
         echo "FAIL katun-printer-fails: exit $status, want 2 and R_DIV_ZERO: $(cat "$tmp/err")"
+        failed=$((failed + 1))
+    fi
+
+    # After a failed СТРОКА the line is empty: 256 digits fit, and the next СТРОКА fails too.
+    cat > "$tmp/katun-empties.eps" <<'EOF'
+нужно Катунь;
+начало
+    ЧИСЛО(0,0,1); СТРОКА; СВ≠2? да Плохо;
+    i:=0;
+М1: i:=i+1; ЧИСЛО(0,0,7); СВ≠0? да Плохо; i<256? да М1;
+    СТРОКА; СВ≠2? да Плохо;
+    z:=0; y:=1/z;
+    стоп;
+Плохо: x:=1; y:=x−2
+конец*
+EOF
+    "$bin" run "$tmp/katun-empties.eps" > /dev/full 2> "$tmp/err"
+    status=$?
+    if [ "$status" = 2 ] && grep -q R_DIV_ZERO "$tmp/err" && ! grep -q R_NEGATIVE "$tmp/err"; then
+        passed=$((passed + 1))
+    else
+        echo "FAIL katun-failure-empties-line: exit $status, want 2 and R_DIV_ZERO only: $(cat "$tmp/err")"
         failed=$((failed + 1))
     fi
 fi

@@ -1,0 +1,3 @@
+source: docs/katun.md
+args: run
+exit: 0
