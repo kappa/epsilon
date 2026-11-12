@@ -12,7 +12,6 @@ TEST(unicode_ops) {
 }
 TEST(aliases) {
     CHECK_STR(t_kinds("- | ^ << >> @ <= >= != ~ !~ *", false), "MINUS OR XOR SHL SHR UP LE GE NE IN NOTIN STAR");
-    CHECK_STR(t_kinds("a-b", true), "E_ALIAS_IN_STRICT");
 }
 TEST(annotation) {
     CHECK_STR(t_kinds("замкнутая процедура НОД(a,b); делитель: 100% #! 'x; начало конец", false),
@@ -26,6 +25,17 @@ TEST(damaged_input) {
     CHECK_STR(t_kinds("'abc", false), "E_UNTERMINATED_QUOTE");
     CHECK(t_err("стоп\n  $", "portable-45", STAGE_LEX) == E_BAD_CHAR);
     CHECK(t_loc().line == 2 && t_loc().col == 3);
+}
+TEST(strings) {
+    CHECK_STR(t_kinds("описание \"а б\"; начало", false), "NAME STRING SEMI BEGIN");
+    CHECK(t_err("начало x:=\"а\nб\"", "portable-45", STAGE_LEX) == E_UNTERMINATED_QUOTE);
+    CHECK(t_err("начало x:=\"а", "portable-45", STAGE_LEX) == E_UNTERMINATED_QUOTE);
+    CHECK(t_err("начало x:=\"а\"; стоп конец*", "portable-45", STAGE_SEMA) == E_BAD_CHAR);
+    CHECK(t_loc().line == 1 && t_loc().col == 11);
+}
+TEST(strict_alias_only_after_begin) {
+    CHECK_STR(t_kinds("ФЭСМ-1 начало", true), "NAME MINUS NUMBER BEGIN");
+    CHECK_STR(t_kinds("начало x:=y-1", true), "E_ALIAS_IN_STRICT");
 }
 TEST(nul_byte) {    /* cannot go through the C-string helpers */
     Arena *a = arena_new(); Diag d = {0}; Translation t;
@@ -41,6 +51,8 @@ int main(void) {
     RUN(annotation);
     RUN(no_comments);
     RUN(damaged_input);
+    RUN(strings);
+    RUN(strict_alias_only_after_begin);
     RUN(nul_byte);
     return t_summary();
 }

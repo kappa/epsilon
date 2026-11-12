@@ -13,6 +13,10 @@ bool translate(Arena *a, Diag *d, const Profile *p, const char *src, size_t n,
     out->tokens = lex(a, d, src, n, strict);
     if (upto == STAGE_LEX) return true;
 
+    for (size_t i = 0; i < out->tokens.len; i++)
+        if (out->tokens.data[i].kind == T_STRING)
+            diag_fail(d, E_BAD_CHAR, out->tokens.data[i].loc, "the character '\"' is not an EPSILON symbol");
+
     out->expanded = expand_open(a, d, p, out->tokens);
     if (upto == STAGE_EXPAND) return true;
 

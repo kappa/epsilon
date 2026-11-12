@@ -3,7 +3,7 @@
 #include <string.h>
 
 static const char *const tok_names[] = {
-    "EOF", "NAME", "PNAME", "NUMBER", "QUOTED",
+    "EOF", "NAME", "PNAME", "NUMBER", "QUOTED", "STRING",
     "BEGIN", "END", "STOP", "GOTO", "YES", "WORD", "LIST", "WORDS_OF", "CONST", "CODE", "PROC", "CLOSED", "OPEN",
     "COMMA", "COLON", "SEMI", "ASSIGN", "EQ", "QUESTION", "LPAREN", "RPAREN", "LBRACK", "RBRACK", "STAR",
     "PLUS", "MINUS", "TIMES", "SLASH", "AND", "OR", "XOR", "SHL", "SHR", "UP",
@@ -41,6 +41,7 @@ static const struct { const char *text; TokKind kind; const char *canonical; } o
 
 typedef struct {
     Arena *a; Diag *d; bool strict;
+    bool begun;                       /* a T_BEGIN has been pushed; strict applies from there */
     const char *p, *end;
     SrcLoc loc;                       /* of *p */
     TokenVec toks;
@@ -92,19 +93,20 @@ static TokKind classify_run(const char *s, size_t len) {
     return is_digit((unsigned char)s[0]) ? T_PNAME : T_NAME;
 }
 
-static void lex_quoted(Lexer *lx) {
+/* `'…'` and `"…"`: one line, no escapes. */
+static void lex_quoted(Lexer *lx, char delim, TokKind kind) {
     SrcLoc open = lx->loc;
-    advance(lx, '\'', 1);
+    advance(lx, (uint32_t)delim, 1);
     const char *start = lx->p;
     for (;;) {
         if (lx->p == lx->end || *lx->p == '\n' || *lx->p == '\r')
             diag_fail(lx->d, E_UNTERMINATED_QUOTE, open, "quotation not closed before end of line or file");
         int len; uint32_t cp = peek(lx, &len);
-        if (cp == '\'') break;
+        if (cp == (uint32_t)delim) break;
         advance(lx, cp, len);
     }
-    push(lx, T_QUOTED, start, (size_t)(lx->p - start), open);
-    advance(lx, '\'', 1);
+    push(lx, kind, start, (size_t)(lx->p - start), open);
+    advance(lx, (uint32_t)delim, 1);
 }
 
 static void lex_operator(Lexer *lx, uint32_t cp) {
@@ -112,7 +114,7 @@ static void lex_operator(Lexer *lx, uint32_t cp) {
     for (size_t i = 0; i < sizeof operators / sizeof operators[0]; i++) {
         size_t n = strlen(operators[i].text);
         if (n > left || memcmp(operators[i].text, lx->p, n) != 0) continue;
-        if (operators[i].canonical && lx->strict)
+        if (operators[i].canonical && lx->strict && lx->begun)
             diag_fail(lx->d, E_ALIAS_IN_STRICT, lx->loc,
                       "ASCII alias '%s' for '%s' is not allowed under --strict-1972",
                       operators[i].text, operators[i].canonical);
@@ -145,7 +147,7 @@ static void skip_annotation(Lexer *lx) {
 }
 
 TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict) {
-    Lexer lx = { a, d, strict, src, src + n, { 1, 1, 0 }, { 0 } };
+    Lexer lx = { a, d, strict, false, src, src + n, { 1, 1, 0 }, { 0 } };
     if (n >= 3 && memcmp(src, "\xEF\xBB\xBF", 3) == 0) lx.p += 3;
 
     bool after_closed = false;        /* inside a closed procedure header */
@@ -161,12 +163,15 @@ TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict) {
             size_t run = (size_t)(lx.p - start);
             push(&lx, classify_run(start, run), start, run, at);
         } else if (cp == '\'') {
-            lex_quoted(&lx);
+            lex_quoted(&lx, '\'', T_QUOTED);
+        } else if (cp == '"') {
+            lex_quoted(&lx, '"', T_STRING);
         } else {
             lex_operator(&lx, cp);
         }
 
         switch (lx.toks.data[lx.toks.len - 1].kind) {
+        case T_BEGIN: lx.begun = true; break;
         case T_CLOSED: after_closed = true; depth = 0; break;
         case T_LPAREN: if (after_closed) depth++; break;
         case T_RPAREN: if (after_closed && depth) depth--; break;
