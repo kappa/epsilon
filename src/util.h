@@ -13,6 +13,8 @@ void   arena_free(Arena *);
 
 /* Bytes used by the code point at s; 0 = invalid, truncated, overlong or surrogate. */
 int utf8_decode(const char *s, const char *end, uint32_t *cp);
+/* Code points in len bytes of valid UTF-8. */
+size_t utf8_count(const char *s, size_t len);
 
 /* Returns storage for at least *cap * 2 elements holding the old *cap elements.
    A NULL arena uses realloc, so the caller frees the data. */

@@ -95,3 +95,10 @@ int utf8_decode(const char *s, const char *end, uint32_t *cp) {
     *cp = c;
     return n;
 }
+
+size_t utf8_count(const char *s, size_t len) {
+    size_t n = 0;
+    for (size_t i = 0; i < len; i++)
+        if (((unsigned char)s[i] & 0xC0) != 0x80) n++;
+    return n;
+}
