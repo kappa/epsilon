@@ -443,6 +443,8 @@ static int step(Vm *vm, uint32_t *pc) {
         return write_opd(vm, &in->dst, a);
     case I_ALLOC:
         return allocate(vm, in);
+    case I_CMD:
+        bad_ir(vm, "machine command");
     }
     bad_ir(vm, "unknown opcode");
 }

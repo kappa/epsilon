@@ -7,7 +7,7 @@ typedef struct { const char *key; uint32_t at; } Mark;      /* label or closed-p
 typedef struct { const char *key; uint32_t instr; } Fixup;  /* instruction whose target is key */
 
 typedef struct {
-    Arena *a; Diag *d; const Sema *s;
+    Arena *a; Diag *d; const Sema *s; const Profile *machine;
     uint32_t *layout_of;              /* by storage ordinal: layout index of a word or word list */
     uint64_t temp_base;               /* address of the first call temporary */
     size_t ntemps;
@@ -147,6 +147,16 @@ static void lower_call(Lowerer *l, const Stmt *s) {
     push_to(l, (Instr){ .op = I_CALL, .loc = s->loc }, s->name);
 }
 
+static void lower_command(Lowerer *l, const Stmt *s) {
+    if (s->nargs != 3)
+        diag_fail(l->d, P_MACHINE_COMMAND, s->loc, "raw machine commands cannot be executed by this backend");
+    const Command *c = command_find(l->machine, (unsigned)s->value);
+    push(l, (Instr){ .op = I_CMD, .loc = s->loc, .aux = (uint32_t)s->value,
+                     .a = c->a1 ? operand(l, &s->args[0]) : imm(0),
+                     .b = c->a2 ? operand(l, &s->args[1]) : imm(0),
+                     .dst = c->a3 ? operand(l, &s->args[2]) : (Operand){ .kind = OPD_NONE } });
+}
+
 static void lower_list(Lowerer *l, const StmtVec *v);
 
 static void lower_stmt(Lowerer *l, const Stmt *s) {
@@ -156,7 +166,8 @@ static void lower_stmt(Lowerer *l, const Stmt *s) {
     case ST_EMPTY: case ST_CONST: case ST_CODE: case ST_WORD:
         break;
     case ST_MACHINE:
-        diag_fail(l->d, P_MACHINE_COMMAND, s->loc, "raw machine commands cannot be executed by this backend");
+        lower_command(l, s);
+        break;
     case ST_ASSIGN:
         lower_assign(l, s);
         break;
@@ -265,7 +276,7 @@ IrProgram *lower(Arena *a, Diag *d, const Config *c, const Program *prog, const 
     for (size_t i = 0; i < c->nfeatures; i++) {
         p->features[i] = feature_id(a, c->features[i]);
     }
-    Lowerer l = { .a = a, .d = d, .s = s, .temp_base = 1 + (uint64_t)s->nstorage };
+    Lowerer l = { .a = a, .d = d, .s = s, .machine = pr, .temp_base = 1 + (uint64_t)s->nstorage };
     lower_storage(&l, p, pr->word_bits);
     lower_list(&l, &prog->stmts);
     push(&l, (Instr){ .op = I_TRAP, .loc = prog->end_loc, .aux = R_FELL_OFF_END });

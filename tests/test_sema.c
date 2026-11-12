@@ -99,6 +99,14 @@ TEST(storage_order) {
         CHECK(sema_lookup(t.sema, names[i]) && sema_lookup(t.sema, names[i])->storage == i);
     arena_free(a);
 }
+TEST(command_storage_order) {
+    Arena *a = arena_new(); Diag d = {0}; Translation t;
+    const char *src = "начало (1, p, 0, q); стоп конец*";
+    CHECK(translate(a, &d, t_sel(PO), src, strlen(src), false, STAGE_SEMA, &t));
+    const Symbol *sp = t.sema ? sema_lookup(t.sema, "p") : NULL, *sq = t.sema ? sema_lookup(t.sema, "q") : NULL;
+    CHECK(sp && sq && sp->storage == 0 && sq->storage == 1);
+    arena_free(a);
+}
 
 int main(void) {
     RUN(names);
@@ -113,5 +121,6 @@ int main(void) {
     RUN(expanded_duplicate_cites_call);
     RUN(confusable_warning);
     RUN(storage_order);
+    RUN(command_storage_order);
     return t_summary();
 }

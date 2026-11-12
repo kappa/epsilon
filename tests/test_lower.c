@@ -50,7 +50,21 @@ TEST(codes_and_print) {
     ir_print(p, f); rewind(f); fgets(buf, sizeof buf, f); fclose(f);
     CHECK_STR(buf, "0000 move @1 <- #9\n");
 }
-TEST(machine_command_not_lowered) {      /* unreachable under ФЭСМ; a profile that allowed it must not drop it */
+TEST(machine_command) {
+    IrProgram *p = L("x:=65; (1, x, 0, r); стоп");
+    CHECK(p->instrs[1].op == I_CMD && p->instrs[1].aux == 1);
+    CHECK(p->instrs[1].a.kind == OPD_CELL && p->instrs[1].b.kind == OPD_IMM && p->instrs[1].b.v == 0);
+    CHECK(p->instrs[1].dst.kind == OPD_CELL && p->instrs[1].dst.v == 2);
+    char buf[3][64] = {{0}}; FILE *f = tmpfile(); if (!f) { T_FAIL("tmpfile failed"); return; }
+    ir_print(p, f); rewind(f);
+    for (int i = 0; i < 3; i++) if (!fgets(buf[i], sizeof buf[i], f)) buf[i][0] = 0;
+    fclose(f);
+    CHECK_STR(buf[1], "0001 cmd 1 @1 #0 -> @2\n");
+}
+TEST(opaque_command_not_lowered) {
+    CHECK(t_err(P("(50,2500,0,0); стоп"), "М220", STAGE_LOWER) == P_NO_BACKEND);
+}
+TEST(raw_command_not_lowered) {          /* a backend for a machine with an opaque set must not drop its commands */
     Profile pr = *profile_find("ФЭСМ");
     pr.commands = (CommandSet){ CS_OPAQUE, NULL, 0 };
     Arena *a = arena_new(); Diag d = {0};
@@ -86,7 +100,9 @@ int main(void) {
     RUN(lists);
     RUN(procedures);
     RUN(codes_and_print);
-    RUN(machine_command_not_lowered);
+    RUN(machine_command);
+    RUN(opaque_command_not_lowered);
+    RUN(raw_command_not_lowered);
     RUN(features_from_config);
     RUN(check_only_profile);
     return t_summary();

@@ -26,14 +26,15 @@ typedef struct {
 typedef struct { unsigned nfields; uint8_t shift[48], width[48]; } Layout;   /* shift: bit position of the field's lowest bit */
 typedef struct { unsigned nbits; uint64_t mask, lo, hi; } IrCodeSet;
 typedef enum { I_MOVE, I_BIN, I_SHL, I_SHR, I_ADDR, I_JUMP, I_BR, I_BR_IN,
-               I_ALLOC, I_CALL, I_RET, I_STOP, I_TRAP } IrOp;
+               I_ALLOC, I_CALL, I_RET, I_STOP, I_TRAP, I_CMD } IrOp;
 typedef struct {
     IrOp op;
     char sub;          /* I_BIN: + - * / & | ^   I_BR: < > = n(≠) l(≤) g(≥)   I_BR_IN: 'n' if negated, else 0 */
     Operand dst, a, b; /* I_MOVE dst←a. I_BIN dst←a sub b. I_SHL/I_SHR dst←a by aux. I_ADDR dst←address of a.
-                          I_BR compares a, b. I_BR_IN tests a. I_ALLOC: dst = header cell, a = length */
+                          I_BR compares a, b. I_BR_IN tests a. I_ALLOC: dst = header cell, a = length.
+                          I_CMD: a, b inputs (unused: #0), dst output (unused: OPD_NONE); meaning given by the backend */
     uint32_t target;   /* I_JUMP, I_BR, I_BR_IN, I_CALL: instruction index */
-    uint32_t aux;      /* I_SHL/I_SHR: count. I_BR_IN: codeset index. I_ALLOC: element width, 0 = one cell per element. I_TRAP: ErrCode */
+    uint32_t aux;      /* I_SHL/I_SHR: count. I_BR_IN: codeset index. I_ALLOC: element width, 0 = one cell per element. I_TRAP: ErrCode. I_CMD: operation code */
     SrcLoc loc;        /* the whole location of the statement, expansion index included */
 } Instr;
 typedef struct { const char *name; uint64_t addr; } IrSym;

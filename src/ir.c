@@ -81,6 +81,14 @@ void ir_print(const IrProgram *p, FILE *out) {
         case I_RET:  fputs("ret", out); break;
         case I_STOP: fputs("stop", out); break;
         case I_TRAP: fprintf(out, "trap %s", err_name((ErrCode)in->aux)); break;
+        case I_CMD:
+            fprintf(out, "cmd %" PRIu32 " ", in->aux);
+            print_operand(&in->a, out);
+            fputc(' ', out);
+            print_operand(&in->b, out);
+            fputs(" -> ", out);
+            if (in->dst.kind == OPD_NONE) fputc('_', out); else print_operand(&in->dst, out);
+            break;
         }
         fputc('\n', out);
     }

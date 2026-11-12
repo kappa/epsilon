@@ -65,6 +65,14 @@ TEST(machine_command_fields) {
     CHECK(t_err(P("(1, x, 0, r"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
     CHECK(t_err(P("(1000000000000000, x, 0, r)"), "ФЭСМ", STAGE_PARSE) == E_NUM_RANGE);   /* 8^15 = 2^45 */
 }
+TEST(opaque_command) {
+    Arena *a = arena_new(); Diag d = {0}; Translation t;
+    const char *src = P("(50,2500,0,0)");
+    CHECK(translate(a, &d, t_sel("М220"), src, strlen(src), false, STAGE_PARSE, &t));
+    const Stmt *s = t.ast ? t.ast->stmts.data : NULL;
+    CHECK(s && s[0].kind == ST_MACHINE && s[0].nargs == 0 && s[0].raw.len == 7);
+    arena_free(a);
+}
 TEST(rejected_syntax) {
     static const char *bad[] = { "A:=B+C×D", "A:=A←K", "A:=(B)", "x:=A[K+1+2]", "L: M: x:=1", "P(a+b)",
                                  "x:=−1", "x+1", "12: стоп", "x:=1 y:=2" };
@@ -111,6 +119,7 @@ int main(void) {
     RUN(declarations);
     RUN(statements);
     RUN(machine_command_fields);
+    RUN(opaque_command);
     RUN(rejected_syntax);
     RUN(closed_formals_are_value_names);
     RUN(star_alias);
