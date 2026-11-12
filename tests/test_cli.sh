@@ -27,6 +27,28 @@ expect() {
     return 1
 }
 
+# has NAME FILE TEXT: FILE (out or err of the last expect) contains TEXT.
+has() {
+    if grep -qF -- "$3" "$tmp/$2"; then passed=$((passed + 1)); return; fi
+    echo "FAIL $1: $2 lacks '$3': got '$(cat "$tmp/$2")'"
+    failed=$((failed + 1))
+}
+
+# has_line NAME TEXT: some line of the stdout of the last expect is exactly TEXT.
+has_line() {
+    if grep -qxF -- "$2" "$tmp/out"; then passed=$((passed + 1)); return; fi
+    echo "FAIL $1: no stdout line '$2' in: $(cat "$tmp/out")"
+    failed=$((failed + 1))
+}
+
+# line_is NAME N TEXT: line N of the stdout of the last expect is exactly TEXT.
+line_is() {
+    got=$(sed -n "$2p" "$tmp/out")
+    if [ "$got" = "$3" ]; then passed=$((passed + 1)); return; fi
+    echo "FAIL $1: stdout line $2 is '$got', want '$3'"
+    failed=$((failed + 1))
+}
+
 # stdout_is NAME TEXT: the stdout of the last expect is exactly TEXT.
 stdout_is() {
     printf '%s\n' "$2" > "$tmp/want"
@@ -43,7 +65,6 @@ expect max-steps-bad    64 run --max-steps x "$sum"
 expect missing-file     64 run
 expect unknown-command  64 frob "$sum"
 expect unknown-option   64 check --frob "$sum"
-expect unknown-profile   1 check --profile pdp11 "$sum"
 expect unknown-backend  64 check --backend js "$sum"
 expect unreadable-file  64 check "$tmp/no-such-file.eps"
 expect unknown-dump     64 run --dump nosuch "$sum"
@@ -51,21 +72,42 @@ expect unknown-dump     64 run --dump nosuch "$sum"
 expect options-after-file 0 run "$sum" --dump s &&
     stdout_is options-after-file 's=55'
 
+printf 'машина М220; описание "а"; начало стоп конец*\n' > "$tmp/hdr.eps"
+hdr=$tmp/hdr.eps
+printf 'нужна x; начало\n' > "$tmp/badhdr.eps"
+
+expect old-profile-option   64 check --profile ФЭСМ "$sum"
+expect old-extension-option 64 check --extension x "$sum"
+expect bad-id               64 check --machine 'ФЭСМ - 1' "$sum"
+expect need-with-strict     64 check --strict-1972 --need строки "$sum"
+expect unknown-machine       1 check --machine pdp11 "$sum" &&
+    has unknown-machine err 'command line: error[E_FEATURE_UNKNOWN]'
+expect unknown-need          1 check --need Котунь "$sum" &&
+    has unknown-need err 'command line: error[E_FEATURE_UNKNOWN]'
+expect machine-flag          1 run --machine М220 "$sum" &&
+    has machine-flag err P_NO_BACKEND
+
 expect print-config 0 --print-config &&
-    stdout_is print-config 'specification: epsilon-1972-draft-0.1
-profile: ФЭСМ-1 (default)
+    stdout_is print-config 'language: Эпсилон-1972
+machine: ФЭСМ-1 (default)
 extensions: (none)
 services: (none)
 libraries: (none)
 backend: vm'
 
-expect print-config-check-only 0 --print-config --profile М220 &&
-    stdout_is print-config-check-only 'specification: epsilon-1972-draft-0.1
-profile: М220-1
-extensions: (none)
-services: (none)
-libraries: (none)
-backend: (none)'
+expect print-config-machine 0 --print-config --machine М220 &&
+    line_is print-config-machine 2 'machine: М220-1' &&
+    line_is print-config-machine 6 'backend: (none)'
+
+expect print-config-file 0 --print-config "$hdr" &&
+    line_is print-config-file 2 'machine: М220-1'
+
+expect print-config-bad-file 1 --print-config "$tmp/badhdr.eps" &&
+    has print-config-bad-file err E_HEADER_UNKNOWN
+
+expect tokens-header 0 tokens "$hdr" &&
+    line_is tokens-header 2 '1:8 NAME М220' &&
+    has_line tokens-header '1:23 STRING "а"'
 
 if [ -e /dev/full ]; then
     "$bin" run --dump s "$sum" > /dev/full 2> "$tmp/err"

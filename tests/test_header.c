@@ -124,7 +124,11 @@ TEST(through_translate) {
     CHECK(t_err("стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX);                    /* no начало: not a header error */
     CHECK(t_err("описание \"x\"; начало x:=\"а\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_CHAR && t_loc().col == 25);
     CHECK(t_err("нужно строки; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_UNKNOWN);
-    CHECK(t_err("машина ФЭСМ; начало стоп конец*", "ФЭСМ", STAGE_LEX) == E_OK);
+    CHECK(t_err("машина ФЭСМ; начало стоп конец*", "ФЭСМ", STAGE_HEADER) == E_OK);
+}
+TEST(machine_from_header_only) {
+    CHECK(t_err("машина М220; начало список A[4×9]; x:=A[K+1]; стоп конец*", NULL, STAGE_SEMA) == P_INDEX_FORM);
+    CHECK(t_err("начало список A[4×9]; x:=A[K+1]; стоп конец*", NULL, STAGE_SEMA) == E_OK);
 }
 TEST(error_location_counts_header_lines) {
     CHECK(t_err("описание \"а\";\nначало\n  $ конец*", "ФЭСМ", STAGE_LEX) == E_BAD_CHAR && t_loc().line == 3);
@@ -142,6 +146,7 @@ int main(void) {
     RUN(hint);
     RUN(conflicts);
     RUN(through_translate);
+    RUN(machine_from_header_only);
     RUN(error_location_counts_header_lines);
     if (A) arena_free(A);
     return t_summary();

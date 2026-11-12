@@ -1,3 +1,3 @@
 source: KR72 p. 37
-args: check --profile М220
+args: check --machine М220
 exit: 0

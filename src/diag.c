@@ -23,6 +23,10 @@ static const char *class_word(ErrCode code) {
 enum { MAX_NOTES = 8 };   /* expansion notes printed before the rest are summarised */
 
 static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, const char *msg) {
+    if (loc.line == 0) {   /* from a command-line option: no source position */
+        fprintf(out, "command line: %s[%s]: %s\n", class_word(code), err_name(code), msg);
+        return;
+    }
     fprintf(out, "%s:%lu:%lu: %s[%s]: %s\n", d->file, (unsigned long)loc.line,
             (unsigned long)loc.col, class_word(code), err_name(code), msg);
     size_t steps = 0;

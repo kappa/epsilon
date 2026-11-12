@@ -1,4 +1,4 @@
-source: PE §3
-args: check --extension signed-integers@0.1
-exit: 64
-stderr: unknown extension
+source: docs/program-header.md
+args: check --need signed-integers
+exit: 1
+stderr: E_FEATURE_UNKNOWN

@@ -64,6 +64,20 @@ TEST(machine_command_not_lowered) {      /* unreachable under ФЭСМ; a profil
     CHECK(d.code == P_MACHINE_COMMAND);
     arena_free(a);
 }
+TEST(features_from_config) {
+    static const Feature f[] = { { "строки", 1, FK_EXTENSION }, { "Катунь", 2, FK_LIBRARY } };
+    const Feature *fs[] = { &f[0], &f[1] };
+    Arena *a = arena_new(); Diag d = {0}; Translation t;
+    const char *src = P("стоп");
+    IrProgram *p = NULL;
+    if (translate(a, &d, t_sel("ФЭСМ"), src, strlen(src), false, STAGE_SEMA, &t) && !setjmp(d.jb)) {
+        Config c = t.config; c.features = fs; c.nfeatures = 2;
+        p = lower(a, &d, &c, t.ast, t.sema);
+    }
+    CHECK(p && p->nfeatures == 2);
+    if (p) { CHECK_STR(p->features[0], "строки-1"); CHECK_STR(p->features[1], "Катунь-2"); }
+    arena_free(a);
+}
 TEST(check_only_profile) { CHECK(t_err(P("стоп"), "М220", STAGE_LOWER) == P_NO_BACKEND); }
 
 int main(void) {
@@ -73,6 +87,7 @@ int main(void) {
     RUN(procedures);
     RUN(codes_and_print);
     RUN(machine_command_not_lowered);
+    RUN(features_from_config);
     RUN(check_only_profile);
     return t_summary();
 }

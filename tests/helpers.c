@@ -16,8 +16,8 @@ static void release_sel(void) { arena_free(sel_arena); sel_arena = NULL; }
 const Selection *t_sel(const char *machine) {
     static Selection s;
     if (!sel_arena) { sel_arena = arena_new(); atexit(release_sel); }
-    s = (Selection){ .has_machine = true };
-    if (!id_parse(sel_arena, machine, &s.machine)) { fprintf(stderr, "helpers: '%s' is not an id\n", machine); abort(); }
+    s = (Selection){ .has_machine = machine != NULL };
+    if (machine && !id_parse(sel_arena, machine, &s.machine)) { fprintf(stderr, "helpers: '%s' is not an id\n", machine); abort(); }
     return &s;
 }
 

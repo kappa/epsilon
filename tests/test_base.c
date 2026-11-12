@@ -63,11 +63,20 @@ TEST(expansion_notes_capped) {
     free(d.exps.data);
 }
 
+TEST(diag_command_line) {
+    Diag d = {0}; d.file = "t.eps"; char buf[128] = {0};
+    diag_set(&d, E_FEATURE_UNKNOWN, (SrcLoc){0}, "unknown machine 'pdp11'");
+    FILE *f = tmpfile(); if (!f) { T_FAIL("tmpfile failed"); return; }
+    diag_print(&d, f); rewind(f); fread(buf, 1, sizeof buf - 1, f); fclose(f);
+    CHECK_STR(buf, "command line: error[E_FEATURE_UNKNOWN]: unknown machine 'pdp11'\n");
+}
+
 int main(void) {
     RUN(utf8);
     RUN(profiles);
     RUN(name_keys);
     RUN(diag_format);
     RUN(expansion_notes_capped);
+    RUN(diag_command_line);
     return t_summary();
 }

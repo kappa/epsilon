@@ -15,9 +15,9 @@ static const char usage_text[] =
     "       epsilon run    [options] FILE      translate and execute\n"
     "       epsilon ir     [options] FILE      print the IR\n"
     "       epsilon tokens [--expanded] [options] FILE\n"
-    "       epsilon --print-config [options]\n"
-    "options: --profile NAME (default ФЭСМ)  --strict-1972  --backend NAME (default vm)\n"
-    "         --dump A,B,...  --memory WORDS  --max-steps N  --extension ID\n";
+    "       epsilon --print-config [options] [FILE]\n"
+    "options: --machine ID (default ФЭСМ)  --need ID  --strict-1972  --backend NAME (default vm)\n"
+    "         --dump A,B,...  --memory WORDS  --max-steps N\n";
 
 static int usage(const char *fmt, ...) {
     va_list ap;
@@ -36,7 +36,8 @@ static const char *const command_names[] = { "check", "run", "ir", "tokens" };
 
 typedef struct {
     bool print_config, strict, expanded;
-    const char *command, *file, *profile, *backend, *dump, *memory, *max_steps, *extension;
+    const char *words[2], *machine, *backend, *dump, *memory, *max_steps;
+    const char **needs; size_t nwords, nneeds;
 } Args;
 
 /* A decimal unsigned integer: digits only, no sign, no overflow. */
@@ -53,33 +54,43 @@ static bool parse_count(const char *s, uint64_t *out) {
     return true;
 }
 
-/* Options may appear anywhere; the first plain word is the subcommand, the second the FILE. */
-static int parse_args(int argc, char **argv, Args *a) {
-    *a = (Args){ .backend = "vm" };
+/* Options may appear anywhere; at most two plain words (subcommand and FILE) are kept. */
+static int parse_args(int argc, char **argv, Arena *arena, Args *a) {
+    *a = (Args){ .backend = "vm", .needs = arena_alloc(arena, (size_t)argc * sizeof *a->needs) };
     for (int i = 1; i < argc; i++) {
         const char *s = argv[i];
         const char **value = NULL;
         if (strcmp(s, "--print-config") == 0) { a->print_config = true; continue; }
         if (strcmp(s, "--strict-1972") == 0)  { a->strict = true; continue; }
         if (strcmp(s, "--expanded") == 0)     { a->expanded = true; continue; }
-        if (strcmp(s, "--profile") == 0)        value = &a->profile;
+        if (strcmp(s, "--machine") == 0)        value = &a->machine;
+        else if (strcmp(s, "--need") == 0)      value = &a->needs[a->nneeds++];
         else if (strcmp(s, "--backend") == 0)   value = &a->backend;
         else if (strcmp(s, "--dump") == 0)      value = &a->dump;
         else if (strcmp(s, "--memory") == 0)    value = &a->memory;
         else if (strcmp(s, "--max-steps") == 0) value = &a->max_steps;
-        else if (strcmp(s, "--extension") == 0) value = &a->extension;
         else if (s[0] == '-' && s[1] != '\0')   return usage("unknown option '%s'", s);
         if (value) {
             if (i + 1 == argc) return usage("option '%s' needs a value", s);
             *value = argv[++i];
-        } else if (!a->command && !a->print_config) {
-            a->command = s;
-        } else if (!a->file && !a->print_config) {
-            a->file = s;
+        } else if (a->nwords < 2) {
+            a->words[a->nwords++] = s;
         } else {
             return usage("unexpected argument '%s'", s);
         }
     }
+    return 0;
+}
+
+/* Fills sel from --machine and --need; an argument that is not an id is a usage error. */
+static int make_selection(Arena *arena, const Args *a, Selection *sel) {
+    *sel = (Selection){ .has_machine = a->machine != NULL, .nneeds = a->nneeds,
+                        .needs = arena_alloc(arena, (a->nneeds ? a->nneeds : 1) * sizeof *sel->needs) };
+    if (a->machine && !id_parse(arena, a->machine, &sel->machine))
+        return usage("--machine: '%s' is not an id", a->machine);
+    for (size_t i = 0; i < a->nneeds; i++)
+        if (!id_parse(arena, a->needs[i], &sel->needs[i])) return usage("--need: '%s' is not an id", a->needs[i]);
+    if (a->nneeds && a->strict) return usage("--need cannot be combined with --strict-1972");
     return 0;
 }
 
@@ -138,31 +149,60 @@ static char *read_file(const char *path, size_t *n) {
 static void print_tokens(const TokenVec *v) {
     for (size_t i = 0; i < v->len && v->data[i].kind != T_EOF; i++) {
         const Token *t = &v->data[i];
-        const char *q = t->kind == T_QUOTED ? "'" : "";
+        const char *q = t->kind == T_QUOTED ? "'" : t->kind == T_STRING ? "\"" : "";
         printf("%lu:%lu %s %s%s%s\n", (unsigned long)t->loc.line, (unsigned long)t->loc.col,
                tok_name(t->kind), q, t->text, q);
     }
 }
 
-static void print_config(const Profile *p, bool profile_given, const Backend *b) {
-    printf("specification: epsilon-1972-draft-0.1\n"
-           "profile: %s%s\n"
-           "extensions: (none)\n"
-           "services: (none)\n"
-           "libraries: (none)\n"
-           "backend: %s\n", p->id, profile_given ? "" : " (default)", p->executable ? b->name : "(none)");
+static void print_features(const char *label, const Config *c, FeatureKind kind) {
+    printf("%s:", label);
+    size_t shown = 0;
+    for (size_t i = 0; i < c->nfeatures; i++) {
+        if (c->features[i]->kind != kind) continue;
+        printf("%s%s-%u", shown++ ? ", " : " ", c->features[i]->name, c->features[i]->version);
+    }
+    printf("%s\n", shown ? "" : " (none)");
 }
 
-static int translate_file(const Args *a, Command cmd, const Selection *sel, const Backend *b, RunOpts *ro, Arena *arena) {
+static void print_config(const Config *c, const Backend *b) {
+    printf("language: %s-%u\n", c->language, c->language_version);
+    printf("machine: %s%s\n", c->machine->id, c->machine_default ? " (default)" : "");
+    print_features("extensions", c, FK_EXTENSION);
+    print_features("services", c, FK_SERVICE);
+    print_features("libraries", c, FK_LIBRARY);
+    printf("backend: %s\n", c->machine->executable ? b->name : "(none)");
+}
+
+/* Resolves the header of file (an empty source without one) with sel and prints the configuration. */
+static int show_config(const Args *a, const char *file, const Selection *sel, const Backend *b, Arena *arena) {
+    size_t n = 0;
+    char *src = file ? read_file(file, &n) : NULL;
+    if (file && !src) return EXIT_USAGE;
+    Diag d = { .file = file ? file : "command line", .warn_out = stderr };
+    Translation t;
+    int status = 0;
+    if (!translate(arena, &d, sel, src ? src : "", n, a->strict, STAGE_HEADER, &t)) {
+        diag_print(&d, stderr);
+        status = EXIT_TRANSLATION;
+    } else {
+        print_config(&t.config, b);
+    }
+    free(src);
+    return status;
+}
+
+static int translate_file(const Args *a, const char *file, Command cmd, const Selection *sel, const Backend *b,
+                          RunOpts *ro, Arena *arena) {
     if (a->dump) {
         int e = split_dump(arena, a->dump, ro);
         if (e) return e;
     }
     size_t n;
-    char *src = read_file(a->file, &n);
+    char *src = read_file(file, &n);
     if (!src) return EXIT_USAGE;
 
-    Diag d = { .file = a->file, .warn_out = stderr };
+    Diag d = { .file = file, .warn_out = stderr };
     Stage upto = cmd == CMD_CHECK ? STAGE_SEMA
                : cmd == CMD_TOKENS ? (a->expanded ? STAGE_EXPAND : STAGE_LEX)
                : STAGE_LOWER;
@@ -182,33 +222,36 @@ static int translate_file(const Args *a, Command cmd, const Selection *sel, cons
     return status;
 }
 
+static size_t find_command(const char *word) {
+    size_t cmd = 0;
+    while (cmd < sizeof command_names / sizeof command_names[0] && strcmp(command_names[cmd], word) != 0) cmd++;
+    return cmd;
+}
+
 static int cli(int argc, char **argv, Arena *arena) {
     Args a;
-    int e = parse_args(argc, argv, &a);
+    int e = parse_args(argc, argv, arena, &a);
     if (e) return e;
-
-    if (a.extension)
-        return usage("unknown extension '%s': no extensions exist yet", a.extension);
-    Selection sel = { .has_machine = a.profile != NULL };
-    if (a.profile && !id_parse(arena, a.profile, &sel.machine)) return usage("unknown profile '%s'", a.profile);
+    Selection sel;
+    e = make_selection(arena, &a, &sel);
+    if (e) return e;
     const Backend *b = backend_find(a.backend);
     if (!b) return usage("unknown backend '%s'", a.backend);
+    const size_t ncommands = sizeof command_names / sizeof command_names[0];
 
     if (a.print_config) {
-        if (a.command) return usage("--print-config takes no subcommand or FILE");
-        if (a.strict || a.expanded || a.dump || a.memory || a.max_steps)
-            return usage("--print-config takes only --profile, --backend and --extension");
-        const Profile *p = profile_find(a.profile ? a.profile : "ФЭСМ");
-        if (!p) return usage("unknown profile '%s'", a.profile);
-        print_config(p, a.profile != NULL, b);
-        return 0;
+        if (a.nwords == 2 || (a.nwords == 1 && find_command(a.words[0]) < ncommands))
+            return usage("--print-config takes no subcommand");
+        if (a.expanded || a.dump || a.memory || a.max_steps)
+            return usage("--print-config takes only --machine, --need, --backend and --strict-1972");
+        return show_config(&a, a.nwords ? a.words[0] : NULL, &sel, b, arena);
     }
 
-    if (!a.command) return usage("missing subcommand");
-    size_t cmd = 0;
-    while (cmd < sizeof command_names / sizeof command_names[0] && strcmp(command_names[cmd], a.command) != 0) cmd++;
-    if (cmd == sizeof command_names / sizeof command_names[0]) return usage("unknown subcommand '%s'", a.command);
-    if (!a.file) return usage("%s: missing FILE", a.command);
+    if (!a.nwords) return usage("missing subcommand");
+    const char *command = a.words[0];
+    size_t cmd = find_command(command);
+    if (cmd == ncommands) return usage("unknown subcommand '%s'", command);
+    if (a.nwords < 2) return usage("%s: missing FILE", command);
     if (a.expanded && cmd != CMD_TOKENS) return usage("--expanded applies only to 'tokens'");
     if ((a.dump || a.memory || a.max_steps) && cmd != CMD_RUN)
         return usage("--dump, --memory and --max-steps apply only to 'run'");
@@ -219,7 +262,7 @@ static int cli(int argc, char **argv, Arena *arena) {
     if (a.max_steps && !parse_count(a.max_steps, &ro.vm.max_steps))
         return usage("--max-steps needs a decimal number, not '%s'", a.max_steps);
 
-    return translate_file(&a, (Command)cmd, &sel, b, &ro, arena);
+    return translate_file(&a, a.words[1], (Command)cmd, &sel, b, &ro, arena);
 }
 
 static int run_cli(int argc, char **argv) {
