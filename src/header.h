@@ -10,7 +10,7 @@
 
 typedef struct { const char *name; unsigned version; bool has_version; SrcLoc loc; } Id;
 typedef struct { bool is_string; Id id; const char *text; SrcLoc loc; } HeaderItem;
-typedef enum { HE_LANGUAGE, HE_MACHINE, HE_DESCRIPTION, HE_NEED } HeaderWord;
+typedef enum { HE_LANGUAGE, HE_MACHINE, HE_DESCRIPTION, HE_NEED, HE_LIBRARY } HeaderWord;
 typedef struct { HeaderWord word; SrcLoc loc; HeaderItem *items; size_t nitems; } HeaderEntry;
 typedef struct { HeaderEntry *entries; size_t nentries; size_t body; } Header;
 

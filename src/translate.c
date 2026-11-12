@@ -21,6 +21,7 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
         diag_fail(d, E_SYNTAX, toks[0].loc, "expected 'начало', found '%s'", toks[0].text);
 
     out->header = header_parse(a, d, out->tokens, strict);
+    library_entry_check(d, &out->header, d->files.len ? d->files.data[0] : "");
     out->config = config_resolve(a, d, &out->header, sel, feature_table, feature_count);
     out->config.has_backend = backend_find(out->config.machine, NULL) != NULL;
     const Profile *p = out->config.machine;

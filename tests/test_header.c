@@ -65,6 +65,33 @@ TEST(errors) {
     CHECK(hp("машина ФЭСМ; язык Эпсилон-1972; начало", false) == E_HEADER_ORDER);
     CHECK(hp("машина ФЭСМ-2; начало", true) == E_HEADER_IN_STRICT && D.loc.col == 1);
 }
+TEST(library_entry) {
+    CHECK(hp("библиотека Катунь-1; описание \"а\"; начало", false) == E_OK && H.entries[0].word == HE_LIBRARY);
+    CHECK(hp("описание \"а\"; библиотека Катунь-1; начало", false) == E_OK);
+    CHECK(hp("библиотека Катунь; начало", false) == E_HEADER_SYNTAX);
+    CHECK(hp("библиотека \"Катунь\"; начало", false) == E_HEADER_UNKNOWN);
+    CHECK(hp("библиотека А-1, Б-1; начало", false) == E_HEADER_UNKNOWN);
+    CHECK(hp("библиотека А-1; библиотека А-1; начало", false) == E_HEADER_DUP);
+    CHECK(hp("библиотека А-1; язык Эпсилон-1972; начало", false) == E_HEADER_ORDER);
+}
+
+static ErrCode lc(const char *path, const char *src) {
+    if (hp(src, false) != E_OK) return D.code;
+    if (setjmp(D.jb)) return D.code;
+    library_entry_check(&D, &H, path);
+    return E_OK;
+}
+
+TEST(library_name_matches_file) {
+    CHECK(lc("lib/Катунь.eps", "библиотека Катунь-1; начало") == E_OK);
+    CHECK(lc("Катунь.eps", "библиотека Катунь-1; начало") == E_OK);
+    CHECK(lc("lib/Другая.eps", "библиотека Катунь-1; начало") == E_LIBRARY);
+    CHECK(lc("lib/катунь.eps", "библиотека Катунь-1; начало") == E_LIBRARY);
+    CHECK(lc("lib/Катунь.txt", "библиотека Катунь-1; начало") == E_LIBRARY);
+    CHECK(lc("whatever.eps", "описание \"а\"; начало") == E_OK);
+    CHECK(t_err("библиотека test-1; начало стоп конец*", NULL, STAGE_SEMA) == E_OK);
+    CHECK(t_err("библиотека Иное-1; начало стоп конец*", NULL, STAGE_HEADER) == E_LIBRARY && t_loc().col == 12);
+}
 
 static const Feature T[] = { { "строки", 1, FK_EXTENSION }, { "Катунь", 2, FK_LIBRARY }, { "строки", 2, FK_EXTENSION } };
 static Config C;
@@ -114,6 +141,11 @@ TEST(conflicts) {
     CHECK(rs("нужно Катунь-2; начало", NULL, "Катунь-3") == E_FEATURE_UNKNOWN);          /* 3 does not exist */
     CHECK(rs("нужно строки-1; начало", NULL, "строки-2") == E_FEATURE_CONFLICT && D.loc.line == 1 && D.loc.col == 7);
 }
+TEST(library_config) {
+    CHECK(rs("библиотека Катунь-7; начало", NULL, NULL) == E_OK && C.is_library && C.library_version == 7);
+    CHECK_STR(C.library_name, "Катунь");
+    CHECK(rs("начало", NULL, NULL) == E_OK && !C.is_library && !C.library_name);
+}
 
 TEST(through_translate) {
     uint64_t v[2];
@@ -153,11 +185,14 @@ int main(void) {
     RUN(no_header);
     RUN(ids);
     RUN(errors);
+    RUN(library_entry);
+    RUN(library_name_matches_file);
     RUN(defaults);
     RUN(selection);
     RUN(unknown);
     RUN(hint);
     RUN(conflicts);
+    RUN(library_config);
     RUN(through_translate);
     RUN(strings_feature);
     RUN(no_begin_no_header);

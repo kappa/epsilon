@@ -63,6 +63,9 @@ Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
         if (e->word == HE_LANGUAGE) check_language(d, &e->items[0].id);
         if (e->word == HE_MACHINE) hmachine = &e->items[0].id;
         if (e->word == HE_NEED) nheader += e->nitems;
+        if (e->word == HE_LIBRARY) {
+            c.library_name = e->items[0].id.name; c.library_version = e->items[0].id.version; c.is_library = true;
+        }
     }
 
     if (hmachine) c.machine = find_machine(d, hmachine);
@@ -106,6 +109,20 @@ Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
     for (size_t i = 0; i < n; i++) c.features[i] = m[i].f;
     c.nfeatures = n;
     return c;
+}
+
+void library_entry_check(Diag *d, const Header *h, const char *path) {
+    static const char ext[] = ".eps";
+    const char *slash = strrchr(path, '/'), *base = slash ? slash + 1 : path;
+    size_t n = strlen(base), next = sizeof ext - 1;
+    bool eps = n > next && strcmp(base + n - next, ext) == 0;
+    for (size_t i = 0; i < h->nentries; i++) {
+        if (h->entries[i].word != HE_LIBRARY) continue;
+        const Id *id = &h->entries[i].items[0].id;
+        if (!eps || strlen(id->name) != n - next || memcmp(id->name, base, n - next) != 0)
+            diag_fail(d, E_LIBRARY, id->loc, "entry 'библиотека' names '%s', but the file is '%s'; it belongs in '%s.eps'",
+                      id->name, base, id->name);
+    }
 }
 
 bool config_has(const Config *c, const char *name) {

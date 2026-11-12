@@ -19,6 +19,7 @@ typedef struct {
     const Profile *machine; bool machine_default;
     bool has_backend;                                     /* set by translate(), not by config_resolve */
     const Feature **features; size_t nfeatures;           /* in the order first named: header, then command line */
+    const char *library_name; unsigned library_version; bool is_library;   /* from a библиотека entry */
 } Config;
 
 bool config_has(const Config *, const char *name);
@@ -30,5 +31,9 @@ const char *feature_id(Arena *, const Feature *);
    "Command line"). An error at a command-line id is at (SrcLoc){0}. Fails through diag_fail. */
 Config config_resolve(Arena *, Diag *, const Header *, const Selection *,
                       const Feature *table, size_t ntable);
+
+/* A библиотека entry must name the file at path: its base name without ".eps".
+   Fails with E_LIBRARY at the id otherwise; nothing to check without the entry. */
+void library_entry_check(Diag *, const Header *, const char *path);
 
 #endif

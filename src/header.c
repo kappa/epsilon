@@ -7,6 +7,7 @@
 static const struct { const char *text; HeaderWord word; } words[] = {
     { "язык", HE_LANGUAGE }, { "машина", HE_MACHINE },
     { "описание", HE_DESCRIPTION }, { "описания", HE_DESCRIPTION }, { "нужно", HE_NEED },
+    { "библиотека", HE_LIBRARY },
 };
 
 static bool is_part(const Token *t) { return t->kind == T_NAME || t->kind == T_NUMBER; }
@@ -79,8 +80,10 @@ static HeaderEntry read_entry(Arena *a, Diag *d, const Token *t, size_t *i) {
     for (size_t j = 0; j < e.nitems; j++)
         if (e.items[j].is_string != strings)
             diag_fail(d, E_HEADER_UNKNOWN, e.items[j].loc, "entry '%s' takes %s only", w->text, strings ? "strings" : "ids");
-    if ((e.word == HE_LANGUAGE || e.word == HE_MACHINE) && e.nitems > 1)
+    if (e.word != HE_DESCRIPTION && e.word != HE_NEED && e.nitems > 1)
         diag_fail(d, E_HEADER_UNKNOWN, e.items[1].loc, "entry '%s' takes exactly one id", w->text);
+    if (e.word == HE_LIBRARY && !e.items[0].id.has_version)
+        diag_fail(d, E_HEADER_SYNTAX, e.items[0].loc, "entry 'библиотека' needs a version: '%s-N'", e.items[0].id.name);
     return e;
 }
 
@@ -95,13 +98,13 @@ Header header_parse(Arena *a, Diag *d, TokenVec all, bool strict) {
         diag_fail(d, E_HEADER_IN_STRICT, t[0].loc, "a program header is not allowed under --strict-1972");
 
     struct { HeaderEntry *data; size_t len, cap; } es = { 0 };
-    bool seen_language = false, seen_machine = false;
+    bool seen[HE_LIBRARY + 1] = { false };
     for (size_t i = 0; i < body;) {
+        const Token *w = &t[i];
         HeaderEntry e = read_entry(a, d, t, &i);
-        if (e.word == HE_LANGUAGE || e.word == HE_MACHINE) {
-            bool lang = e.word == HE_LANGUAGE, *seen = lang ? &seen_language : &seen_machine;
-            if (*seen) diag_fail(d, E_HEADER_DUP, e.loc, "entry '%s' appears twice", lang ? "язык" : "машина");
-            *seen = true;
+        if (e.word == HE_LANGUAGE || e.word == HE_MACHINE || e.word == HE_LIBRARY) {
+            if (seen[e.word]) diag_fail(d, E_HEADER_DUP, e.loc, "entry '%s' appears twice", w->text);
+            seen[e.word] = true;
         }
         if (e.word == HE_LANGUAGE && es.len)
             diag_fail(d, E_HEADER_ORDER, e.loc, "entry 'язык' must be the first entry of the header");

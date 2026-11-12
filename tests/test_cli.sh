@@ -134,6 +134,12 @@ printf 'машина М220;' > "$tmp/no-begin.eps"
 expect print-config-no-begin 1 --print-config "$tmp/no-begin.eps" &&
     has print-config-no-begin err E_SYNTAX
 
+printf 'библиотека Малая-2; начало стоп конец*\n' > "$tmp/Малая.eps"
+expect library-name-matches 0 check "$tmp/Малая.eps"
+cp "$tmp/Малая.eps" "$tmp/Другая.eps"
+expect library-name-differs 1 check "$tmp/Другая.eps" &&
+    has library-name-differs err E_LIBRARY
+
 expect tokens-header 0 tokens "$hdr" &&
     line_is tokens-header 2 '1:8 NAME М220' &&
     has_line tokens-header '1:23 STRING "а"'
