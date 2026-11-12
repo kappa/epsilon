@@ -12,9 +12,15 @@
 
 **Depends on:** `docs/superpowers/plans/2026-11-11-program-header.md` (`T_STRING`, `feature_table`, `Config`) and `docs/superpowers/plans/2026-11-11-fesm-2-printer.md` (machine commands; `t_run_out`), both complete and merged.
 
-## As built by the header plan
+## As built by the header and ФЭСМ-2 plans
 
-Checked against the code after the header plan was finished. Where this differs from a task's text below, this section is right.
+Checked against the code after the header plan, and again after the ФЭСМ-2 plan. Where this differs from a task's text below, this section is right.
+
+- `parse_simple` and the actual parameters of a call decide whether a statement or an actual starts with a primary through `starts_primary` in `src/parser.c`. It must accept `T_STRING` too, or `"а"=x? да М` and `П("а")` cannot parse.
+- A string can also be the input of a machine command, so the patching of string operands in Task 2 covers the `a` and `b` operands of `I_CMD` as well as assignments, branches and call moves.
+- `AGENTS.md` (State) and the `need.eps` example in `README.md` also say that every `нужно` fails; Task 3 corrects them along with `docs/fesm.md`.
+- A `stdout:` line in an `.expect` file always stands for a line ending in a line break; output with no final line break cannot be expressed there.
+- A printer failure makes the process exit with status 2 even if the program handled it. A closed pipe no longer kills the process.
 
 - `feature_table` is declared in `src/feature.c` as an array of one placeholder row with a separate `feature_count = 0`. Task 1 replaces the placeholder with the `строки` row and sets the count to 1.
 - Existing expectations that break when `строки` becomes real, all to be changed in Task 1: in `tests/test_header.c`, the assertion that `нужно строки` is `E_FEATURE_UNKNOWN` (use `нужно Котунь`) and the assertion `feature_count == 0`; in `tests/test_cli.sh`, the case `two-unknown-needs`, which passes `--need строки --need Котунь` (use two names that stay unknown, such as `Котунь` and `Нигде`, and keep asserting that the first is the one reported).
@@ -150,14 +156,14 @@ TEST(stored_texts) {
     CHECK(p->instrs[1].a.v == 7 && p->instrs[2].a.v == 8);
 }
 TEST(stored_texts_after_temporaries) {
-    IrProgram *p = LS("замкнутая процедура П(а,б); начало конец; П(\"я\", 5); стоп");
+    IrProgram *p = LS("замкнутая процедура П(а,б); начало конец; П(\"я\", 9); стоп");
     CHECK(p->static_cells == 4 && p->ndata == 2);                  /* а, б, two temporaries */
     CHECK(p->instrs[2].op == I_MOVE && p->instrs[2].a.kind == OPD_IMM && p->instrs[2].a.v == 5);
 }
 TEST(no_strings_no_data) { CHECK(L("x:=1; стоп")->ndata == 0); }
 ```
 
-(`instrs[2]` in the second test is the first `move` into a temporary, after the `jump` over the body and the `ret`.)
+(`instrs[2]` in the second test is the first `move` into a temporary, after the `jump` over the body and the `ret`. The second actual is 9 so that it cannot be mistaken for the expected address 5.)
 
 In `tests/test_vm_storage.c` (`RS(body)` is `"нужно строки; начало " body " конец*"`):
 

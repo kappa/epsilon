@@ -14,7 +14,11 @@
 
 ## As built by the header plan
 
-Checked against the code after the header plan was finished. Where this differs from a task's text below, this section is right. Re-check it against the code once the ФЭСМ-2 and strings plans are done.
+Checked against the code after the header plan, and again after the ФЭСМ-2 plan. Where this differs from a task's text below, this section is right. Re-check it once the strings plan is done.
+
+- `lex` is also called directly in `tests/test_header.c` and `tests/test_lower.c`; `Diag.file` is set in two places in `src/main.c` and three in `tests/test_base.c`. Task 1 changes all of them.
+- A printer failure makes the process exit with status 2 and print `epsilon: write error on standard output`, even when the program saw the failure and went on. Task 7's `katun-printer-fails` relies on this. A closed pipe no longer kills the process, so a Katun program piped into `head -c 1` behaves like the full-disk case.
+- The single-file baselines that Task 6 changes were reproduced on the present code: `E_USE_BEFORE_DECL`, `P_LABEL_AS_DATA` and `E_DUP_NAME` at the first declaration.
 
 - **Task 1.** `lex` is also called by `id_parse` in `src/header.c`, and `Diag.file` is also set in `src/main.c` (which uses the name `"command line"` for a selection built from flags), in `tests/helpers.c` and by hand in `tests/test_base.c`. All of them change with `Diag.files`.
 - **Task 3.** In `header_parse` the "exactly one id" rule is written for `HE_LANGUAGE` and `HE_MACHINE` only, and duplicates are tracked by two booleans; `библиотека` needs a third case in each. The test macro `LC` below puts `setjmp` inside a conditional expression, which C11 §7.13.1.1 does not allow: write it as a small static function with an `if (setjmp(…))` statement instead, keeping the same six assertions.
