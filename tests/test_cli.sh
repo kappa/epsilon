@@ -103,14 +103,17 @@ expect header-machine-no-backend 1 run "$m220" &&
     has header-machine-no-backend err P_NO_BACKEND
 expect backend-wrong-machine 64 run --backend vm "$m220"
 expect backend-unknown       64 run --backend js "$sum"
+expect ir-backend-wrong-machine 64 ir --backend vm "$m220"
 expect check-needs-no-backend 0 check "$m220"
 
 expect print-config-machine 0 --print-config --machine М220 &&
     line_is print-config-machine 2 'machine: М220-1' &&
     line_is print-config-machine 6 'backend: (none)'
+expect print-config-backend-wrong-machine 64 --print-config --backend vm --machine М220
 
 expect print-config-file 0 --print-config "$hdr" &&
-    line_is print-config-file 2 'machine: М220-1'
+    line_is print-config-file 2 'machine: М220-1' &&
+    line_is print-config-file 6 'backend: (none)'
 
 expect print-config-bad-file 1 --print-config "$tmp/badhdr.eps" &&
     has print-config-bad-file err E_HEADER_UNKNOWN

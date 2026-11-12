@@ -29,13 +29,13 @@ struct Stmt {
     const char *name; SrcLoc name_loc;       /* declared name, call target, jump target (ST_GOTO, ST_COND) */
     Primary dst; Expr expr;                  /* ST_ASSIGN */
     Primary lhs, rhs; TokKind relop;         /* ST_COND; for T_IN/T_NOTIN rhs.kind == PR_CODE */
-    uint64_t value;                          /* ST_CONST */
+    uint64_t value;                          /* ST_CONST; ST_MACHINE (defined set): operation code */
     CodeSet code;                            /* ST_CODE */
     unsigned nwidths, widths[48];            /* ST_WORD, ST_WORDLIST fields; ST_LIST: widths[0] = element width */
     Atom length;                             /* ST_LIST, ST_WORDLIST */
     Atom *formals; size_t nformals; StmtVec body;   /* ST_PROC (closed only) */
-    Primary *args; size_t nargs;             /* ST_CALL */
-    TokenVec raw;                            /* ST_MACHINE: tokens between the parentheses, no T_EOF */
+    Primary *args; size_t nargs;             /* ST_CALL; ST_MACHINE (defined set): a1, a2, a3 */
+    TokenVec raw;                            /* ST_MACHINE (no defined set): tokens between the parentheses, no T_EOF */
 };
 typedef struct { StmtVec stmts; SrcLoc end_loc; } Program;   /* end_loc: the final `конец` */
 

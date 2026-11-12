@@ -61,6 +61,24 @@ TEST(machine_commands) {
     CHECK(S("Ма:(50,2500,0,0)", PO) == P_MACHINE_COMMAND);
     CHECK(S("Ма:(50,2500,0,0); список A[4×9]; x:=A[Ма]", "М220") == E_KIND);
 }
+TEST(machine_command_checks) {
+    CHECK(S("x:=65; (1, x, 0, r); y:=r", PO) == E_OK);
+    CHECK(S("(1, 65, 0, r)", PO) == E_OK);
+    CHECK(S("список A[4×9]; A[1]:=65; (1, A[1], 0, A[2])", PO) == E_OK);
+    CHECK(S("(2, 65, 0, r)", PO) == P_MACHINE_COMMAND);
+    CHECK(S("(50, 2500, 0, 0)", PO) == P_MACHINE_COMMAND);
+    CHECK(S("(1, 65, 5, r)", PO) == P_MACHINE_COMMAND);
+    CHECK(S("(1, 65, x, r)", PO) == P_MACHINE_COMMAND);
+    CHECK(S("(1, 65, 0, 0)", PO) == E_KIND);
+    CHECK(S("константа N=101; (1, 65, 0, N)", PO) == E_KIND);
+    CHECK(S("замкнутая процедура П; начало конец; (1, П, 0, r)", PO) == E_KIND);
+    CHECK(S("М: (1, 65, 0, r); y:=М", PO) == P_LABEL_AS_DATA);
+    CHECK(S("М: (1, 65, 0, r); на М", PO) == E_OK);
+}
+TEST(opaque_commands_unchanged) {
+    CHECK(S("Ма:(50,2500,0,0); Ма:=Ма+a", "М220") == E_OK);            /* KR72 p. 37 */
+    CHECK(S("(anything at all (nested))", "М220") == E_OK);
+}
 TEST(expanded_duplicate_cites_call) {
     CHECK(t_err("начало открытая процедура ц; начало М: x:=1 конец;\nц;\nц; стоп конец*", PO, STAGE_SEMA) == E_DUP_NAME);
     CHECK(strstr(t_msg(), "by the expansion of 'ц' called at 2:1") != NULL);
@@ -90,6 +108,8 @@ int main(void) {
     RUN(procedures);
     RUN(profile_m220);
     RUN(machine_commands);
+    RUN(machine_command_checks);
+    RUN(opaque_commands_unchanged);
     RUN(expanded_duplicate_cites_call);
     RUN(confusable_warning);
     RUN(storage_order);

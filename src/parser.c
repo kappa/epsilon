@@ -339,7 +339,7 @@ static void parse_closed(Parser *p, Stmt *s) {
 }
 
 /* LS §7.11: the tokens up to the matching `)`, kept unparsed. */
-static void parse_machine(Parser *p, Stmt *s) {
+static void parse_raw_command(Parser *p, Stmt *s) {
     Token *open = next(p);
     size_t start = p->i;
     for (unsigned depth = 1;; next(p)) {
@@ -349,9 +349,37 @@ static void parse_machine(Parser *p, Stmt *s) {
         if (k == T_LPAREN) depth++;
         if (k == T_RPAREN && --depth == 0) break;
     }
-    s->kind = ST_MACHINE;
     s->raw = (TokenVec){ &p->toks.data[start], p->i - start, p->i - start };
     next(p);
+}
+
+/* docs/machines.md, "The four-field form": `( op , a1 , a2 , a3 )`, op in octal. */
+static void parse_command(Parser *p, Stmt *s) {
+    next(p);
+    Token *op = cur(p);
+    if (op->kind != T_NUMBER) syntax(p, "an octal operation code");
+    for (uint32_t i = 0; i < op->len; i++) {
+        unsigned digit = (unsigned)(op->text[i] - '0');
+        if (digit > 7) diag_fail(p->d, E_SYNTAX, op->loc, "operation code %s is not octal", op->text);
+        if (s->value > (p->max - digit) / 8)
+            diag_fail(p->d, E_NUM_RANGE, op->loc, "operation code %s is larger than the largest %u-bit word",
+                      op->text, p->pr->word_bits);
+        s->value = s->value * 8 + digit;
+    }
+    next(p);
+    s->nargs = 3;
+    s->args = arena_alloc(p->a, 3 * sizeof *s->args);
+    for (size_t i = 0; i < 3; i++) {
+        expect(p, T_COMMA, "','");
+        s->args[i] = parse_primary(p);
+    }
+    expect(p, T_RPAREN, "')' after the third field");
+}
+
+static void parse_machine(Parser *p, Stmt *s) {
+    s->kind = ST_MACHINE;
+    if (p->pr->commands.kind == CS_DEFINED) parse_command(p, s);
+    else parse_raw_command(p, s);
 }
 
 static void parse_statement(Parser *p, StmtVec *out) {

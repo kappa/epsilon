@@ -1,6 +1,7 @@
 #include "sema.h"
 
 #include <inttypes.h>
+#include <limits.h>
 #include <string.h>
 
 /* Open addressing from a key to an index; slots hold index + 1, 0 = empty. */
@@ -268,6 +269,28 @@ static void check_formals(Checker *c, const Stmt *s) {
     }
 }
 
+/* docs/machines.md, "The four-field form". */
+static void check_command(Checker *c, const Stmt *s) {
+    const Command *k = s->value <= UINT_MAX ? command_find(c->p, (unsigned)s->value) : NULL;
+    if (!k) diag_fail(c->d, P_MACHINE_COMMAND, s->loc, "machine %s has no command %" PRIo64, c->p->id, s->value);
+    const bool used[3] = { k->a1, k->a2, k->a3 };
+    for (int i = 0; i < 3; i++) {
+        const Primary *f = &s->args[i];
+        if (!used[i]) {
+            if (f->kind != PR_NUM || f->num != 0)
+                diag_fail(c->d, P_MACHINE_COMMAND, f->loc, "field a%d of command %" PRIo64 " is unused and must be 0",
+                          i + 1, s->value);
+        } else if (i < 2) {
+            check_operand(c, f);
+        } else {
+            if (f->kind != PR_REF)
+                diag_fail(c->d, E_KIND, f->loc, "field a3 of command %" PRIo64 " is an output and needs a value name",
+                          s->value);
+            check_ref(c, f, true);
+        }
+    }
+}
+
 static void check_list(Checker *c, const StmtVec *v);
 
 static void check_stmt(Checker *c, const Stmt *s) {
@@ -328,7 +351,8 @@ static void check_stmt(Checker *c, const Stmt *s) {
         for (size_t i = 0; i < s->nargs; i++) check_operand(c, &s->args[i]);
         break;
     case ST_MACHINE:
-        if (c->p->commands.kind != CS_OPAQUE)
+        if (c->p->commands.kind == CS_DEFINED) check_command(c, s);
+        else if (c->p->commands.kind != CS_OPAQUE)
             diag_fail(c->d, P_MACHINE_COMMAND, s->loc, "raw machine commands are not available under this profile");
         break;
     }

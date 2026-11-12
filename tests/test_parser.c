@@ -46,11 +46,24 @@ TEST(statements) {
     Stmt *s = p->stmts.data;
     CHECK(s[0].kind == ST_PROC && s[0].nformals == 2 && s[0].body.len == 1 && s[0].body.data[0].kind == ST_EMPTY);
     CHECK(s[1].kind == ST_CALL && s[1].nargs == 2);
-    CHECK(s[2].kind == ST_MACHINE && s[2].raw.len == 7);
+    CHECK(s[2].kind == ST_MACHINE && s[2].value == 40 && s[2].nargs == 3);
     CHECK(s[3].kind == ST_COND && s[3].relop == T_IN && s[3].rhs.kind == PR_CODE);
     CHECK(s[4].expr.a.nidx == 2 && s[4].expr.a.idx[1].op == T_MINUS);
     CHECK(s[5].expr.kind == EX_ADDR && s[6].expr.kind == EX_SHIFT && s[6].expr.count == 2);
     CHECK(s[7].kind == ST_CALL && s[7].nargs == 0);
+}
+TEST(machine_command_fields) {
+    Program *p = t_parse(P("(1, x, 0, r); (12, A[i+1], 7, W[2,1])"));
+    Stmt *s = p->stmts.data;
+    CHECK(s[0].kind == ST_MACHINE && s[0].value == 1 && s[0].nargs == 3 && s[0].raw.len == 0);
+    CHECK(s[0].args[0].kind == PR_REF && s[0].args[1].kind == PR_NUM && s[0].args[1].num == 0);
+    CHECK(s[1].value == 10 && s[1].args[0].nidx == 1 && s[1].args[2].nidx == 2);          /* 12 octal */
+    CHECK(t_err(P("(8, x, 0, r)"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err(P("(x, x, 0, r)"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err(P("(1, x, 0)"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err(P("(1, x, 0, r, 0)"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err(P("(1, x, 0, r"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err(P("(1000000000000000, x, 0, r)"), "ФЭСМ", STAGE_PARSE) == E_NUM_RANGE);   /* 8^15 = 2^45 */
 }
 TEST(rejected_syntax) {
     static const char *bad[] = { "A:=B+C×D", "A:=A←K", "A:=(B)", "x:=A[K+1+2]", "L: M: x:=1", "P(a+b)",
@@ -97,6 +110,7 @@ int main(void) {
     RUN(codes);
     RUN(declarations);
     RUN(statements);
+    RUN(machine_command_fields);
     RUN(rejected_syntax);
     RUN(closed_formals_are_value_names);
     RUN(star_alias);
