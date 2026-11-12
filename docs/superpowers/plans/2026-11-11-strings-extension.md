@@ -12,6 +12,16 @@
 
 **Depends on:** `docs/superpowers/plans/2026-11-11-program-header.md` (`T_STRING`, `feature_table`, `Config`) and `docs/superpowers/plans/2026-11-11-fesm-2-printer.md` (machine commands; `t_run_out`), both complete and merged.
 
+## As built by the header plan
+
+Checked against the code after the header plan was finished. Where this differs from a task's text below, this section is right.
+
+- `feature_table` is declared in `src/feature.c` as an array of one placeholder row with a separate `feature_count = 0`. Task 1 replaces the placeholder with the `строки` row and sets the count to 1.
+- Existing expectations that break when `строки` becomes real, all to be changed in Task 1: in `tests/test_header.c`, the assertion that `нужно строки` is `E_FEATURE_UNKNOWN` (use `нужно Котунь`) and the assertion `feature_count == 0`; in `tests/test_cli.sh`, the case `two-unknown-needs`, which passes `--need строки --need Котунь` (use two names that stay unknown, such as `Котунь` and `Нигде`, and keep asserting that the first is the one reported).
+- `README.md` and `docs/fesm.md` say that every `нужно` fails; Task 3 corrects them.
+- A feature's printed id comes from `feature_id()` in `src/feature.[ch]`.
+- `t_sel(NULL)` means no machine on the command line.
+
 ## Global Constraints
 
 - C11 with libc and POSIX only; no other dependency; no generated code.
@@ -48,7 +58,7 @@
 - Produces, in `src/ast.h`: `PR_STRING` in `PrimKind`; for it `Primary.num` is the string's index in the program. `Program` gains `struct { const char **data; size_t len, cap; } strings;` holding each string's raw UTF-8 text in index order (the order the parser meets them, which is after expansion).
 - `parse_primary` accepts `T_STRING` wherever it accepts a number. `check_operand` in sema accepts `PR_STRING` with nothing to check.
 
-- [ ] **Step 1: Write the failing tests.** In `tests/test_header.c`, change the two step-1 expectations that `нужно строки` is unknown to use `нужно Котунь`, and add:
+- [ ] **Step 1: Write the failing tests.** In `tests/test_header.c` and `tests/test_cli.sh`, change the expectations listed under "As built by the header plan", and add:
 
 ```c
 TEST(strings_feature) {

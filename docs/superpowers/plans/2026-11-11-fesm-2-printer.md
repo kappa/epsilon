@@ -12,6 +12,18 @@
 
 **Depends on:** `docs/superpowers/plans/2026-11-11-program-header.md`, complete and merged. Its interfaces (`Profile.name/version/id`, `Selection`, `Config`, `translate`, `--machine`) are used below as that plan defines them.
 
+## As built by the header plan
+
+Checked against the code after the header plan was finished. Where this differs from a task's text below, this section is right.
+
+- `Profile` fields are declared `name, id` and then `version`.
+- `ФЭСМ-1` and the old flags appear in: `tests/test_base.c` (which also asserts the fields `executable` and `machine_commands` that Task 1 removes), `tests/test_header.c`, `tests/test_cli.sh`, `tests/corpus/header/full.eps`, `README.md` and `docs/fesm.md`. No `.expect` file contains `ФЭСМ-1`. Task 1 updates all of these that are code or tests; the two documents are updated in Task 5.
+- `print_config` in `src/main.c` reads `machine->executable`, and `main.c` resolves the backend before the file is read. Task 1 changes both: the backend is found after the configuration is resolved, and `Config.has_backend` must be set before `translate` returns at `STAGE_HEADER`, so that `--print-config` can print `backend: (none)`.
+- `id_parse` produces ids with a zero location; an error at line 0 prints as `command line: …`.
+- A feature's printed id comes from `feature_id()` in `src/feature.[ch]`.
+- A file with tokens but no `начало` fails with `E_SYNTAX` before the header is resolved.
+- Test helpers: `t_sel(NULL)` means no machine on the command line; `t_err(src, machine, upto)` passes the machine as a command-line selection.
+
 ## Global Constraints
 
 - C11 with libc and POSIX only; no other dependency; no generated code.

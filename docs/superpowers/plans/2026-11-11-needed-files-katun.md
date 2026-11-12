@@ -12,6 +12,16 @@
 
 **Depends on:** the plans `2026-11-11-program-header.md`, `2026-11-11-fesm-2-printer.md` and `2026-11-11-strings-extension.md`, complete and merged.
 
+## As built by the header plan
+
+Checked against the code after the header plan was finished. Where this differs from a task's text below, this section is right. Re-check it against the code once the ФЭСМ-2 and strings plans are done.
+
+- **Task 1.** `lex` is also called by `id_parse` in `src/header.c`, and `Diag.file` is also set in `src/main.c` (which uses the name `"command line"` for a selection built from flags), in `tests/helpers.c` and by hand in `tests/test_base.c`. All of them change with `Diag.files`.
+- **Task 3.** In `header_parse` the "exactly one id" rule is written for `HE_LANGUAGE` and `HE_MACHINE` only, and duplicates are tracked by two booleans; `библиотека` needs a third case in each. The test macro `LC` below puts `setjmp` inside a conditional expression, which C11 §7.13.1.1 does not allow: write it as a small static function with an `if (setjmp(…))` statement instead, keeping the same six assertions.
+- **Task 4.** `find_feature` in `src/feature.c` fails immediately on an unknown name (its `unknown()` helper does not return). It has to be restructured so that a name absent from the built-in table falls through to the file search, and only then fails. `Header.body == 0` means either "no `начало`" or "`начало` is the first token": to tell a needed file with no `начало`, look at its first token. `t_sel` in `tests/helpers.c` rebuilds a static `Selection` on each call, so `t_libs` must set state that `t_sel` merges in. `--print-config` rejects options by a deny-list, so `--library-path` already passes there, but the usage message lists the options and must name the new one.
+- A file with tokens but no `начало` fails with `E_SYNTAX` in `translate` before the header is resolved; a needed file goes through the same check.
+- A feature's printed id comes from `feature_id()` in `src/feature.[ch]`.
+
 ## Global Constraints
 
 - C11 with libc and POSIX only; no other dependency; no generated code. Directory listing lives in `src/library.c` alone, which defines `_POSIX_C_SOURCE 200809L`.
