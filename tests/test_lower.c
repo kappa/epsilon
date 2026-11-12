@@ -44,7 +44,8 @@ TEST(procedures) {
 TEST(codes_and_print) {
     IrProgram *p = L("код 'пм'=10**; x:=9; x∉'пм'? да Д; Д: стоп");
     CHECK(p->codesets[0].mask == 12 && p->instrs[1].op == I_BR_IN && p->instrs[1].sub == 'n' && p->instrs[1].target == 2);
-    char buf[64] = {0}; FILE *f = tmpfile(); ir_print(p, f); rewind(f); fgets(buf, sizeof buf, f); fclose(f);
+    char buf[64] = {0}; FILE *f = tmpfile(); if (!f) { T_FAIL("tmpfile failed"); return; }
+    ir_print(p, f); rewind(f); fgets(buf, sizeof buf, f); fclose(f);
     CHECK_STR(buf, "0000 move @1 <- #9\n");
 }
 TEST(machine_command_not_lowered) {      /* unreachable under portable-45; a profile that allowed it must not drop it */

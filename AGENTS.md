@@ -23,6 +23,7 @@ them whole. Cite sections as `LS §7.8`, `PE §4.1`.
 make                 # build/epsilon, with cc -O2 -Werror
 make test            # unit tests (clang + ASan/UBSan), corpus, CLI tests; about 8 s
 make test T=vm       # only tests/test_vm.c (skips corpus and CLI)
+make lint            # cppcheck and clang-tidy; fails on any finding not suppressed
 make clean
 
 ./build/epsilon run --dump s tests/corpus/core-1972/sum55.eps    # prints s=55
@@ -34,8 +35,13 @@ make clean
 `make test` needs clang, because gcc's sanitizer runtimes are not installed
 on the development machine. `make test TEST_CC=gcc` works where they are.
 
-A change is done when `make` and `make test` both pass with no warnings and no
-stray output.
+A change is done when `make`, `make test` and `make lint` all pass with no
+warnings and no stray output. Suppress a lint finding only after showing it is false or deliberate, and do
+it inline, next to the code, with the reason: `/* cppcheck-suppress ID -- why */`
+or `/* NOLINTNEXTLINE(check) */`. `.cppcheck-suppressions` and `.clang-tidy`
+hold only project-wide policy (whole checks switched off, with reasons). A
+cppcheck suppression that no longer matches anything fails `make lint`;
+clang-tidy has no such check, so remove a `NOLINT` when you touch its line.
 
 ## State
 

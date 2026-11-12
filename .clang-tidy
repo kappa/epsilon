@@ -1,0 +1,29 @@
+# Used by `make lint` on src/. Every disabled check is listed with its reason.
+#   DeprecatedOrUnsafeBufferHandling  wants the C11 Annex K *_s functions, which libc does not provide
+#   easily-swappable-parameters       style
+#   include-cleaner                   style
+#   no-recursion                      the parser, sema and lowering are recursive by design
+#   cert-err33-c                      unchecked fprintf/fputs; main.c checks ferror(stdout) once before exit
+#   assignment-in-if-condition        `if ((e = f())) return e;` is the VM's error idiom
+#   inc-dec-in-conditions             style
+#   switch-missing-default-case       switches over enums are exhaustive on purpose, so -Wall reports a missing case
+#   multi-level-implicit-pointer-conversion   void* results of arena_alloc / qsort arguments
+Checks: >
+  clang-analyzer-*,
+  bugprone-*,
+  cert-*,
+  misc-*,
+  performance-*,
+  portability-*,
+  readability-misleading-indentation,
+  readability-suspicious-call-argument,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  -bugprone-easily-swappable-parameters,
+  -misc-include-cleaner,
+  -misc-no-recursion,
+  -cert-err33-c,
+  -bugprone-assignment-in-if-condition,
+  -bugprone-inc-dec-in-conditions,
+  -bugprone-switch-missing-default-case,
+  -bugprone-multi-level-implicit-pointer-conversion
+WarningsAsErrors: '*'

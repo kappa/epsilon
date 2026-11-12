@@ -10,7 +10,7 @@ SUPPORT   := $(filter-out tests/test_%.c,$(wildcard tests/*.c))
 TESTS     := $(if $(T),tests/test_$(T).c,$(wildcard tests/test_*.c))
 TEST_BINS := $(patsubst tests/%.c,$(BUILD)/%,$(TESTS))
 
-.PHONY: all test clean
+.PHONY: all test lint clean
 
 all: $(if $(wildcard src/main.c),$(BUILD)/epsilon)
 
@@ -28,6 +28,12 @@ test: $(TEST_BINS) $(if $(T),,$(BUILD)/epsilon)
 	@fail=0; for t in $(TEST_BINS); do echo "== $$t"; ./$$t || fail=1; done; \
 	$(if $(T),,echo "== corpus"; sh tests/run_corpus.sh $(BUILD)/epsilon || fail=1; \
 	  echo "== cli"; sh tests/test_cli.sh $(BUILD)/epsilon || fail=1;) exit $$fail
+
+# Static analysis; fails on any finding not suppressed in .cppcheck-suppressions or .clang-tidy.
+lint:
+	cppcheck --std=c11 --enable=all --inconclusive --check-level=exhaustive --quiet --error-exitcode=1 \
+	  --suppressions-list=.cppcheck-suppressions --inline-suppr -Isrc -Itests src tests
+	clang-tidy --quiet src/*.c -- -std=c11 -Isrc
 
 clean:
 	rm -rf $(BUILD)

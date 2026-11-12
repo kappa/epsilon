@@ -1,0 +1,9 @@
+// Project-wide policy only. A finding at one place is suppressed inline, next to the code:
+//   /* cppcheck-suppress ID -- reason */
+// A suppression that no longer matches anything fails `make lint` (unmatchedSuppression).
+missingIncludeSystem
+checkersReport
+// Headers leave parameters unnamed on purpose
+funcArgNamesDifferentUnnamed
+// Style only
+constVariablePointer

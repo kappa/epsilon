@@ -33,7 +33,8 @@ TEST(diag_format) {
     Expansion e = { { 9, 2, 0 }, "выборка" };
     VEC_PUSH(NULL, d.exps, e); VEC_PUSH(NULL, d.exps, e);       /* index 1 is the real entry */
     if (!setjmp(d.jb)) diag_fail(&d, E_DUP_NAME, (SrcLoc){3, 5, 1}, "name '%s'", "A");
-    FILE *f = tmpfile(); diag_print(&d, f); rewind(f); fread(buf, 1, 255, f); fclose(f);
+    FILE *f = tmpfile(); if (!f) { T_FAIL("tmpfile failed"); return; }
+    diag_print(&d, f); rewind(f); fread(buf, 1, 255, f); fclose(f);
     CHECK_STR(buf, "t.eps:3:5: error[E_DUP_NAME]: name 'A'\n"
                    "t.eps:9:2: note: in expansion of open procedure 'выборка'\n");
     CHECK_STR(err_name(R_UNINIT), "R_UNINIT");
@@ -44,7 +45,8 @@ TEST(expansion_notes_capped) {
     VEC_PUSH(NULL, d.exps, ((Expansion){ { 0, 0, 0 }, NULL }));
     for (uint32_t i = 1; i <= 10; i++) VEC_PUSH(NULL, d.exps, ((Expansion){ { i, 1, i - 1 }, "r" }));
     diag_set(&d, E_OPEN_DEPTH, (SrcLoc){ 20, 1, 10 }, "deep");
-    FILE *f = tmpfile(); diag_print(&d, f); rewind(f); fread(buf, 1, sizeof buf - 1, f); fclose(f);
+    FILE *f = tmpfile(); if (!f) { T_FAIL("tmpfile failed"); return; }
+    diag_print(&d, f); rewind(f); fread(buf, 1, sizeof buf - 1, f); fclose(f);
     CHECK_STR(buf, "t.eps:20:1: error[E_OPEN_DEPTH]: deep\n"
                    "t.eps:10:1: note: in expansion of open procedure 'r'\n"
                    "t.eps:9:1: note: in expansion of open procedure 'r'\n"

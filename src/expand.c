@@ -226,7 +226,8 @@ static size_t call(Expander *x, const Macro *m, const Token *s, size_t n, size_t
     for (size_t b = 0; b < m->nbody; b++) {
         const Token *t = &m->body[b];
         int32_t f = m->formal_of[b];
-        if (f >= 0) {
+        if (f >= 0) {   /* f < nformals == actuals.len, so actuals.data is set */
+            /* NOLINTNEXTLINE(clang-analyzer-core.NullDereference) */
             for (size_t k = 0; k < actuals.data[f].len; k++) push_copy(x, &body, actuals.data[f].data[k], site);
         } else {
             Token c = *t;

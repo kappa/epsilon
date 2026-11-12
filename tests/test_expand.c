@@ -61,8 +61,10 @@ TEST(macro_name_as_label) {
 /* Appends printf output to a malloc'd buffer that grows as needed. */
 typedef struct { char *s; size_t len, cap; } Buf;
 static void put(Buf *b, const char *fmt, int n) {
+    /* cppcheck-suppress wrongPrintfScanfArgNum -- n is passed even when fmt has no conversion */
     size_t need = (size_t)snprintf(NULL, 0, fmt, n);
     if (b->len + need + 1 > b->cap) { b->cap = 2 * (b->len + need + 1); b->s = realloc(b->s, b->cap); }
+    /* cppcheck-suppress wrongPrintfScanfArgNum */
     b->len += (size_t)snprintf(b->s + b->len, b->cap - b->len, fmt, n);
 }
 static ErrCode expand_src(const Buf *b, Translation *t, Arena *a) {

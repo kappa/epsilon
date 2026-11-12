@@ -159,7 +159,7 @@ static ErrCode index_atom(Vm *vm, IxAtom x, uint64_t *out) {
 }
 
 static ErrCode eval_index(Vm *vm, const Index *ix, uint64_t *out) {
-    uint64_t a, b;
+    uint64_t a = 0, b = 0;
     ErrCode e;
     if ((e = index_atom(vm, ix->a, &a))) return e;
     if (ix->op == 0) { *out = a; return E_OK; }
@@ -204,7 +204,7 @@ static ErrCode select_field(Vm *vm, const Layout *l, const Index *ix, Place *pl)
    non-zero → field number in range → cell in 1…heap top. */
 static ErrCode locate(Vm *vm, const Operand *o, Place *pl) {
     unsigned wb = vm->p->word_bits;
-    uint64_t h, k;
+    uint64_t h = 0, k = 0;
     ErrCode e;
     *pl = (Place){ o->v, 0, 0 };
     switch (o->kind) {
@@ -280,7 +280,7 @@ static ErrCode address_of(Vm *vm, const Operand *o, uint64_t *out) {
 
 /* A list declaration: ⌈len / ⌊word_bits/width⌋⌉ fresh cells (len cells for a word list); none ⇒ header := 0. */
 static ErrCode allocate(Vm *vm, const Instr *in) {
-    uint64_t len, cells;
+    uint64_t len = 0, cells;
     ErrCode e;
     if ((e = read_opd(vm, &in->a, &len))) return e;
     if (in->aux) {

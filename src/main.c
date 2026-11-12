@@ -118,9 +118,11 @@ static char *read_file(const char *path, size_t *n) {
             if (!grown) { why = "out of host memory"; break; }
             buf = grown;
         }
-        size_t got = fread(buf + len, 1, cap - len, f);
+        /* cppcheck-suppress [pointerOutOfBoundsCond, nullPointerArithmeticOutOfMemory] -- the loop is not
+           entered when malloc fails, and len < cap here */
+        size_t want = cap - len, got = fread(buf + len, 1, want, f);
         len += got;
-        if (got == 0) break;
+        if (got < want) break;
     }
     if (!why && ferror(f)) why = errno ? strerror(errno) : "read error";
     if (why) {
