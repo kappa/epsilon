@@ -251,7 +251,7 @@ static void scan(Expander *x, const Token *s, size_t n, unsigned depth) {
 
 Expanded expand_open(Arena *a, Diag *d, const Profile *p, TokenVec in) {
     Expander x = { .a = a, .d = d, .p = p };
-    if (d->exps.len == 0) VEC_PUSH(a, d->exps, (Expansion){ { 0, 0, 0 }, NULL });
+    if (d->exps.len == 0) VEC_PUSH(a, d->exps, (Expansion){ { 0, 0, 0, 0 }, NULL });
     scan(&x, in.data, in.len - 1, 0);                      /* in.data[in.len - 1] is T_EOF */
     VEC_PUSH(a, x.out, in.data[in.len - 1]);
 

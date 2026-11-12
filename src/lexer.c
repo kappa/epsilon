@@ -147,8 +147,8 @@ static void skip_annotation(Lexer *lx) {
               (unsigned long)from.line, (unsigned long)from.col);
 }
 
-TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict) {
-    Lexer lx = { a, d, strict, false, src, src + n, { 1, 1, 0 }, { 0 } };
+TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict, uint32_t file) {
+    Lexer lx = { a, d, strict, false, src, src + n, { 1, 1, 0, file }, { 0 } };
     if (n >= 3 && memcmp(src, "\xEF\xBB\xBF", 3) == 0) lx.p += 3;
 
     bool after_closed = false;        /* inside a closed procedure header */

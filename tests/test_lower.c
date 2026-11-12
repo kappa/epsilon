@@ -77,7 +77,7 @@ TEST(raw_command_not_lowered) {          /* a backend for a machine with an opaq
     Config c = { .machine = &pr, .has_backend = true };
     if (!setjmp(d.jb)) {
         const char *src = P("(50,2500,0,0); стоп");
-        Expanded e = expand_open(a, &d, &pr, lex(a, &d, src, strlen(src), false));
+        Expanded e = expand_open(a, &d, &pr, lex(a, &d, src, strlen(src), false, 0));
         Program *prog = parse(a, &d, &pr, e.tokens, false);
         lower(a, &d, &c, prog, sema_check(a, &d, &pr, prog, e.macros, e.nmacros));
     }

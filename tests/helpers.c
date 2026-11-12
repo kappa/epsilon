@@ -27,7 +27,8 @@ static bool run(const char *src, const char *machine, bool strict, Stage upto, T
     if (last_arena) release_last();
     else atexit(release_last);
     last_arena = arena_new();
-    last = (Diag){ .file = "test.eps" };
+    last = (Diag){0};
+    diag_add_file(&last, last_arena, "test.eps");
     return translate(last_arena, &last, s, src, strlen(src), strict, upto, t);
 }
 

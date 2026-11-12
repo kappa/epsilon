@@ -20,6 +20,15 @@ static const char *class_word(ErrCode code) {
     }
 }
 
+uint32_t diag_add_file(Diag *d, Arena *a, const char *path) {
+    VEC_PUSH(a, d->files, path);
+    return (uint32_t)(d->files.len - 1);
+}
+
+static const char *file_name(const Diag *d, SrcLoc loc) {
+    return loc.file < d->files.len ? d->files.data[loc.file] : "?";
+}
+
 enum { MAX_NOTES = 8 };   /* expansion notes printed before the rest are summarised */
 
 static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, const char *msg) {
@@ -27,7 +36,7 @@ static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, con
         fprintf(out, "command line: %s[%s]: %s\n", class_word(code), err_name(code), msg);
         return;
     }
-    fprintf(out, "%s:%lu:%lu: %s[%s]: %s\n", d->file, (unsigned long)loc.line,
+    fprintf(out, "%s:%lu:%lu: %s[%s]: %s\n", file_name(d, loc), (unsigned long)loc.line,
             (unsigned long)loc.col, class_word(code), err_name(code), msg);
     size_t steps = 0;
     const Expansion *first_unprinted = NULL;
@@ -35,11 +44,11 @@ static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, con
         const Expansion *e = &d->exps.data[i];
         if (steps++ == MAX_NOTES) first_unprinted = e;
         if (steps > MAX_NOTES) continue;
-        fprintf(out, "%s:%lu:%lu: note: in expansion of open procedure '%s'\n", d->file,
+        fprintf(out, "%s:%lu:%lu: note: in expansion of open procedure '%s'\n", file_name(d, e->call),
                 (unsigned long)e->call.line, (unsigned long)e->call.col, e->macro);
     }
     if (first_unprinted)
-        fprintf(out, "%s:%lu:%lu: note: … and %zu more expansion level%s\n", d->file,
+        fprintf(out, "%s:%lu:%lu: note: … and %zu more expansion level%s\n", file_name(d, first_unprinted->call),
                 (unsigned long)first_unprinted->call.line, (unsigned long)first_unprinted->call.col,
                 steps - MAX_NOTES, steps - MAX_NOTES == 1 ? "" : "s");
 }

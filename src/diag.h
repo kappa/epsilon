@@ -6,7 +6,10 @@
 #include <stdint.h>
 #include <stdio.h>
 
-typedef struct { uint32_t line, col, exp; } SrcLoc;          /* exp: 0 = written by the user, else index into Diag.exps */
+#include "util.h"
+
+typedef struct { uint32_t line, col, exp, file; } SrcLoc;    /* exp: 0 = written by the user, else index into Diag.exps;
+                                                               file: index into Diag.files, 0 = the file named on the command line */
 typedef struct { SrcLoc call; const char *macro; } Expansion; /* call.exp links to the enclosing expansion */
 
 /* The prefix of each code selects its class word: E_ error, P_ profile error,
@@ -31,12 +34,14 @@ typedef enum { ERR_CODES(ERR_ENUM_ITEM) } ErrCode;
 #undef ERR_ENUM_ITEM
 
 typedef struct {
-    const char *file; jmp_buf jb; FILE *warn_out;            /* warn_out NULL = count only */
+    jmp_buf jb; FILE *warn_out;                              /* warn_out NULL = count only */
     ErrCode code; SrcLoc loc; char msg[512];
     struct { Expansion *data; size_t len, cap; } exps;       /* index 0 is unused */
+    struct { const char **data; size_t len, cap; } files;    /* files.data[0] is the main file's name */
     int warnings;
 } Diag;
 
+uint32_t diag_add_file(Diag *, Arena *, const char *path); /* returns its index; path is not copied */
 const char *err_name(ErrCode);                               /* "E_DUP_NAME" */
 _Noreturn void diag_fail(Diag *, ErrCode, SrcLoc, const char *fmt, ...);  /* records, then longjmp(jb, 1) */
 void diag_set (Diag *, ErrCode, SrcLoc, const char *fmt, ...);            /* records without jumping (VM) */

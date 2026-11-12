@@ -116,7 +116,7 @@ bool id_parse(Arena *a, const char *text, Id *out) {
     if (n >= 3 && memcmp(text, "\xEF\xBB\xBF", 3) == 0) return false;   /* lex would skip it */
     Diag d = { 0 };
     if (setjmp(d.jb)) return false;
-    const Token *t = lex(a, &d, text, n, false).data;
+    const Token *t = lex(a, &d, text, n, false, 0).data;
     if (!is_part(&t[0]) || t[0].loc.line != 1 || t[0].loc.col != 1) return false;
     size_t i = 0;
     Id id = read_id(a, &d, t, &i);

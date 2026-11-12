@@ -192,7 +192,8 @@ static int show_config(const Args *a, const char *file, const Selection *sel, Ar
     size_t n = 0;
     char *src = file ? read_file(file, &n) : NULL;
     if (file && !src) return EXIT_USAGE;
-    Diag d = { .file = file ? file : "command line", .warn_out = stderr };
+    Diag d = { .warn_out = stderr };
+    diag_add_file(&d, arena, file ? file : "command line");
     Translation t;
     int status = 0;
     const Backend *b = NULL;
@@ -216,7 +217,8 @@ static int translate_file(const Args *a, const char *file, Subcommand cmd, const
     char *src = read_file(file, &n);
     if (!src) return EXIT_USAGE;
 
-    Diag d = { .file = file, .warn_out = stderr };
+    Diag d = { .warn_out = stderr };
+    diag_add_file(&d, arena, file);
     Stage upto = cmd == CMD_CHECK ? STAGE_SEMA
                : cmd == CMD_TOKENS ? (a->expanded ? STAGE_EXPAND : STAGE_LEX)
                : STAGE_LOWER;

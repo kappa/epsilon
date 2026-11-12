@@ -21,6 +21,6 @@ const char *tok_name(TokKind);                 /* enum spelling without "T_": "B
 
 /* Fails through diag_fail; strict rejects the ASCII operator aliases from the
    first `начало` on. */
-TokenVec lex(Arena *, Diag *, const char *src, size_t n, bool strict);
+TokenVec lex(Arena *, Diag *, const char *src, size_t n, bool strict, uint32_t file);
 
 #endif

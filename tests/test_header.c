@@ -18,7 +18,7 @@ static ErrCode hp(const char *src, bool strict) {
     memset(&D, 0, sizeof D);
     memset(&H, 0, sizeof H);
     if (setjmp(D.jb)) return D.code;
-    TokenVec all = lex(A, &D, src, strlen(src), strict);
+    TokenVec all = lex(A, &D, src, strlen(src), strict, 0);
     H = header_parse(A, &D, all, strict);
     return D.code;
 }

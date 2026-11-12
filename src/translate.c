@@ -8,10 +8,10 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     if (setjmp(d->jb)) return false;
 
     if (n > TRANSLATE_SOURCE_MAX)
-        diag_fail(d, E_SOURCE_TOO_BIG, (SrcLoc){1, 1, 0},
+        diag_fail(d, E_SOURCE_TOO_BIG, (SrcLoc){1, 1, 0, 0},
                   "source is %zu bytes; the limit is %u", n, (unsigned)TRANSLATE_SOURCE_MAX);
 
-    out->tokens = lex(a, d, src, n, strict);
+    out->tokens = lex(a, d, src, n, strict, 0);
     if (upto == STAGE_LEX) return true;
 
     const Token *toks = out->tokens.data;
