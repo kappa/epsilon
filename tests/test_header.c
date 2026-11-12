@@ -6,6 +6,7 @@
 #include "diag.h"
 #include "token.h"
 #include "header.h"
+#include "feature.h"
 
 static Header H; static Diag D;
 static Arena *A;
@@ -42,6 +43,8 @@ TEST(ids) {
     CHECK(id_parse(a, "строки", &id) && !id.has_version);
     CHECK(!id_parse(a, "5", &id) && !id_parse(a, "", &id) && !id_parse(a, "а--1", &id) && !id_parse(a, "а-", &id));
     CHECK(!id_parse(a, "а б", &id) && !id_parse(a, "'а'", &id));
+    CHECK(id_parse(a, "а-4294967295", &id) && id.version == 4294967295u);
+    CHECK(!id_parse(a, "а-4294967296", &id));
     arena_free(a);
 }
 TEST(errors) {
@@ -50,6 +53,7 @@ TEST(errors) {
     CHECK(hp("нужно Катунь - 1; начало", false) == E_HEADER_SYNTAX);
     CHECK(hp("нужно Катунь−1; начало", false) == E_HEADER_SYNTAX);      /* U+2212 is not a hyphen */
     CHECK(hp("нужно 5; начало", false) == E_HEADER_SYNTAX);
+    CHECK(hp("нужно Катунь-4294967296; начало", false) == E_HEADER_SYNTAX);
     CHECK(hp("нужно ; начало", false) == E_HEADER_SYNTAX);
     CHECK(hp("слово А; начало", false) == E_HEADER_SYNTAX);             /* a keyword is not an entry word */
     CHECK(hp("нужна Катунь; начало", false) == E_HEADER_UNKNOWN && D.loc.col == 1);
@@ -61,11 +65,63 @@ TEST(errors) {
     CHECK(hp("машина ФЭСМ-1; начало", true) == E_HEADER_IN_STRICT && D.loc.col == 1);
 }
 
+static const Feature T[] = { { "строки", 1, FK_EXTENSION }, { "Катунь", 2, FK_LIBRARY } };
+static Config C;
+
+static ErrCode rs(const char *src, const char *machine, const char *need) {
+    memset(&C, 0, sizeof C);
+    if (hp(src, false) != E_OK) return D.code;
+    Id m = { 0 }, n = { 0 };
+    if ((machine && !id_parse(A, machine, &m)) || (need && !id_parse(A, need, &n))) return E_HEADER_SYNTAX;
+    Selection s = { m, machine != NULL, need ? &n : NULL, need != NULL };
+    if (setjmp(D.jb)) return D.code;
+    C = config_resolve(A, &D, &H, &s, T, sizeof T / sizeof T[0]);
+    return D.code;
+}
+
+TEST(defaults) {
+    CHECK(rs("начало", NULL, NULL) == E_OK);
+    CHECK_STR(C.machine->id, "ФЭСМ-1");
+    CHECK(C.machine_default && C.nfeatures == 0 && C.language_version == 1972);
+}
+TEST(selection) {
+    CHECK(rs("машина М220; нужно Катунь-2, строки; начало", NULL, NULL) == E_OK);
+    CHECK_STR(C.machine->name, "М220");
+    CHECK(!C.machine_default && C.nfeatures == 2 && C.features[0]->kind == FK_LIBRARY);
+    CHECK(rs("нужно строки; начало", "М220", "Катунь") == E_OK && C.nfeatures == 2 && !C.machine_default);
+    CHECK(rs("машина М220; нужно строки-1; начало", "М220-1", "строки") == E_OK && C.nfeatures == 1);
+}
+TEST(unknown) {
+    CHECK(rs("язык Алгол-60; начало", NULL, NULL) == E_FEATURE_UNKNOWN);
+    CHECK(rs("язык Эпсилон-1973; начало", NULL, NULL) == E_FEATURE_UNKNOWN);
+    CHECK(rs("машина ФЭСМ-9; начало", NULL, NULL) == E_FEATURE_UNKNOWN && D.loc.col == 8);
+    CHECK(rs("нужно Катунь-1; начало", NULL, NULL) == E_FEATURE_UNKNOWN);
+    CHECK(rs("начало", "pdp11", NULL) == E_FEATURE_UNKNOWN && D.loc.line == 0);
+    CHECK(rs("начало", NULL, "Котунь") == E_FEATURE_UNKNOWN && D.loc.line == 0);
+}
+TEST(hint) {
+    CHECK(rs("машина фэсм; начало", NULL, NULL) == E_FEATURE_UNKNOWN && strstr(D.msg, "did you mean 'ФЭСМ'"));
+    CHECK(rs("нужно катунь; начало", NULL, NULL) == E_FEATURE_UNKNOWN && strstr(D.msg, "did you mean 'Катунь'"));
+    CHECK(rs("язык эпсилон; начало", NULL, NULL) == E_FEATURE_UNKNOWN && strstr(D.msg, "did you mean 'Эпсилон'"));
+    CHECK(rs("нужно Котунь; начало", NULL, NULL) == E_FEATURE_UNKNOWN && !strstr(D.msg, "did you mean"));
+}
+TEST(conflicts) {
+    CHECK(rs("нужно строки, строки-1; начало", NULL, NULL) == E_HEADER_DUP && D.loc.col == 15);
+    CHECK(rs("машина ФЭСМ; начало", "М220", NULL) == E_FEATURE_CONFLICT && D.loc.line == 1 && D.loc.col == 8);
+    CHECK(rs("нужно Катунь-2; начало", NULL, "Катунь-3") == E_FEATURE_UNKNOWN);          /* 3 does not exist */
+    CHECK(rs("начало", NULL, NULL) == E_OK && feature_count == 0);
+}
+
 int main(void) {
     RUN(entries);
     RUN(no_header);
     RUN(ids);
     RUN(errors);
+    RUN(defaults);
+    RUN(selection);
+    RUN(unknown);
+    RUN(hint);
+    RUN(conflicts);
     if (A) arena_free(A);
     return t_summary();
 }
