@@ -3,6 +3,7 @@
 #include "vm.h"
 
 #define P(body) "начало " body " конец*"
+#define RS(body) "нужно строки; начало " body " конец*"
 
 static uint64_t v[8];
 TEST(word_fields) {                                             /* KR72 p. 12 */
@@ -51,6 +52,25 @@ TEST(failure_location) {
     CHECK(t_run("начало\n x:=1;\n y:=x−5;\n стоп\nконец*", "", v) == R_NEGATIVE);
     CHECK(t_loc().line == 3);
 }
+TEST(strings_in_memory) {
+    CHECK(t_run(RS("список S[0×45]; S:=\"да\"; n:=S[1]; c:=S[2]; d:=S[3]; стоп"), "n,c,d", v) == E_OK);
+    CHECK(v[0] == 2 && v[1] == 1076 && v[2] == 1072);
+    CHECK(t_run(RS("список S[0×45]; S:=\"\"; n:=S[1]; стоп"), "n", v) == E_OK && v[0] == 0);
+    CHECK(t_run(RS("список S[0×45]; S:=\"да\"; S[2]:=33; c:=S[2]; стоп"), "c", v) == E_OK && v[0] == 33);   /* writable */
+}
+TEST(strings_are_separate) {
+    CHECK(t_run(RS("a:=\"я\"; b:=\"я\"; r:=0; a=b? да М; r:=1; М: d:=b−a; стоп"), "r,d", v) == E_OK);
+    CHECK(v[0] == 1 && v[1] == 2);
+    CHECK(t_run(RS("открытая процедура м(т, к); начало к:=т конец; м(\"я\", a); м(\"я\", b); d:=b−a; стоп"), "d", v) == E_OK);
+    CHECK(v[0] == 2);
+    CHECK(t_run(RS("a:=\"я\"; b:=\"я\"+1; d:=b−a; стоп"), "d", v) == E_OK && v[0] == 3);
+}
+TEST(strings_then_heap) {
+    CHECK(t_run(RS("t:=\"абв\"; список L[2×45]; L[1]:=7; h:=L; d:=h−t; стоп"), "d", v) == E_OK);
+    CHECK(v[0] == 4);                                              /* the list starts right after the 4-cell text */
+    VmOpts o = VM_DEFAULTS; o.memory_words = 2;
+    CHECK(t_run_with(RS("t:=\"абв\"; стоп"), o, "", v) == R_OUT_OF_MEMORY);
+}
 
 int main(void) {
     RUN(word_fields);
@@ -63,5 +83,8 @@ int main(void) {
     RUN(storage_failures);
     RUN(definedness_per_bit);
     RUN(failure_location);
+    RUN(strings_in_memory);
+    RUN(strings_are_separate);
+    RUN(strings_then_heap);
     return t_summary();
 }

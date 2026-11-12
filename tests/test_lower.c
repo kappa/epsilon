@@ -16,6 +16,12 @@ static IrProgram *L(const char *body) {
     sprintf(src, "начало %s конец*", body);
     return translate(a, &d, t_sel("ФЭСМ"), src, strlen(src), false, STAGE_LOWER, &t) ? t.ir : NULL;
 }
+static IrProgram *LS(const char *body) {
+    static Arena *a; if (!a) a = arena_new();
+    static Diag d; static Translation t; char *src = arena_alloc(a, strlen(body) + 64);
+    sprintf(src, "нужно строки; начало %s конец*", body);
+    return translate(a, &d, t_sel("ФЭСМ"), src, strlen(src), false, STAGE_LOWER, &t) ? t.ir : NULL;
+}
 TEST(example_7_12) {
     IrProgram *p = L("i:=0; s:=0; М1: i:=i+1; s:=s+i; i<10? да М1; стоп");
     CHECK(p->ninstrs == 7 && p->static_cells == 2);
@@ -92,6 +98,20 @@ TEST(features_from_config) {
     if (p) { CHECK_STR(p->features[0], "строки-1"); CHECK_STR(p->features[1], "Катунь-2"); }
     arena_free(a);
 }
+TEST(stored_texts) {
+    IrProgram *p = LS("x:=\"да\"; y:=\"\"; z:=\"д\"; стоп");
+    CHECK(p->static_cells == 3 && p->ndata == 6);
+    uint64_t want[6] = { 2, 1076, 1072, 0, 1, 1076 };
+    CHECK(memcmp(p->data, want, sizeof want) == 0);
+    CHECK(p->instrs[0].a.kind == OPD_IMM && p->instrs[0].a.v == 4);
+    CHECK(p->instrs[1].a.v == 7 && p->instrs[2].a.v == 8);
+}
+TEST(stored_texts_after_temporaries) {
+    IrProgram *p = LS("замкнутая процедура П(а,б); начало конец; П(\"я\", 9); стоп");
+    CHECK(p->static_cells == 4 && p->ndata == 2);                  /* а, б, two temporaries */
+    CHECK(p->instrs[2].op == I_MOVE && p->instrs[2].a.kind == OPD_IMM && p->instrs[2].a.v == 5);
+}
+TEST(no_strings_no_data) { CHECK(L("x:=1; стоп")->ndata == 0); }
 TEST(check_only_profile) { CHECK(t_err(P("стоп"), "М220", STAGE_LOWER) == P_NO_BACKEND); }
 
 int main(void) {
@@ -105,5 +125,8 @@ int main(void) {
     RUN(raw_command_not_lowered);
     RUN(features_from_config);
     RUN(check_only_profile);
+    RUN(stored_texts);
+    RUN(stored_texts_after_temporaries);
+    RUN(no_strings_no_data);
     return t_summary();
 }

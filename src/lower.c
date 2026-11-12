@@ -1,6 +1,5 @@
 #include "lower.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -12,6 +11,7 @@ typedef struct {
     uint32_t *layout_of;              /* by storage ordinal: layout index of a word or word list */
     uint64_t temp_base;               /* address of the first call temporary */
     size_t ntemps;
+    uint64_t *text_at;                /* by string index: address of its stored text */
     struct { Instr *data; size_t len, cap; } code;
     struct { Mark *data; size_t len, cap; } marks;
     struct { Fixup *data; size_t len, cap; } fixups;
@@ -47,10 +47,7 @@ static Operand atom_operand(const Lowerer *l, const Atom *x) {
 }
 
 static Operand operand(const Lowerer *l, const Primary *x) {
-    if (x->kind == PR_STRING) {
-        fputs("epsilon: lower: internal error: string operands are not lowered yet\n", stderr);
-        abort();
-    }
+    if (x->kind == PR_STRING) return imm(l->text_at[x->num]);
     if (x->kind == PR_NUM) return imm(x->num);
     if (x->kind == PR_CODE) return imm(sema_code(l->s, x->name)->set.lo);   /* simple: lo is the value */
     const Symbol *s = sym(l, x->name);
@@ -142,7 +139,6 @@ static void lower_call(Lowerer *l, const Stmt *s) {
     const Stmt *proc = sym(l, s->name)->decl;
     size_t n = s->nargs;
     bool via_temps = n >= 2;
-    if (via_temps && n > l->ntemps) l->ntemps = n;
     for (size_t i = 0; via_temps && i < n; i++)
         push(l, (Instr){ .op = I_MOVE, .loc = s->loc, .dst = cell(l->temp_base + i), .a = operand(l, &s->args[i]) });
     for (size_t i = 0; i < n; i++) {
@@ -226,6 +222,37 @@ static void resolve(Lowerer *l) {
     }
 }
 
+/* The temporaries the widest closed call of two or more actuals needs. */
+static size_t temps_needed(const StmtVec *v) {
+    size_t n = 0;
+    for (size_t i = 0; i < v->len; i++) {
+        const Stmt *s = &v->data[i];
+        size_t m = s->kind == ST_CALL && s->nargs >= 2 ? s->nargs : s->kind == ST_PROC ? temps_needed(&s->body) : 0;
+        if (m > n) n = m;
+    }
+    return n;
+}
+
+/* Each string's stored text, in string order from cell static_cells+1: its
+   length in code points, then the code points. */
+static void lay_out_texts(Lowerer *l, IrProgram *p, const Program *prog) {
+    size_t n = prog->strings.len;
+    l->text_at = arena_alloc(l->a, (n ? n : 1) * sizeof *l->text_at);
+    p->ndata = 0;
+    for (size_t i = 0; i < n; i++)
+        p->ndata += 1 + utf8_count(prog->strings.data[i], strlen(prog->strings.data[i]));
+    p->data = arena_alloc(l->a, (p->ndata ? p->ndata : 1) * sizeof *p->data);
+    uint64_t *w = p->data;
+    for (size_t i = 0; i < n; i++) {
+        const char *c = prog->strings.data[i], *end = c + strlen(c);
+        uint64_t *len = w++;
+        l->text_at[i] = p->static_cells + 1 + (uint64_t)(len - p->data);
+        uint32_t cp;
+        for (int k; (k = utf8_decode(c, end, &cp)) > 0; c += k) *w++ = cp;
+        *len = (uint64_t)(w - len - 1);
+    }
+}
+
 static bool has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_LIST || k == SY_WORDLIST; }
 
 /* Named storage in address order, and one layout per word or word list in declaration order. */
@@ -283,6 +310,9 @@ IrProgram *lower(Arena *a, Diag *d, const Config *c, const Program *prog, const 
     }
     Lowerer l = { .a = a, .d = d, .s = s, .machine = pr, .temp_base = 1 + (uint64_t)s->nstorage };
     lower_storage(&l, p, pr->word_bits);
+    l.ntemps = temps_needed(&prog->stmts);
+    p->static_cells = s->nstorage + l.ntemps;
+    lay_out_texts(&l, p, prog);
     lower_list(&l, &prog->stmts);
     push(&l, (Instr){ .op = I_TRAP, .loc = prog->end_loc, .aux = R_FELL_OFF_END });
     resolve(&l);
@@ -290,7 +320,6 @@ IrProgram *lower(Arena *a, Diag *d, const Config *c, const Program *prog, const 
     p->ninstrs = l.code.len;
     p->procs = l.procs.data;
     p->nprocs = l.procs.len;
-    p->static_cells = s->nstorage + l.ntemps;
     copy_tables(a, d, s, p);
     return p;
 }

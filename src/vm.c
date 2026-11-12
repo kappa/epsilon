@@ -16,7 +16,7 @@ struct Vm {
     uint64_t *mem;         /* cells 0…cap-1; cell 0 is never valid */
     uint64_t *def;         /* per cell: mask of the bits that have been assigned */
     uint64_t cap;          /* cells held by mem and def */
-    uint64_t top;          /* cells 1…top are in use: the static cells, then the heap */
+    uint64_t top;          /* cells 1…top are in use: the static cells, the data, then the heap */
     Frame *stack;          /* return stack */
     unsigned depth;
     uint64_t word_mask, arith_max;
@@ -482,7 +482,12 @@ ErrCode vm_run(Vm *vm, Diag *d) {
     vm->in = p->instrs;
     vm->top = 0;
     ErrCode e = extend(vm, p->static_cells, "the program's static storage");
+    if (!e) e = extend(vm, p->ndata, "the program's stored texts");
     if (e) return e;
+    for (size_t i = 0; i < p->ndata; i++) {
+        vm->mem[p->static_cells + 1 + i] = p->data[i];
+        vm->def[p->static_cells + 1 + i] = vm->word_mask;
+    }
     for (;;) {
         if (pc >= p->ninstrs) bad_ir(vm, "control left the instruction array");
         if (vm->o.max_steps && steps == vm->o.max_steps) {

@@ -47,7 +47,8 @@ typedef struct {
     IrCodeSet *codesets; size_t ncodesets;
     IrSym *syms; size_t nsyms;         /* named storage in address order */
     IrProc *procs; size_t nprocs;      /* in ascending entry order */
-    uint64_t static_cells;             /* cells 1…static_cells are static; the heap starts at static_cells+1 */
+    uint64_t static_cells;             /* cells 1…static_cells are static */
+    uint64_t *data; size_t ndata;      /* cells static_cells+1…static_cells+ndata, defined before the first instruction; the heap follows */
     Expansion *exps; size_t nexps;     /* copied so runtime failures can print expansion notes */
 } IrProgram;
 

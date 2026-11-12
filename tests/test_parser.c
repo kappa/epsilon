@@ -114,6 +114,9 @@ TEST(strings) {
     CHECK(t_err(PS("список A[\"а\"×9]"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
     CHECK(t_err(PS("x:=y←\"а\""), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
 }
+TEST(string_quoted_in_message) {
+    CHECK(t_err(PS("x:=1 \"а\""), "ФЭСМ", STAGE_PARSE) == E_SYNTAX && strstr(t_msg(), "found \"а\"") != NULL);
+}
 TEST(closed_nesting_limit) {
     char *ok = nested_closed(256), *deep = nested_closed(300);
     CHECK(t_err(ok, "ФЭСМ", STAGE_SEMA) == E_OK);
@@ -137,5 +140,6 @@ int main(void) {
     RUN(star_alias);
     RUN(closed_nesting_limit);
     RUN(strings);
+    RUN(string_quoted_in_message);
     return t_summary();
 }

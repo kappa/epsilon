@@ -32,6 +32,7 @@ static bool accept(Parser *p, TokKind k) {
 static _Noreturn void syntax(Parser *p, const char *expected) {
     Token *t = cur(p);
     if (t->kind == T_EOF) diag_fail(p->d, E_SYNTAX, t->loc, "expected %s, found end of file", expected);
+    if (t->kind == T_STRING) diag_fail(p->d, E_SYNTAX, t->loc, "expected %s, found \"%s\"", expected, t->text);
     diag_fail(p->d, E_SYNTAX, t->loc, "expected %s, found '%s'", expected, t->text);
 }
 
