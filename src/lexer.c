@@ -103,6 +103,7 @@ static void lex_quoted(Lexer *lx, char delim, TokKind kind) {
             diag_fail(lx->d, E_UNTERMINATED_QUOTE, open, "quotation not closed before end of line or file");
         int len; uint32_t cp = peek(lx, &len);
         if (cp == (uint32_t)delim) break;
+        if (cp == 0) diag_fail(lx->d, E_BAD_CHAR, lx->loc, "character U+0000 is not allowed inside quotes");
         advance(lx, cp, len);
     }
     push(lx, kind, start, (size_t)(lx->p - start), open);

@@ -26,10 +26,10 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     const Profile *p = out->config.machine;
     size_t body = out->header.body;
     TokenVec prog = { out->tokens.data + body, out->tokens.len - body, out->tokens.len - body };
-    bool strings = config_has(&out->config, "строки");
-    for (size_t i = 0; i < prog.len && !strings; i++)
-        if (prog.data[i].kind == T_STRING)
-            diag_fail(d, E_BAD_CHAR, prog.data[i].loc, "the character '\"' is not an EPSILON symbol");
+    if (!config_has(&out->config, "строки"))
+        for (size_t i = 0; i < prog.len; i++)
+            if (prog.data[i].kind == T_STRING)
+                diag_fail(d, E_BAD_CHAR, prog.data[i].loc, "the character '\"' is not an EPSILON symbol");
     if (upto == STAGE_HEADER) return true;
 
     out->expanded = expand_open(a, d, p, prog);

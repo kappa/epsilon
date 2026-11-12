@@ -135,10 +135,12 @@ static void lower_cond(Lowerer *l, const Stmt *s) {
 
 /* Global constraints, closed call: every actual is evaluated before any formal
    is assigned, through the temporaries when there are two or more. */
+static bool call_via_temps(const Stmt *call) { return call->nargs >= 2; }
+
 static void lower_call(Lowerer *l, const Stmt *s) {
     const Stmt *proc = sym(l, s->name)->decl;
     size_t n = s->nargs;
-    bool via_temps = n >= 2;
+    bool via_temps = call_via_temps(s);
     for (size_t i = 0; via_temps && i < n; i++)
         push(l, (Instr){ .op = I_MOVE, .loc = s->loc, .dst = cell(l->temp_base + i), .a = operand(l, &s->args[i]) });
     for (size_t i = 0; i < n; i++) {
@@ -227,7 +229,7 @@ static size_t temps_needed(const StmtVec *v) {
     size_t n = 0;
     for (size_t i = 0; i < v->len; i++) {
         const Stmt *s = &v->data[i];
-        size_t m = s->kind == ST_CALL && s->nargs >= 2 ? s->nargs : s->kind == ST_PROC ? temps_needed(&s->body) : 0;
+        size_t m = s->kind == ST_CALL && call_via_temps(s) ? s->nargs : s->kind == ST_PROC ? temps_needed(&s->body) : 0;
         if (m > n) n = m;
     }
     return n;

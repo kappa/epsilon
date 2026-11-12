@@ -40,6 +40,12 @@ TEST(strict_alias_only_after_begin) {
 TEST(nul_byte) {    /* cannot go through the C-string helpers */
     Arena *a = arena_new(); Diag d = {0}; Translation t;
     CHECK(!translate(a, &d, t_sel("ФЭСМ"), "x\0y", 3, false, STAGE_LEX, &t) && d.code == E_BAD_CHAR);
+    d = (Diag){0};
+    CHECK(!translate(a, &d, t_sel("ФЭСМ"), "x:=\"a\0b\"", 8, false, STAGE_LEX, &t) && d.code == E_BAD_CHAR);
+    CHECK(d.loc.line == 1 && d.loc.col == 6);
+    d = (Diag){0};
+    CHECK(!translate(a, &d, t_sel("ФЭСМ"), "'a\0b'", 5, false, STAGE_LEX, &t) && d.code == E_BAD_CHAR);
+    CHECK(d.loc.line == 1 && d.loc.col == 3);
     arena_free(a);
 }
 
