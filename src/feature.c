@@ -74,11 +74,12 @@ static const Id *entry_id(const Header *h, HeaderWord w) {
 }
 
 _Noreturn static void no_file(Loader *L, const Id *id, const char *by, const char *near) {
-    size_t len = 1;
-    for (size_t i = 0; i < L->libs->ndirs; i++) len += strlen(L->libs->dirs[i]) + 2;
+    size_t len = 1, ndirs = L->libs->ndirs;
+    const char **shown = arena_alloc(L->a, (ndirs + 1) * sizeof *shown);
+    for (size_t i = 0; i < ndirs; i++) len += strlen(shown[i] = diag_path(L->a, L->libs->dirs[i])) + 2;
     char *dirs = arena_alloc(L->a, len);
-    for (size_t i = 0, used = 0; i < L->libs->ndirs; i++)
-        used += (size_t)snprintf(dirs + used, len - used, "%s%s", i ? ", " : "", L->libs->dirs[i]);
+    for (size_t i = 0, used = 0; i < ndirs; i++)
+        used += (size_t)snprintf(dirs + used, len - used, "%s%s", i ? ", " : "", shown[i]);
     char who[256] = "";
     if (by) snprintf(who, sizeof who, "'%s' needs ", by);
     diag_fail(L->d, by ? E_FEATURE_DEPENDENCY : E_FEATURE_UNKNOWN, id->loc,
@@ -88,12 +89,13 @@ _Noreturn static void no_file(Loader *L, const Id *id, const char *by, const cha
 }
 
 /* A file found for `нужно X-N` must declare библиотека X-N. */
-static void check_version(Diag *d, const Id *id, const Needed *n) {
+static void check_version(Arena *a, Diag *d, const Id *id, const Needed *n) {
     if (!id->has_version || (n->has_version && n->version == id->version)) return;
     if (n->has_version)
-        diag_fail(d, E_FEATURE_UNKNOWN, id->loc, "'%s' is version %u in '%s', not %u", id->name, n->version, n->path, id->version);
+        diag_fail(d, E_FEATURE_UNKNOWN, id->loc, "'%s' is version %u in '%s', not %u", id->name, n->version,
+                  diag_path(a, n->path), id->version);
     diag_fail(d, E_FEATURE_UNKNOWN, id->loc, "'%s' has no entry 'библиотека', so it can be needed only without a version",
-              n->path);
+              diag_path(a, n->path));
 }
 
 static void load(Loader *L, const Id *id, const char *path, FileKey key, const char *by) {
@@ -102,7 +104,7 @@ static void load(Loader *L, const Id *id, const char *path, FileKey key, const c
     size_t len;
     const char *why;
     const char *src = library_read(a, path, &len, &why);
-    if (!src) diag_fail(d, E_LIBRARY, id->loc, "cannot read '%s': %s", path, why);
+    if (!src) diag_fail(d, E_LIBRARY, id->loc, "cannot read '%s': %s", diag_path(a, path), why);
     Needed n = { .name = id->name, .path = path, .needed_by = by, .file = diag_add_file(d, a, path) };
     TokenVec toks = lex(a, d, src, len, false, n.file);
     const Token *t = toks.data;
@@ -116,18 +118,18 @@ static void load(Loader *L, const Id *id, const char *path, FileKey key, const c
     n.nbody = last - 2 - (h.body + 1);
     n.end = t[last - 2].loc;
 
-    library_entry_check(d, &h, path);
+    library_entry_check(a, d, &h, path);
     const Id *lib = entry_id(&h, HE_LIBRARY), *machine = entry_id(&h, HE_MACHINE), *language = entry_id(&h, HE_LANGUAGE);
     if (lib) { n.has_version = true; n.version = lib->version; }
-    check_version(d, id, &n);
+    check_version(a, d, id, &n);
     if (machine && (strcmp(machine->name, L->machine->name) != 0 || (machine->has_version && machine->version != L->machine->version)))
         diag_fail(d, E_FEATURE_CONFLICT, id->loc, "'%s' is written for machine '%s', the program for '%s'",
-                  path, machine->name, L->machine->id);
+                  diag_path(a, path), machine->name, L->machine->id);
     if (language && (strcmp(language->name, LANGUAGE) != 0 || (language->has_version && language->version != LANGUAGE_VERSION))) {
         char version[16] = "";
         if (language->has_version) snprintf(version, sizeof version, "-%u", language->version);
         diag_fail(d, E_FEATURE_CONFLICT, id->loc, "'%s' is written in language '%s%s', the program in '%s-%u'",
-                  path, language->name, version, LANGUAGE, (unsigned)LANGUAGE_VERSION);
+                  diag_path(a, path), language->name, version, LANGUAGE, (unsigned)LANGUAGE_VERSION);
     }
 
     VEC_PUSH(a, L->chain, key);
@@ -148,18 +150,19 @@ static const Feature *need(Loader *L, const Id *id, const char *by) {
     const char *path = library_find(L->a, L->libs, id->name, &hint);
     if (!path) no_file(L, id, by, near ? near : hint);
     FileKey key;
-    if (!file_key(path, &key)) diag_fail(L->d, E_LIBRARY, id->loc, "cannot read '%s'", path);
+    if (!file_key(path, &key)) diag_fail(L->d, E_LIBRARY, id->loc, "cannot read '%s'", diag_path(L->a, path));
     for (size_t i = 0; i < L->chain.len; i++)
         if (same_file(L->chain.data[i], key))
-            diag_fail(L->d, E_FEATURE_DEPENDENCY, id->loc, "'%s' is already being loaded: needing it here makes a cycle", path);
+            diag_fail(L->d, E_FEATURE_DEPENDENCY, id->loc, "'%s' is already being loaded: needing it here makes a cycle",
+                      diag_path(L->a, path));
     for (size_t i = 0; i < L->keys.len; i++)
         if (same_file(L->keys.data[i], key)) {
-            check_version(L->d, id, &L->needed.data[i]);
+            check_version(L->a, L->d, id, &L->needed.data[i]);
             return NULL;
         }
     if (L->depth >= NEED_DEPTH_MAX)
         diag_fail(L->d, E_FEATURE_DEPENDENCY, id->loc, "needing '%s' here makes files needed more than %u levels deep",
-                  path, (unsigned)NEED_DEPTH_MAX);
+                  diag_path(L->a, path), (unsigned)NEED_DEPTH_MAX);
     load(L, id, path, key, by);
     return NULL;
 }
@@ -238,7 +241,7 @@ Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
     return c;
 }
 
-void library_entry_check(Diag *d, const Header *h, const char *path) {
+void library_entry_check(Arena *a, Diag *d, const Header *h, const char *path) {
     static const char ext[] = ".eps";
     const char *slash = strrchr(path, '/'), *base = slash ? slash + 1 : path;
     size_t n = strlen(base), next = sizeof ext - 1;
@@ -248,7 +251,7 @@ void library_entry_check(Diag *d, const Header *h, const char *path) {
         const Id *id = &h->entries[i].items[0].id;
         if (!eps || strlen(id->name) != n - next || memcmp(id->name, base, n - next) != 0)
             diag_fail(d, E_LIBRARY, id->loc, "entry 'библиотека' names '%s', but the file is '%s'; it belongs in '%s.eps'",
-                      id->name, base, id->name);
+                      id->name, diag_path(a, base), id->name);
     }
 }
 

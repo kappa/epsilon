@@ -1,6 +1,7 @@
 #include "diag.h"
 
 #include <stdarg.h>
+#include <string.h>
 
 #define ERR_NAME_ITEM(name) #name,
 static const char *const err_names[] = { ERR_CODES(ERR_NAME_ITEM) };
@@ -23,6 +24,22 @@ static const char *class_word(ErrCode code) {
 uint32_t diag_add_file(Diag *d, Arena *a, const char *path) {
     VEC_PUSH(a, d->files, path);
     return (uint32_t)(d->files.len - 1);
+}
+
+const char *diag_path(Arena *a, const char *path) {
+    static const char hex[] = "0123456789ABCDEF";
+    size_t n = strlen(path);
+    const char *end = path + n;
+    char *out = arena_alloc(a, 4 * n + 1), *o = out;
+    for (const char *p = path; p < end;) {
+        uint32_t cp;
+        int k = utf8_decode(p, end, &cp);
+        if (k) { memcpy(o, p, (size_t)k); o += k; p += k; continue; }
+        unsigned char b = (unsigned char)*p++;
+        *o++ = '\\'; *o++ = 'x'; *o++ = hex[b >> 4]; *o++ = hex[b & 15];
+    }
+    *o = '\0';
+    return out;
 }
 
 static const char *file_name(const Diag *d, SrcLoc loc) {

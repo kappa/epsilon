@@ -46,6 +46,6 @@ Config config_resolve(Arena *, Diag *, const Header *, const Selection *,
 
 /* A библиотека entry must name the file at path: its base name without ".eps".
    Fails with E_LIBRARY at the id otherwise; nothing to check without the entry. */
-void library_entry_check(Diag *, const Header *, const char *path);
+void library_entry_check(Arena *, Diag *, const Header *, const char *path);
 
 #endif

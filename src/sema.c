@@ -49,7 +49,7 @@ typedef struct {
     struct { CodeSym *data; size_t len, cap; } codev;
 } Table;
 
-typedef struct { Arena *a; Diag *d; const Profile *p; Table *t; bool strict; } Checker;
+typedef struct { Arena *a; Diag *d; const Profile *p; Table *t; const Needed *needed; size_t nneeded; bool strict; } Checker;
 
 const Symbol *sema_lookup(const Sema *s, const char *key) {
     const Table *t = (const Table *)s;
@@ -112,6 +112,23 @@ static void check_name(Checker *c, const char *key, SrcLoc loc, bool program_nam
         diag_fail(c->d, E_BAD_NAME, loc, "program name '%s' has no letter among its significant characters", key);
 }
 
+/* Position of a file in load order: needed files as in Config.needed, the main file last. */
+static size_t load_rank(const Checker *c, uint32_t file) {
+    for (size_t i = 0; i < c->nneeded; i++)
+        if (c->needed[i].file == file) return i;
+    return c->nneeded;
+}
+
+/* A public name used incompatibly in two files: reported in the file loaded later, citing the other. */
+static void clash(Checker *c, const char *key, SrcLoc loc, SymKind kind, const Symbol *old) {
+    if (loc.file == old->loc.file) return;
+    bool here = load_rank(c, loc.file) > load_rank(c, old->loc.file);
+    SrcLoc at = here ? loc : old->loc, other = here ? old->loc : loc;
+    const char *path = other.file < c->d->files.len ? c->d->files.data[other.file] : "?";
+    diag_fail(c->d, E_DUP_NAME, at, "'%s' clashes with the %s '%s' at %s:%" PRIu32 ":%" PRIu32, key,
+              kind_word(here ? old->kind : kind), key, diag_path(c->a, path), other.line, other.col);
+}
+
 /* A name copied by an open-procedure expansion is cited by the call that produced it. */
 static _Noreturn void duplicate(Checker *c, const char *key, SrcLoc loc, const Symbol *old) {
     if (old->loc.exp != 0 && old->loc.exp < c->d->exps.len) {
@@ -126,6 +143,7 @@ static _Noreturn void duplicate(Checker *c, const char *key, SrcLoc loc, const S
 static Symbol *declare(Checker *c, const char *key, SrcLoc loc, SymKind kind, bool program_name) {
     check_name(c, key, loc, program_name);
     Symbol *old = find(c, key);
+    if (old) clash(c, key, loc, kind, old);
     if (old && old->kind == SY_SCALAR)
         diag_fail(c->d, E_USE_BEFORE_DECL, loc, "'%s' is declared here but was already used as a scalar at %" PRIu32 ":%" PRIu32,
                   key, old->loc.line, old->loc.col);
@@ -147,7 +165,9 @@ static Symbol *value_name(Checker *c, const char *key, SrcLoc loc) {
     Symbol *s = find(c, key);
     if (!s) return new_scalar(c, key, loc);
     bool opaque = c->p->commands.kind == CS_OPAQUE;
-    if (s->kind == SY_LABEL && !(opaque && s->decl->kind == ST_MACHINE))
+    bool label_as_data = s->kind == SY_LABEL && !(opaque && s->decl->kind == ST_MACHINE);
+    if (label_as_data || s->kind == SY_CLOSED || s->kind == SY_OPEN) clash(c, key, loc, SY_SCALAR, s);
+    if (label_as_data)
         diag_fail(c->d, P_LABEL_AS_DATA, loc, "label '%s' is used as data; %s", key,
                   opaque ? "only labels of machine commands may be" : "this machine allows no label as data");
     if (s->kind == SY_CLOSED || s->kind == SY_OPEN)
@@ -365,7 +385,10 @@ static void check_list(Checker *c, const StmtVec *v) {
 static void register_name(Checker *c, const char *key, SrcLoc loc, SymKind kind, const Stmt *decl) {
     check_name(c, key, loc, true);
     Symbol *old = find(c, key);
-    if (old) duplicate(c, key, loc, old);
+    if (old) {
+        clash(c, key, loc, kind, old);
+        duplicate(c, key, loc, old);
+    }
     add_sym(c, key, kind, loc, NULL)->decl = decl;
 }
 
@@ -378,9 +401,9 @@ static void register_labels(Checker *c, const StmtVec *v) {
 }
 
 Sema *sema_check(Arena *a, Diag *d, const Profile *p, const Program *prog, const MacroName *macros, size_t nmacros,
-                 bool strict) {
+                 const Needed *needed, size_t nneeded, bool strict) {
     Table *t = arena_alloc(a, sizeof *t);
-    Checker c = { a, d, p, t, strict };
+    Checker c = { a, d, p, t, needed, nneeded, strict };
     for (size_t i = 0; i < nmacros; i++) register_name(&c, macros[i].key, macros[i].loc, SY_OPEN, NULL);
     register_labels(&c, &prog->stmts);
     check_list(&c, &prog->stmts);

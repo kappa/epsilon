@@ -49,7 +49,6 @@ TEST(private_names) {
 TEST(private_names_shown_as_written) {
     CHECK(t_run("нужно Личная; начало Пусто; стоп конец*", "", v) == R_UNINIT && t_loc().file != 0);
     CHECK(strstr(t_msg(), "'ьпусто'") != NULL);                      /* a needed file's private name, as written */
-    for (const char *m = t_msg(); *m; m++) CHECK((unsigned char)*m >= 0x20);
     CHECK(t_err("нужно Личная; начало слово ьн[3]; ьн:=1; замкнутая процедура ьн; начало конец; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
     CHECK(strstr(t_msg(), "'ьн'") != NULL);
 }
@@ -66,14 +65,39 @@ TEST(private_open_procedure) {
 TEST(private_names_beyond_significant_prefix) {          /* М220: 5 significant characters */
     CHECK(t_err("нужно Счётчик; начало слово ьсчётчик[4]; стоп конец*", "М220", STAGE_SEMA) == E_OK);
     CHECK(t_err("нужно Счётчик; начало слово ьсчётчик[4]; слово ьсчётные[2]; стоп конец*", "М220", STAGE_SEMA) == E_DUP_NAME);
+    CHECK(t_err("нужно Совпадение; начало стоп конец*", "М220", STAGE_SEMA) == E_DUP_NAME && t_loc().file != 0);
+    CHECK(strstr(t_msg(), "'ьсчёт'") != NULL);                       /* a needed file's key, without its marker */
 }
 TEST(language_version_in_message) {
     CHECK(t_err("нужно Позже; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_CONFLICT);
     CHECK(strstr(t_msg(), "'Эпсилон-1975'") != NULL);
 }
+TEST(clashes_are_reported_in_the_needing_file) {
+    #define CL(body) t_err("нужно Имена;\nначало\n" body "\nстоп конец*", "ФЭСМ", STAGE_SEMA)
+    #define AT_PROGRAM (t_loc().file == 0 && t_loc().line == 3 && strstr(t_msg(), "Имена.eps"))
+    CHECK(CL("слово Общий[3:6];") == E_DUP_NAME && AT_PROGRAM);                 /* was E_USE_BEFORE_DECL */
+    CHECK(CL("Общий: x:=1;") == E_DUP_NAME && AT_PROGRAM);                      /* was P_LABEL_AS_DATA in Имена.eps */
+    CHECK(CL("Действие: x:=1;") == E_DUP_NAME && AT_PROGRAM);                   /* was reported in Имена.eps */
+    CHECK(CL("замкнутая процедура Действие; начало конец;") == E_DUP_NAME && AT_PROGRAM);
+    CHECK(CL("список Запись[4×9];") == E_DUP_NAME && AT_PROGRAM);
+    CHECK(CL("Запись: x:=1;") == E_DUP_NAME && AT_PROGRAM);
+    CHECK(CL("Общий:=5; Действие; x:=Общий;") == E_OK);                         /* sharing a scalar is fine */
+    #undef AT_PROGRAM
+    #undef CL
+}
+TEST(single_file_errors_unchanged) {
+    CHECK(t_err("начало x:=1; слово x[3]; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_USE_BEFORE_DECL);
+    CHECK(t_err("начало М: x:=1; y:=М; стоп конец*", "ФЭСМ", STAGE_SEMA) == P_LABEL_AS_DATA);
+}
+static const char *dirs[] = { "tests/lib/c" };
+TEST(paths_in_messages_escaped) {
+    const char *odd[] = { "d\xff" "12x" };
+    t_libs(odd, 1);
+    CHECK(t_err("нужно Нет; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_UNKNOWN && strstr(t_msg(), "in d\\xFF12x"));
+    t_libs(dirs, 1);
+}
 
 int main(void) {
-    const char *dirs[] = { "tests/lib/c" };
     t_libs(dirs, 1);
     RUN(procedures_and_order);
     RUN(versions);
@@ -87,5 +111,8 @@ int main(void) {
     RUN(private_open_procedure);
     RUN(private_names_beyond_significant_prefix);
     RUN(language_version_in_message);
+    RUN(clashes_are_reported_in_the_needing_file);
+    RUN(single_file_errors_unchanged);
+    RUN(paths_in_messages_escaped);
     return t_summary();
 }

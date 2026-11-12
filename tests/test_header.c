@@ -78,7 +78,7 @@ TEST(library_entry) {
 static ErrCode lc(const char *path, const char *src) {
     if (hp(src, false) != E_OK) return D.code;
     if (setjmp(D.jb)) return D.code;
-    library_entry_check(&D, &H, path);
+    library_entry_check(A, &D, &H, path);
     return E_OK;
 }
 

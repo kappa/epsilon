@@ -56,7 +56,7 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
         diag_fail(d, E_SYNTAX, toks[0].loc, "expected 'начало', found '%s'", toks[0].text);
 
     out->header = header_parse(a, d, out->tokens, strict);
-    library_entry_check(d, &out->header, d->files.len ? d->files.data[0] : "");
+    library_entry_check(a, d, &out->header, d->files.len ? d->files.data[0] : "");
     out->config = config_resolve(a, d, &out->header, sel, feature_table, feature_count);
     out->config.has_backend = backend_find(out->config.machine, NULL) != NULL;
     const Profile *p = out->config.machine;
@@ -71,7 +71,8 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     out->ast = parse(a, d, p, out->expanded.tokens, strict);
     if (upto == STAGE_PARSE) return true;
 
-    out->sema = sema_check(a, d, p, out->ast, out->expanded.macros, out->expanded.nmacros, strict);
+    out->sema = sema_check(a, d, p, out->ast, out->expanded.macros, out->expanded.nmacros,
+                           out->config.needed, out->config.nneeded, strict);
     if (upto == STAGE_SEMA) return true;
 
     out->ir = lower(a, d, &out->config, out->ast, out->sema);
