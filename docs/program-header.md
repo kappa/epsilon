@@ -1,6 +1,7 @@
 # The program header
 
-**Status: draft 0.2, not implemented.** Nothing here is a claim about
+**Status: draft 0.2, implemented except `библиотека`, needing a file and
+private `ь` names (step 4); no feature exists yet.** Nothing here is a claim about
 historical EPSILON. "LS" is `EPSILON-Language-Specification-v0.1.md` and "PE"
 is `EPSILON-Profiles-and-Extensions-v0.1.md`.
 
@@ -184,8 +185,8 @@ whatever their kinds (PE §6).
 | Machines | `ФЭСМ`, `М220`, `БЭСМ6`, `Минск22` |
 | Features | `Катунь` (library, `docs/katun.md`), `строки` (extension: double-quoted strings in the program text) |
 
-Earlier drafts and the present translator write these as `portable-45@0.1`,
-`m220`, `katun@0.1` and so on.
+Earlier drafts and earlier versions of the translator wrote these as
+`portable-45@0.1`, `m220`, `katun@0.1` and so on.
 
 ## Resolution
 
@@ -332,8 +333,8 @@ never how the header is.
 
 | Option | Effect |
 |---|---|
-| `--machine ID` | Selects the machine. Replaces the present `--profile` option |
-| `--need ID` | Adds a feature, of any kind, as if the program's header named it. Replaces the present `--extension` option |
+| `--machine ID` | Selects the machine. Replaces the former `--profile` option |
+| `--need ID` | Adds a feature, of any kind, as if the program's header named it. Replaces the former `--extension` option |
 | `--library-path DIR` | Adds a directory searched for library files, before those of `EPSILON_LIB` and the default one |
 | `--strict-1972` | Rejects any non-empty header, and cannot be combined with `--need` |
 | `--print-config FILE` | Prints the resolved configuration for that file |

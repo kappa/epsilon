@@ -105,6 +105,13 @@ expect print-config-file 0 --print-config "$hdr" &&
 expect print-config-bad-file 1 --print-config "$tmp/badhdr.eps" &&
     has print-config-bad-file err E_HEADER_UNKNOWN
 
+printf 'машина М220; начало x:=; стоп конец*\n' > "$tmp/badbody.eps"
+expect print-config-bad-body 0 --print-config "$tmp/badbody.eps" &&
+    line_is print-config-bad-body 2 'machine: М220-1'
+
+expect two-unknown-needs 1 check --need строки --need Котунь "$sum" &&
+    has two-unknown-needs err E_FEATURE_UNKNOWN
+
 expect tokens-header 0 tokens "$hdr" &&
     line_is tokens-header 2 '1:8 NAME М220' &&
     has_line tokens-header '1:23 STRING "а"'

@@ -24,10 +24,10 @@ one defined here. Ours is **ФЭСМ**, фиктивная электронна�
 "fictitious electronic computing machine", named after БЭСМ. It has a name
 and a whole-number version, written `ФЭСМ-2` (`docs/program-header.md`).
 
-The present translator and the documents written before this one call the
-machines `portable-45`, `m220`, `besm6` and `minsk22`, with versions such as
-`@0.1`. They are renamed when the header is implemented: `portable-45@0.1`
-is `ФЭСМ-1`.
+The translator knows the machines by these names, each at version 1:
+`ФЭСМ-1`, `М220-1`, `БЭСМ6-1`, `Минск22-1`. Earlier versions of the
+translator, and the documents written before this one, called them
+`portable-45`, `m220`, `besm6` and `minsk22`, with versions such as `@0.1`.
 
 A program is written for one machine. It is portable to another only if its
 meaning does not depend on anything the two machines answer differently
@@ -40,9 +40,9 @@ meaning does not depend on anything the two machines answer differently
 | **Rules** | Word size; arithmetic range; how many characters of a name are significant; which language forms are restricted | One row per machine in `src/profile.c` |
 | **Command set** | Which raw machine commands (LS §7.11) exist and what they do | A yes/no flag; no machine defines a command |
 | **Memory representation** | How cells are addressed; how fields and list elements are packed into words | The same for every machine, fixed in the translator |
-| **Execution policy** | What happens in every case the language leaves undefined: overflow, a negative result, an uninitialised read, a bad address, exhausted memory | Fixed in the VM; documented in `docs/portable-45.md` |
+| **Execution policy** | What happens in every case the language leaves undefined: overflow, a negative result, an uninitialised read, a bad address, exhausted memory | Fixed in the VM; documented in `docs/fesm.md` |
 
-A machine's document states all four. `docs/portable-45.md` is that document
+A machine's document states all four. `docs/fesm.md` is that document
 for ФЭСМ.
 
 ### Rules
@@ -190,7 +190,7 @@ Two consequences:
   author reads the IR document for the language-level instructions and the
   machine's document for the command set and the execution policy. The section
   "What a backend must provide" in `docs/ir.md` is the ФЭСМ contract
-  and belongs in `docs/portable-45.md`.
+  and belongs in `docs/fesm.md`.
 - **The IR is shared only among machines with the same memory
   representation.** Lowering computes field shifts and element positions, so
   the representation is already built into the instructions' operands.
@@ -199,7 +199,7 @@ Two consequences:
 
 | Machine | Command set | Backends | Status |
 |---|---|---|---|
-| `ФЭСМ-1` | none | `vm` | Implemented (as `portable-45@0.1`) |
+| `ФЭСМ-1` | none | `vm` | Implemented; the default |
 | `М220-1` | opaque | none | Check-only |
 | `БЭСМ6-1` | opaque | none | Check-only |
 | `Минск22-1` | opaque | none | Check-only |
@@ -259,9 +259,9 @@ Nothing is implemented. When it is:
 - `src/ir.h`, `src/lower.c`, `src/vm.c`: one machine-command instruction with
   input and output operands.
 - `docs/ir.md`: gains that instruction; loses the backend contract.
-- `docs/portable-45.md`: gains "Machine commands" and the backend contract.
+- `docs/fesm.md`: gains "Machine commands" and the backend contract.
 - PE says "profile"; this document says "machine". They are the same thing.
-  The command-line option `--profile` becomes `--machine`.
+  The command-line option is `--machine`, formerly `--profile`.
 
 ## Open questions
 

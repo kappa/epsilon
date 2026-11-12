@@ -290,8 +290,8 @@ Each executed instruction is one step for `--max-steps` (`R_STEP_LIMIT`).
 A list declaration is an executable instruction at the place where it is
 written. Declarations of words, constants and codes emit nothing.
 
-Lowering fails with `P_NO_BACKEND` for a check-only profile (`m220`, `besm6`,
-`minsk22`), so those never produce IR.
+Lowering fails with `P_NO_BACKEND` for a check-only machine (`М220`, `БЭСМ6`,
+`Минск22`), so those never produce IR.
 
 ### Storage operands
 

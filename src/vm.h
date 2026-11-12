@@ -7,8 +7,8 @@
 #include "diag.h"
 #include "ir.h"
 
-/* The portable-45 virtual machine: executes an IrProgram under the profile's
-   decisions table (Global Constraints). Every undefined case is a coded
+/* The ФЭСМ virtual machine: executes an IrProgram under the decisions table
+   of docs/fesm.md. Every undefined case is a coded
    runtime failure; nothing is truncated, wrapped or zero-filled. */
 
 typedef struct { uint64_t memory_words, max_steps; unsigned max_call_depth; } VmOpts;

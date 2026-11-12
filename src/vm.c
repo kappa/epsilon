@@ -306,7 +306,7 @@ static const char *arith_sign(const Vm *vm, char op) {
     bad_ir(vm, "unknown arithmetic operator");
 }
 
-/* portable-45: both operands and the result of + − × / lie in 0…2^arith_bits−1. */
+/* ФЭСМ: both operands and the result of + − × / lie in 0…2^arith_bits−1. */
 static ErrCode arith(Vm *vm, char op, uint64_t a, uint64_t b, uint64_t *r) {
     uint64_t max = vm->arith_max;
     const char *s = arith_sign(vm, op);
@@ -357,7 +357,7 @@ static bool compare(const Vm *vm, char rel, uint64_t a, uint64_t b) {
     bad_ir(vm, "unknown comparison");
 }
 
-/* portable-45 ∈: the value has no bits above the pattern and its masked bits lie in lo…hi. */
+/* ФЭСМ ∈: the value has no bits above the pattern and its masked bits lie in lo…hi. */
 static bool member(const IrCodeSet *c, uint64_t v) {
     uint64_t m = v & c->mask;
     return v <= low_bits(c->nbits) && c->lo <= m && m <= c->hi;

@@ -1,6 +1,9 @@
-# The portable-45@0.1 profile
+# The ФЭСМ-1 machine
 
-Choices of the portable-45@0.1 profile. None of this is a claim about historical EPSILON.
+Choices of the machine `ФЭСМ-1`, the default machine of the translator. None
+of this is a claim about historical EPSILON. ФЭСМ was called `portable-45`
+(`portable-45@0.1`) before the program header existed; PE still uses that
+name.
 
 This document is the resource and behaviour disclosure that LS §9.4 asks of an
 implementation. It fills the "TBD" rows of PE §2 for the `epsilon` translator.
@@ -10,16 +13,17 @@ implementation. It fills the "TBD" rows of PE §2 for the `epsilon` translator.
 `epsilon --print-config` reports the resolved configuration (PE §6):
 
 ```
-specification: epsilon-1972-draft-0.1
-profile: portable-45@0.1 (default)
+language: Эпсилон-1972
+machine: ФЭСМ-1 (default)
 extensions: (none)
 services: (none)
 libraries: (none)
 backend: vm
 ```
 
-No extensions, services or libraries exist yet; `--extension ID` is always a
-usage error.
+No extensions, services or libraries exist yet, so every `нужно` in a header
+and every `--need ID` fails with `E_FEATURE_UNKNOWN`
+(`docs/program-header.md`).
 
 ## Decisions
 
@@ -43,7 +47,7 @@ usage error.
 | Step limit | `--max-steps N`, default unlimited | `R_STEP_LIMIT` |
 | Raw machine commands, labels as data | Rejected at translation | `P_MACHINE_COMMAND`, `P_LABEL_AS_DATA` |
 | Significant name length | Whole name | |
-| `список слов` | Supported (LS §4.5 documents it for Minsk-22; enabling it here is a profile choice) | |
+| `список слов` | Supported (LS §4.5 documents it for Minsk-22; enabling it here is a choice of this machine) | |
 | Limits | Source ≤ 16 MiB; open-procedure nesting ≤ 256; closed-procedure description nesting ≤ 256; expanded program ≤ 4 000 000 tokens | `E_SOURCE_TOO_BIG`, `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE` |
 
 Further facts of this implementation:
@@ -74,6 +78,7 @@ LS §3.2–3.3 leave the source encoding implementation-defined. Source files ar
 - Whitespace (space, tab, CR, LF) separates tokens and never occurs inside a name or number. A leading UTF-8 BOM is skipped.
 - Letters: Latin `A–Z a–z`, Cyrillic U+0410–U+044F plus `Ё ё`, Greek U+0391–U+03A9 and U+03B1–U+03C9.
 - Reserved words (exact lowercase spelling): `начало конец стоп на да слово список константа код процедура замкнутая открытая слов`, plus plural describers `слова списки константы коды`, which lex to the same token kind as their singular.
+- The header words `язык машина описание описания нужно` are not reserved: after `начало` they are ordinary names.
 - Invalid UTF-8 anywhere in the source, including inside quoted code names and
   annotations, is `E_BAD_UTF8`.
 - ASCII aliases, rejected with `E_ALIAS_IN_STRICT` under `--strict-1972`:
@@ -85,7 +90,9 @@ LS §3.2–3.3 leave the source encoding implementation-defined. Source files ar
 `*` always lexes as `T_STAR`; the parser accepts it as `×` in expressions and list declarations unless strict.
 
 No extension syntax is accepted: no comments, no nested expressions, no
-negative literals, no strings (LS §3.6, App. A item 5; PE §3).
+negative literals, no strings (LS §3.6, App. A item 5; PE §3). A double-quoted
+string lexes as a token so that the header can use one; from `начало` on it is
+`E_BAD_CHAR`.
 
 ## Diagnostics and exit codes
 
@@ -109,28 +116,29 @@ COL are 1-based; COL counts code points. The first error ends translation.
 | 0 | `стоп` reached, or the check passed |
 | 1 | translation error (core or profile) |
 | 2 | runtime failure, or a write error on standard output (`epsilon: write error on standard output` on stderr) |
-| 64 | usage error: unknown subcommand, option, profile, backend, extension or dump name; bad option value; unreadable file |
+| 64 | usage error: unknown subcommand, option, backend or dump name; bad option value; malformed id on the command line; `--need` with `--strict-1972`; unreadable file |
 
-## Historical profiles: check only
+## Historical machines: check only
 
-`--profile m220`, `besm6` and `minsk22` enforce the static restrictions below
-and the core-language checks with their own word size (which bounds number
-literals, constants, code patterns, field widths and shift counts). They do not
-execute: `run` and `ir` fail with `P_NO_BACKEND`, exit 1, and `--print-config`
-reports `backend: (none)`. No historical instruction set, I/O or memory layout
-is emulated.
+The machines `М220`, `БЭСМ6` and `Минск22` (`--machine М220`, or `машина М220;`
+in the header) enforce the static restrictions below and the core-language
+checks with their own word size (which bounds number literals, constants, code
+patterns, field widths and shift counts). They do not execute: `run` and `ir`
+fail with `P_NO_BACKEND`, exit 1, and `--print-config` reports
+`backend: (none)`. No historical instruction set, I/O or memory layout is
+emulated.
 
-The historical profiles do not enforce their source alphabets: every profile
-reads source through the source adapter above. For example `minsk22` accepts
+The historical machines do not enforce their source alphabets: every machine
+reads source through the source adapter above. For example `Минск22` accepts
 Cyrillic names although LS §2.1 lists uppercase Latin letters only for it.
 
-| Profile | Word / arithmetic bits | Significant name length | Subscript `i+j`, `i−j` | Closed-procedure formals | `список слов` | Raw machine commands |
+| Machine | Word / arithmetic bits | Significant name length | Subscript `i+j`, `i−j` | Closed-procedure formals | `список слов` | Raw machine commands |
 |---|---|---|---|---|---|---|
-| `m220@0.1` | 45 / 36 | first 5 code points | rejected, `P_INDEX_FORM` | must be new names, `P_FORMAL` | rejected, `P_WORD_LIST` | accepted; their labels may be used as data |
-| `besm6@0.1` | 48 / 40 | first 6 code points | allowed | any kind | rejected, `P_WORD_LIST` | accepted; their labels may be used as data |
-| `minsk22@0.1` | 36 / 36 | first 6 code points | allowed | any kind | allowed | accepted; their labels may be used as data |
+| `М220-1` | 45 / 36 | first 5 code points | rejected, `P_INDEX_FORM` | must be new names, `P_FORMAL` | rejected, `P_WORD_LIST` | accepted; their labels may be used as data |
+| `БЭСМ6-1` | 48 / 40 | first 6 code points | allowed | any kind | rejected, `P_WORD_LIST` | accepted; their labels may be used as data |
+| `Минск22-1` | 36 / 36 | first 6 code points | allowed | any kind | allowed | accepted; their labels may be used as data |
 
-Using any other label as data is `P_LABEL_AS_DATA` under every profile.
+Using any other label as data is `P_LABEL_AS_DATA` on every machine.
 
 ## Testing
 
