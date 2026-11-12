@@ -155,22 +155,22 @@ static void print_tokens(const TokenVec *v) {
     }
 }
 
-static void print_features(const char *label, const Config *c, FeatureKind kind) {
+static void print_features(Arena *arena, const char *label, const Config *c, FeatureKind kind) {
     printf("%s:", label);
     size_t shown = 0;
     for (size_t i = 0; i < c->nfeatures; i++) {
         if (c->features[i]->kind != kind) continue;
-        printf("%s%s-%u", shown++ ? ", " : " ", c->features[i]->name, c->features[i]->version);
+        printf("%s%s", shown++ ? ", " : " ", feature_id(arena, c->features[i]));
     }
     printf("%s\n", shown ? "" : " (none)");
 }
 
-static void print_config(const Config *c, const Backend *b) {
+static void print_config(Arena *arena, const Config *c, const Backend *b) {
     printf("language: %s-%u\n", c->language, c->language_version);
     printf("machine: %s%s\n", c->machine->id, c->machine_default ? " (default)" : "");
-    print_features("extensions", c, FK_EXTENSION);
-    print_features("services", c, FK_SERVICE);
-    print_features("libraries", c, FK_LIBRARY);
+    print_features(arena, "extensions", c, FK_EXTENSION);
+    print_features(arena, "services", c, FK_SERVICE);
+    print_features(arena, "libraries", c, FK_LIBRARY);
     printf("backend: %s\n", c->machine->executable ? b->name : "(none)");
 }
 
@@ -186,7 +186,7 @@ static int show_config(const Args *a, const char *file, const Selection *sel, co
         diag_print(&d, stderr);
         status = EXIT_TRANSLATION;
     } else {
-        print_config(&t.config, b);
+        print_config(arena, &t.config, b);
     }
     free(src);
     return status;

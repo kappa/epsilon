@@ -13,6 +13,12 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     out->tokens = lex(a, d, src, n, strict);
     if (upto == STAGE_LEX) return true;
 
+    const Token *toks = out->tokens.data;
+    size_t first_begin = 0;
+    while (toks[first_begin].kind != T_BEGIN && toks[first_begin].kind != T_EOF) first_begin++;
+    if (toks[first_begin].kind == T_EOF && first_begin > 0)   /* no начало: no header (docs/program-header.md, "Position and extent") */
+        diag_fail(d, E_SYNTAX, toks[0].loc, "expected 'начало', found '%s'", toks[0].text);
+
     out->header = header_parse(a, d, out->tokens, strict);
     out->config = config_resolve(a, d, &out->header, sel, feature_table, feature_count);
     const Profile *p = out->config.machine;

@@ -20,6 +20,9 @@ typedef struct {
     const Feature **features; size_t nfeatures;           /* in the order first named: header, then command line */
 } Config;
 
+/* "name-version", in the arena. */
+const char *feature_id(Arena *, const Feature *);
+
 /* Merges the header and the command line (docs/program-header.md, "Resolution",
    "Command line"). An error at a command-line id is at (SrcLoc){0}. Fails through diag_fail. */
 Config config_resolve(Arena *, Diag *, const Header *, const Selection *,

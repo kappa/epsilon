@@ -1,6 +1,5 @@
 #include "lower.h"
 
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -264,11 +263,7 @@ IrProgram *lower(Arena *a, Diag *d, const Config *c, const Program *prog, const 
     p->nfeatures = c->nfeatures;
     p->features = arena_alloc(a, (c->nfeatures ? c->nfeatures : 1) * sizeof *p->features);
     for (size_t i = 0; i < c->nfeatures; i++) {
-        const Feature *f = c->features[i];
-        size_t len = strlen(f->name) + 12;
-        char *id = arena_alloc(a, len);
-        snprintf(id, len, "%s-%u", f->name, f->version);
-        p->features[i] = id;
+        p->features[i] = feature_id(a, c->features[i]);
     }
     Lowerer l = { .a = a, .d = d, .s = s, .temp_base = 1 + (uint64_t)s->nstorage };
     lower_storage(&l, p, pr->word_bits);

@@ -1,5 +1,6 @@
 #include "feature.h"
 
+#include <stdio.h>
 #include <string.h>
 
 /* C has no empty initialiser: the one row is a placeholder, not a feature. */
@@ -125,4 +126,11 @@ Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
     for (size_t i = 0; i < n; i++) c.features[i] = m[i].f;
     c.nfeatures = n;
     return c;
+}
+
+const char *feature_id(Arena *a, const Feature *f) {
+    size_t len = strlen(f->name) + 12;
+    char *id = arena_alloc(a, len);
+    snprintf(id, len, "%s-%u", f->name, f->version);
+    return id;
 }
