@@ -1,0 +1,4 @@
+source: docs/program-header.md
+args: run --dump нужно
+exit: 0
+stdout: нужно=4

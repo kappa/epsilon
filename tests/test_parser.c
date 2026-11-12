@@ -69,7 +69,7 @@ TEST(closed_formals_are_value_names) {
 TEST(star_alias) {
     CHECK(t_parse(P("x:=y*2; список A[4*9]")) != NULL);
     Arena *a = arena_new(); Diag d = {0}; Translation t; const char *src = P("x:=y*2");
-    CHECK(!translate(a, &d, profile_find("ФЭСМ"), src, strlen(src), true, STAGE_PARSE, &t) && d.code == E_SYNTAX);
+    CHECK(!translate(a, &d, t_sel("ФЭСМ"), src, strlen(src), true, STAGE_PARSE, &t) && d.code == E_SYNTAX);
     arena_free(a);
 }
 /* n nested closed-procedure descriptions; the caller frees the result. */

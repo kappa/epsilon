@@ -6,21 +6,29 @@
 
 /* The arena of the last run stays alive until the next one, because `last`
    (its expansion chain), the returned token texts and the AST point into it. */
-static Arena *last_arena;
+static Arena *last_arena, *sel_arena;
 static Diag last;
 static char out_buf[8192];
 
 static void release_last(void) { arena_free(last_arena); last_arena = NULL; }
+static void release_sel(void) { arena_free(sel_arena); sel_arena = NULL; }
+
+const Selection *t_sel(const char *machine) {
+    static Selection s;
+    if (!sel_arena) { sel_arena = arena_new(); atexit(release_sel); }
+    s = (Selection){ .has_machine = true };
+    if (!id_parse(sel_arena, machine, &s.machine)) { fprintf(stderr, "helpers: '%s' is not an id\n", machine); abort(); }
+    return &s;
+}
 
 /* Translates src into a fresh arena, recording the outcome in `last`. */
-static bool run(const char *src, const char *profile, bool strict, Stage upto, Translation *t) {
-    const Profile *p = profile_find(profile);
-    if (!p) { fprintf(stderr, "helpers: unknown profile '%s'\n", profile); abort(); }
+static bool run(const char *src, const char *machine, bool strict, Stage upto, Translation *t) {
+    const Selection *s = t_sel(machine);
     if (last_arena) release_last();
     else atexit(release_last);
     last_arena = arena_new();
     last = (Diag){ .file = "test.eps" };
-    return translate(last_arena, &last, p, src, strlen(src), strict, upto, t);
+    return translate(last_arena, &last, s, src, strlen(src), strict, upto, t);
 }
 
 /* Joins one string per token up to T_EOF into out_buf. */
@@ -41,9 +49,9 @@ static const char *source_text(const Token *t, char *buf, size_t n) {
     return buf;
 }
 
-ErrCode t_err(const char *src, const char *profile, Stage upto) {
+ErrCode t_err(const char *src, const char *machine, Stage upto) {
     Translation t;
-    run(src, profile, false, upto, &t);
+    run(src, machine, false, upto, &t);
     return last.code;
 }
 

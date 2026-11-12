@@ -68,7 +68,7 @@ TEST(expanded_duplicate_cites_call) {
 TEST(confusable_warning) {
     Arena *a = arena_new(); Diag d = {0}; Translation t;
     const char *src = "начало список А[4×9]; A:=1 конец*";      /* Cyrillic А, then Latin A */
-    CHECK(translate(a, &d, profile_find(PO), src, strlen(src), false, STAGE_SEMA, &t) && d.warnings == 1);
+    CHECK(translate(a, &d, t_sel(PO), src, strlen(src), false, STAGE_SEMA, &t) && d.warnings == 1);
     arena_free(a);
 }
 
@@ -76,7 +76,7 @@ TEST(storage_order) {
     Arena *a = arena_new(); Diag d = {0}; Translation t;
     const char *src = "начало список z[n×9]; z[i]:=a+b; замкнутая процедура П(f,g); начало h:=f конец; П(z,q) конец*";
     static const char *const names[] = { "z", "n", "i", "a", "b", "f", "g", "h", "q" };
-    CHECK(translate(a, &d, profile_find(PO), src, strlen(src), false, STAGE_SEMA, &t));
+    CHECK(translate(a, &d, t_sel(PO), src, strlen(src), false, STAGE_SEMA, &t));
     for (unsigned i = 0; t.sema && i < sizeof names / sizeof *names; i++)
         CHECK(sema_lookup(t.sema, names[i]) && sema_lookup(t.sema, names[i])->storage == i);
     arena_free(a);

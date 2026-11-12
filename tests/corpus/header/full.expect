@@ -1,0 +1,4 @@
+source: docs/program-header.md
+args: run --dump s
+exit: 0
+stdout: s=1

@@ -1,5 +1,6 @@
 #include "lower.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -251,7 +252,8 @@ static void copy_tables(Arena *a, const Diag *d, const Sema *s, IrProgram *p) {
     }
 }
 
-IrProgram *lower(Arena *a, Diag *d, const Profile *pr, const Program *prog, const Sema *s) {
+IrProgram *lower(Arena *a, Diag *d, const Config *c, const Program *prog, const Sema *s) {
+    const Profile *pr = c->machine;
     if (!pr->executable)
         diag_fail(d, P_NO_BACKEND, (SrcLoc){ 1, 1, 0 },
                   "profile '%s' is check-only; it has no backend to run the program", pr->name);
@@ -259,6 +261,15 @@ IrProgram *lower(Arena *a, Diag *d, const Profile *pr, const Program *prog, cons
     p->profile_id = pr->id;
     p->word_bits = pr->word_bits;
     p->arith_bits = pr->arith_bits;
+    p->nfeatures = c->nfeatures;
+    p->features = arena_alloc(a, (c->nfeatures ? c->nfeatures : 1) * sizeof *p->features);
+    for (size_t i = 0; i < c->nfeatures; i++) {
+        const Feature *f = c->features[i];
+        size_t len = strlen(f->name) + 12;
+        char *id = arena_alloc(a, len);
+        snprintf(id, len, "%s-%u", f->name, f->version);
+        p->features[i] = id;
+    }
     Lowerer l = { .a = a, .d = d, .s = s, .temp_base = 1 + (uint64_t)s->nstorage };
     lower_storage(&l, p, pr->word_bits);
     lower_list(&l, &prog->stmts);

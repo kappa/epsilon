@@ -153,7 +153,7 @@ static void print_config(const Profile *p, bool profile_given, const Backend *b)
            "backend: %s\n", p->id, profile_given ? "" : " (default)", p->executable ? b->name : "(none)");
 }
 
-static int translate_file(const Args *a, Command cmd, const Profile *p, const Backend *b, RunOpts *ro, Arena *arena) {
+static int translate_file(const Args *a, Command cmd, const Selection *sel, const Backend *b, RunOpts *ro, Arena *arena) {
     if (a->dump) {
         int e = split_dump(arena, a->dump, ro);
         if (e) return e;
@@ -168,7 +168,7 @@ static int translate_file(const Args *a, Command cmd, const Profile *p, const Ba
                : STAGE_LOWER;
     Translation t;
     int status = 0;
-    if (!translate(arena, &d, p, src, n, a->strict, upto, &t)) {
+    if (!translate(arena, &d, sel, src, n, a->strict, upto, &t)) {
         diag_print(&d, stderr);
         status = EXIT_TRANSLATION;
     } else if (cmd == CMD_TOKENS) {
@@ -182,15 +182,15 @@ static int translate_file(const Args *a, Command cmd, const Profile *p, const Ba
     return status;
 }
 
-static int run_cli(int argc, char **argv) {
+static int cli(int argc, char **argv, Arena *arena) {
     Args a;
     int e = parse_args(argc, argv, &a);
     if (e) return e;
 
     if (a.extension)
         return usage("unknown extension '%s': no extensions exist yet", a.extension);
-    const Profile *p = profile_find(a.profile ? a.profile : "ФЭСМ");
-    if (!p) return usage("unknown profile '%s'", a.profile);
+    Selection sel = { .has_machine = a.profile != NULL };
+    if (a.profile && !id_parse(arena, a.profile, &sel.machine)) return usage("unknown profile '%s'", a.profile);
     const Backend *b = backend_find(a.backend);
     if (!b) return usage("unknown backend '%s'", a.backend);
 
@@ -198,6 +198,8 @@ static int run_cli(int argc, char **argv) {
         if (a.command) return usage("--print-config takes no subcommand or FILE");
         if (a.strict || a.expanded || a.dump || a.memory || a.max_steps)
             return usage("--print-config takes only --profile, --backend and --extension");
+        const Profile *p = profile_find(a.profile ? a.profile : "ФЭСМ");
+        if (!p) return usage("unknown profile '%s'", a.profile);
         print_config(p, a.profile != NULL, b);
         return 0;
     }
@@ -217,8 +219,12 @@ static int run_cli(int argc, char **argv) {
     if (a.max_steps && !parse_count(a.max_steps, &ro.vm.max_steps))
         return usage("--max-steps needs a decimal number, not '%s'", a.max_steps);
 
+    return translate_file(&a, (Command)cmd, &sel, b, &ro, arena);
+}
+
+static int run_cli(int argc, char **argv) {
     Arena *arena = arena_new();
-    e = translate_file(&a, (Command)cmd, p, b, &ro, arena);
+    int e = cli(argc, argv, arena);
     arena_free(arena);
     return e;
 }

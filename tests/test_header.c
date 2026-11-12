@@ -7,6 +7,7 @@
 #include "token.h"
 #include "header.h"
 #include "feature.h"
+#include "helpers.h"
 
 static Header H; static Diag D;
 static Arena *A;
@@ -65,7 +66,7 @@ TEST(errors) {
     CHECK(hp("машина ФЭСМ-1; начало", true) == E_HEADER_IN_STRICT && D.loc.col == 1);
 }
 
-static const Feature T[] = { { "строки", 1, FK_EXTENSION }, { "Катунь", 2, FK_LIBRARY } };
+static const Feature T[] = { { "строки", 1, FK_EXTENSION }, { "Катунь", 2, FK_LIBRARY }, { "строки", 2, FK_EXTENSION } };
 static Config C;
 
 static ErrCode rs(const char *src, const char *machine, const char *need) {
@@ -90,6 +91,8 @@ TEST(selection) {
     CHECK(!C.machine_default && C.nfeatures == 2 && C.features[0]->kind == FK_LIBRARY);
     CHECK(rs("нужно строки; начало", "М220", "Катунь") == E_OK && C.nfeatures == 2 && !C.machine_default);
     CHECK(rs("машина М220; нужно строки-1; начало", "М220-1", "строки") == E_OK && C.nfeatures == 1);
+    CHECK(rs("машина М220-1; начало", "М220", NULL) == E_OK && C.nfeatures == 0);
+    CHECK(rs("нужно строки; начало", NULL, "строки-1") == E_OK && C.nfeatures == 1);
 }
 TEST(unknown) {
     CHECK(rs("язык Алгол-60; начало", NULL, NULL) == E_FEATURE_UNKNOWN);
@@ -109,7 +112,23 @@ TEST(conflicts) {
     CHECK(rs("нужно строки, строки-1; начало", NULL, NULL) == E_HEADER_DUP && D.loc.col == 15);
     CHECK(rs("машина ФЭСМ; начало", "М220", NULL) == E_FEATURE_CONFLICT && D.loc.line == 1 && D.loc.col == 8);
     CHECK(rs("нужно Катунь-2; начало", NULL, "Катунь-3") == E_FEATURE_UNKNOWN);          /* 3 does not exist */
+    CHECK(rs("нужно строки-1; начало", NULL, "строки-2") == E_FEATURE_CONFLICT && D.loc.line == 1 && D.loc.col == 7);
     CHECK(rs("начало", NULL, NULL) == E_OK && feature_count == 0);
+}
+
+TEST(through_translate) {
+    uint64_t v[2];
+    CHECK(t_run("описание \"а\"; начало язык:=1; нужно:=2; стоп конец*", "язык,нужно", v) == E_OK && v[0] == 1 && v[1] == 2);
+    CHECK(t_err("машина М220; начало список A[4×9]; x:=A[K+1]; стоп конец*", "М220", STAGE_SEMA) == P_INDEX_FORM);
+    CHECK(t_err("машина М220; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_CONFLICT);
+    CHECK(t_err("стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX);                    /* no начало: not a header error */
+    CHECK(t_err("описание \"x\"; начало x:=\"а\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_CHAR && t_loc().col == 25);
+    CHECK(t_err("нужно строки; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_UNKNOWN);
+    CHECK(t_err("машина ФЭСМ; начало стоп конец*", "ФЭСМ", STAGE_LEX) == E_OK);
+}
+TEST(error_location_counts_header_lines) {
+    CHECK(t_err("описание \"а\";\nначало\n  $ конец*", "ФЭСМ", STAGE_LEX) == E_BAD_CHAR && t_loc().line == 3);
+    CHECK(t_err("описание \"а\";\nначало\n x:=; стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX && t_loc().line == 3);
 }
 
 int main(void) {
@@ -122,6 +141,8 @@ int main(void) {
     RUN(unknown);
     RUN(hint);
     RUN(conflicts);
+    RUN(through_translate);
+    RUN(error_location_counts_header_lines);
     if (A) arena_free(A);
     return t_summary();
 }

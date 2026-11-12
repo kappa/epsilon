@@ -87,7 +87,8 @@ Each cell also carries a mask of the bits that have been written; see
 
 | Field | Meaning |
 |---|---|
-| `profile_id` | Profile the program was lowered for, e.g. `portable-45@0.1` |
+| `profile_id` | Id of the machine the program was lowered for, e.g. `ФЭСМ-1` |
+| `features`, `nfeatures` | Ids (`name-version`) of the features the configuration selected, in the order first named |
 | `word_bits` | Word size in bits (45) |
 | `arith_bits` | Operands and results of `+ − × /` must fit in this many bits (36) |
 | `instrs`, `ninstrs` | The instructions. Execution starts at index 0. The last one is always `trap R_FELL_OFF_END` |

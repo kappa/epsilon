@@ -1,0 +1,4 @@
+source: docs/program-header.md
+args: check --strict-1972
+exit: 1
+stderr: E_HEADER_IN_STRICT

@@ -1,3 +1,4 @@
+#include <setjmp.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -5,6 +6,7 @@
 #include "helpers.h"
 #include "translate.h"
 #include "ir.h"
+#include "lower.h"
 
 #define P(body) "начало " body " конец*"
 
@@ -12,7 +14,7 @@ static IrProgram *L(const char *body) {
     static Arena *a; if (!a) a = arena_new();
     static Diag d; static Translation t; char *src = arena_alloc(a, strlen(body) + 64);
     sprintf(src, "начало %s конец*", body);
-    return translate(a, &d, profile_find("ФЭСМ"), src, strlen(src), false, STAGE_LOWER, &t) ? t.ir : NULL;
+    return translate(a, &d, t_sel("ФЭСМ"), src, strlen(src), false, STAGE_LOWER, &t) ? t.ir : NULL;
 }
 TEST(example_7_12) {
     IrProgram *p = L("i:=0; s:=0; М1: i:=i+1; s:=s+i; i<10? да М1; стоп");
@@ -51,8 +53,15 @@ TEST(codes_and_print) {
 TEST(machine_command_not_lowered) {      /* unreachable under ФЭСМ; a profile that allowed it must not drop it */
     Profile pr = *profile_find("ФЭСМ");
     pr.machine_commands = true;
-    Arena *a = arena_new(); Diag d = {0}; Translation t; const char *src = P("(50,2500,0,0); стоп");
-    CHECK(!translate(a, &d, &pr, src, strlen(src), false, STAGE_LOWER, &t) && d.code == P_MACHINE_COMMAND);
+    Arena *a = arena_new(); Diag d = {0};
+    Config c = { .machine = &pr };
+    if (!setjmp(d.jb)) {
+        const char *src = P("(50,2500,0,0); стоп");
+        Expanded e = expand_open(a, &d, &pr, lex(a, &d, src, strlen(src), false));
+        Program *prog = parse(a, &d, &pr, e.tokens, false);
+        lower(a, &d, &c, prog, sema_check(a, &d, &pr, prog, e.macros, e.nmacros));
+    }
+    CHECK(d.code == P_MACHINE_COMMAND);
     arena_free(a);
 }
 TEST(check_only_profile) { CHECK(t_err(P("стоп"), "М220", STAGE_LOWER) == P_NO_BACKEND); }

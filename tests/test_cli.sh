@@ -43,7 +43,7 @@ expect max-steps-bad    64 run --max-steps x "$sum"
 expect missing-file     64 run
 expect unknown-command  64 frob "$sum"
 expect unknown-option   64 check --frob "$sum"
-expect unknown-profile  64 check --profile pdp11 "$sum"
+expect unknown-profile   1 check --profile pdp11 "$sum"
 expect unknown-backend  64 check --backend js "$sum"
 expect unreadable-file  64 check "$tmp/no-such-file.eps"
 expect unknown-dump     64 run --dump nosuch "$sum"

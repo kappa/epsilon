@@ -39,7 +39,7 @@ TEST(strict_alias_only_after_begin) {
 }
 TEST(nul_byte) {    /* cannot go through the C-string helpers */
     Arena *a = arena_new(); Diag d = {0}; Translation t;
-    CHECK(!translate(a, &d, profile_find("ФЭСМ"), "x\0y", 3, false, STAGE_LEX, &t) && d.code == E_BAD_CHAR);
+    CHECK(!translate(a, &d, t_sel("ФЭСМ"), "x\0y", 3, false, STAGE_LEX, &t) && d.code == E_BAD_CHAR);
     arena_free(a);
 }
 

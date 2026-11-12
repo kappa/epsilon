@@ -40,6 +40,7 @@ typedef struct { const char *name; uint64_t addr; } IrSym;
 typedef struct { uint32_t entry, end; } IrProc;   /* closed procedure body: first instruction, index of its I_RET */
 typedef struct {
     const char *profile_id; unsigned word_bits, arith_bits;
+    const char **features; size_t nfeatures;   /* "name-version", in Config order */
     Instr *instrs; size_t ninstrs;
     Layout *layouts; size_t nlayouts;
     IrCodeSet *codesets; size_t ncodesets;
