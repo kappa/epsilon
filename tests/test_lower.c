@@ -30,16 +30,16 @@ TEST(example_7_12) {
     CHECK(p->instrs[4].op == I_BR && p->instrs[4].sub == '<' && p->instrs[4].target == 2);
     CHECK(p->instrs[5].op == I_STOP && p->instrs[6].op == I_TRAP && p->instrs[6].aux == R_FELL_OFF_END);
 }
-TEST(layout_and_fields) {
+TEST(layout_and_syllables) {
     IrProgram *p = L("слово A[3:6:13:20]; A[4]:=1");
-    CHECK(p->layouts[0].nfields == 4 && p->layouts[0].shift[0] == 42 && p->layouts[0].shift[3] == 3 && p->layouts[0].width[2] == 13);
-    CHECK(p->instrs[0].dst.kind == OPD_FIELD && !p->instrs[0].dst.ix.a.is_cell && p->instrs[0].dst.ix.a.v == 4);
+    CHECK(p->layouts[0].nsyllables == 4 && p->layouts[0].shift[0] == 42 && p->layouts[0].shift[3] == 3 && p->layouts[0].width[2] == 13);
+    CHECK(p->instrs[0].dst.kind == OPD_SYLLABLE && !p->instrs[0].dst.ix.a.is_cell && p->instrs[0].dst.ix.a.v == 4);
 }
-TEST(lists) {
+TEST(vectors) {
     IrProgram *p = L("список A[n×9]; A[k+1]:=7; список слов W[3×5:5]; x:=W[2,1]");
     CHECK(p->instrs[0].op == I_ALLOC && p->instrs[0].aux == 9 && p->instrs[0].a.kind == OPD_CELL);
     CHECK(p->instrs[1].dst.kind == OPD_ELEM && p->instrs[1].dst.layout == 9 && p->instrs[1].dst.ix.op == '+' && p->instrs[1].dst.ix.a.is_cell);
-    CHECK(p->instrs[2].op == I_ALLOC && p->instrs[2].aux == 0 && p->instrs[3].a.kind == OPD_WFIELD);
+    CHECK(p->instrs[2].op == I_ALLOC && p->instrs[2].aux == 0 && p->instrs[3].a.kind == OPD_WSYLLABLE);
 }
 TEST(procedures) {
     IrProgram *p = L("замкнутая процедура П(a,b); начало конец; П(x,5); стоп");
@@ -68,10 +68,10 @@ TEST(machine_command) {
     CHECK_STR(buf[1], "0001 cmd 1 @1 #0 -> @2\n");
 }
 TEST(opaque_command_not_lowered) {
-    CHECK(t_err(P("(50,2500,0,0); стоп"), "М220", STAGE_LOWER) == P_NO_BACKEND);
+    CHECK(t_err(P("(50,2500,0,0); стоп"), "М220", STAGE_LOWER) == M_NO_BACKEND);
 }
 TEST(raw_command_not_lowered) {          /* a backend for a machine with an opaque set must not drop its commands */
-    Profile pr = *profile_find("ФЭСМ");
+    Machine pr = *machine_find("ФЭСМ");
     pr.commands = (CommandSet){ CS_OPAQUE, NULL, 0 };
     Arena *a = arena_new(); Diag d = {0};
     Config c = { .machine = &pr, .has_backend = true };
@@ -81,7 +81,7 @@ TEST(raw_command_not_lowered) {          /* a backend for a machine with an opaq
         Program *prog = parse(a, &d, &pr, e.tokens, false);
         lower(a, &d, &c, prog, sema_check(a, &d, &pr, prog, e.macros, e.nmacros, NULL, 0, false));
     }
-    CHECK(d.code == P_MACHINE_COMMAND);
+    CHECK(d.code == M_COMMAND);
     arena_free(a);
 }
 TEST(features_from_config) {
@@ -123,19 +123,19 @@ TEST(stored_text_outside_bmp) {
     CHECK(p->ndata == 2 && p->data[0] == 1 && p->data[1] == 128512);
 }
 TEST(no_strings_no_data) { CHECK(L("x:=1; стоп")->ndata == 0); }
-TEST(check_only_profile) { CHECK(t_err(P("стоп"), "М220", STAGE_LOWER) == P_NO_BACKEND); }
+TEST(check_only_machine) { CHECK(t_err(P("стоп"), "М220", STAGE_LOWER) == M_NO_BACKEND); }
 
 int main(void) {
     RUN(example_7_12);
-    RUN(layout_and_fields);
-    RUN(lists);
+    RUN(layout_and_syllables);
+    RUN(vectors);
     RUN(procedures);
     RUN(codes_and_print);
     RUN(machine_command);
     RUN(opaque_command_not_lowered);
     RUN(raw_command_not_lowered);
     RUN(features_from_config);
-    RUN(check_only_profile);
+    RUN(check_only_machine);
     RUN(stored_texts);
     RUN(stored_texts_after_temporaries);
     RUN(stored_texts_after_nested_temporaries);

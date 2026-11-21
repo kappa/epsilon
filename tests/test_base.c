@@ -4,7 +4,7 @@
 #include "test.h"
 #include "util.h"
 #include "diag.h"
-#include "profile.h"
+#include "machine.h"
 #include "backend.h"
 
 TEST(utf8) {
@@ -29,25 +29,25 @@ TEST(utf8_encode) {
     CHECK(utf8_encode(0xD7FF, b) == 3 && memcmp(b, "\xED\x9F\xBF", 3) == 0);
     CHECK(utf8_encode(0xE000, b) == 3 && memcmp(b, "\xEE\x80\x80", 3) == 0);
 }
-TEST(profiles) {
-    const Profile *m = profile_find("М220"), *p = profile_find("ФЭСМ");
+TEST(machines) {
+    const Machine *m = machine_find("М220"), *p = machine_find("ФЭСМ");
     CHECK(m->word_bits == 45 && m->arith_bits == 36 && m->sig_chars == 5 && !m->index_sum);
     CHECK(p->sig_chars == 0);
-    CHECK(profile_find("БЭСМ6")->word_bits == 48 && profile_find("Минск22")->word_bits == 36);
-    CHECK(profile_find("pdp11") == NULL);
-    CHECK(profile_find("portable-45") == NULL && profile_find("фэсм") == NULL);
-    CHECK_STR(profile_find("ФЭСМ")->id, "ФЭСМ-2");
-    CHECK(profile_find("БЭСМ6")->version == 1 && profile_count == 4);
-    CHECK(profile_find("ФЭСМ")->version == 2 && profile_find("ФЭСМ")->commands.kind == CS_DEFINED);
-    CHECK(command_find(profile_find("ФЭСМ"), 1) && !command_find(profile_find("ФЭСМ"), 2));
-    CHECK(profile_find("М220")->commands.kind == CS_OPAQUE && !command_find(profile_find("М220"), 1));
-    CHECK(backend_find(profile_find("ФЭСМ"), NULL) && backend_find(profile_find("ФЭСМ"), "vm"));
-    CHECK(!backend_find(profile_find("М220"), NULL) && !backend_find(profile_find("ФЭСМ"), "js"));
+    CHECK(machine_find("БЭСМ6")->word_bits == 48 && machine_find("Минск22")->word_bits == 36);
+    CHECK(machine_find("pdp11") == NULL);
+    CHECK(machine_find("portable-45") == NULL && machine_find("фэсм") == NULL);
+    CHECK_STR(machine_find("ФЭСМ")->id, "ФЭСМ-2");
+    CHECK(machine_find("БЭСМ6")->version == 1 && machine_count == 4);
+    CHECK(machine_find("ФЭСМ")->version == 2 && machine_find("ФЭСМ")->commands.kind == CS_DEFINED);
+    CHECK(command_find(machine_find("ФЭСМ"), 1) && !command_find(machine_find("ФЭСМ"), 2));
+    CHECK(machine_find("М220")->commands.kind == CS_OPAQUE && !command_find(machine_find("М220"), 1));
+    CHECK(backend_find(machine_find("ФЭСМ"), NULL) && backend_find(machine_find("ФЭСМ"), "vm"));
+    CHECK(!backend_find(machine_find("М220"), NULL) && !backend_find(machine_find("ФЭСМ"), "js"));
 }
 TEST(name_keys) {
     Arena *a = arena_new();
-    CHECK_STR(name_key(a, profile_find("М220"), "Выборка", strlen("Выборка"), 0), "Выбор");
-    CHECK_STR(name_key(a, profile_find("ФЭСМ"), "Выборка", strlen("Выборка"), 0), "Выборка");
+    CHECK_STR(name_key(a, machine_find("М220"), "Выборка", strlen("Выборка"), 0), "Выбор");
+    CHECK_STR(name_key(a, machine_find("ФЭСМ"), "Выборка", strlen("Выборка"), 0), "Выборка");
     arena_free(a);
 }
 TEST(diag_format) {
@@ -107,7 +107,7 @@ TEST(diag_files) {
 int main(void) {
     RUN(utf8);
     RUN(utf8_encode);
-    RUN(profiles);
+    RUN(machines);
     RUN(name_keys);
     RUN(diag_format);
     RUN(expansion_notes_capped);

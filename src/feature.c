@@ -23,12 +23,12 @@ static void check_language(Diag *d, const Id *id) {
     if (id->has_version && id->version != LANGUAGE_VERSION) no_version(d, "language", id);
 }
 
-static const Profile *find_machine(Diag *d, const Id *id) {
-    const Profile *p = profile_find(id->name);
+static const Machine *find_machine(Diag *d, const Id *id) {
+    const Machine *p = machine_find(id->name);
     if (!p) {
         const char *near = NULL;
-        for (size_t i = 0; i < profile_count && !near; i++)
-            if (name_fold_equal(id->name, profile_table[i].name)) near = profile_table[i].name;
+        for (size_t i = 0; i < machine_count && !near; i++)
+            if (name_fold_equal(id->name, machine_table[i].name)) near = machine_table[i].name;
         unknown(d, "machine", id, near);
     }
     if (id->has_version && id->version != p->version) no_version(d, "machine", id);
@@ -53,7 +53,7 @@ static const Feature *find_feature(Diag *d, const Id *id, const Feature *t, size
 }
 
 typedef struct {
-    Arena *a; Diag *d; const LibPath *libs; const Profile *machine;
+    Arena *a; Diag *d; const LibPath *libs; const Machine *machine;
     const Feature *table; size_t ntable;
     struct { FileKey *data; size_t len, cap; } chain;        /* files being loaded, outermost first */
     unsigned depth;                                          /* needed files being loaded */
@@ -231,13 +231,13 @@ Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
 
     if (hmachine) c.machine = find_machine(d, hmachine);
     if (s->has_machine) {
-        const Profile *p = find_machine(d, &s->machine);
+        const Machine *p = find_machine(d, &s->machine);
         if (hmachine && p != c.machine)
             diag_fail(d, E_FEATURE_CONFLICT, hmachine->loc, "the header selects machine '%s', the command line '%s'",
                       c.machine->name, p->name);
         c.machine = p;
     }
-    if (!c.machine) { c.machine = profile_find("ФЭСМ"); c.machine_default = true; }
+    if (!c.machine) { c.machine = machine_find("ФЭСМ"); c.machine_default = true; }
 
     Loader L = { .a = a, .d = d, .libs = &s->libs, .machine = c.machine, .table = table, .ntable = ntable };
     FileKey main_key;

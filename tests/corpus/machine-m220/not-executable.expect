@@ -1,4 +1,4 @@
 source: PE §7
 args: run --machine М220
 exit: 1
-stderr: P_NO_BACKEND
+stderr: M_NO_BACKEND

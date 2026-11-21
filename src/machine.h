@@ -1,5 +1,5 @@
-#ifndef EPSILON_PROFILE_H
-#define EPSILON_PROFILE_H
+#ifndef EPSILON_MACHINE_H
+#define EPSILON_MACHINE_H
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -14,14 +14,14 @@ typedef struct { CommandSetKind kind; const Command *cmds; size_t ncmds; } Comma
 typedef struct {
     const char *name, *id;                       /* "ФЭСМ", "ФЭСМ-2" */
     unsigned version, word_bits, arith_bits, sig_chars;   /* sig_chars 0 = whole name */
-    bool index_sum, formal_any_kind, word_lists;
+    bool index_sum, formal_any_kind, word_vectors;
     CommandSet commands;
-} Profile;
+} Machine;
 
-const Profile *profile_find(const char *name);   /* exact bytes; NULL if unknown */
-const Command *command_find(const Profile *, unsigned op);     /* NULL unless the set is defined and has op */
-extern const Profile profile_table[];
-extern const size_t profile_count;
+const Machine *machine_find(const char *name);   /* exact bytes; NULL if unknown */
+const Command *command_find(const Machine *, unsigned op);     /* NULL unless the set is defined and has op */
+extern const Machine machine_table[];
+extern const size_t machine_count;
 
 /* A name beginning with 'ь' or 'Ь' (docs/program-header.md, "Private names"). */
 bool name_private(const char *utf8);
@@ -29,7 +29,7 @@ bool name_private(const char *utf8);
 /* First sig_chars code points of a valid UTF-8 name, NUL-terminated, in the arena.
    For a private name written in a file other than file 0, NAME_MARK and the file
    index follow, so equal spellings in two files give two keys. */
-const char *name_key(Arena *, const Profile *, const char *utf8, size_t len, uint32_t file);
+const char *name_key(Arena *, const Machine *, const char *utf8, size_t len, uint32_t file);
 
 /* Bytes of key before its NAME_MARK: the name as written, cut to its significant characters. */
 size_t name_shown_len(const char *key);

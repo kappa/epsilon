@@ -1,4 +1,0 @@
-source: PE §7
-args: check
-exit: 1
-stderr: profile error[P_MACHINE_COMMAND]

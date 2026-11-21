@@ -49,7 +49,7 @@ typedef struct {
     struct { CodeSym *data; size_t len, cap; } codev;
 } Table;
 
-typedef struct { Arena *a; Diag *d; const Profile *p; Table *t; const uint32_t *rank; size_t nrank; bool strict; } Checker;
+typedef struct { Arena *a; Diag *d; const Machine *p; Table *t; const uint32_t *rank; size_t nrank; bool strict; } Checker;
 
 const Symbol *sema_lookup(const Sema *s, const char *key) {
     const Table *t = (const Table *)s;
@@ -82,7 +82,7 @@ static const char *skeleton(Arena *a, const char *key) {
     return out;
 }
 
-static bool has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_LIST || k == SY_WORDLIST; }
+static bool has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_VECTOR || k == SY_WORDVECTOR; }
 
 static Symbol *add_sym(Checker *c, const char *key, SymKind kind, SrcLoc loc, const char *skel) {
     Table *t = c->t;
@@ -99,12 +99,12 @@ static Symbol *add_sym(Checker *c, const char *key, SymKind kind, SrcLoc loc, co
 }
 
 static const char *kind_word(SymKind k) {
-    static const char *const words[] = { "scalar", "constant", "word", "list", "word list", "label",
+    static const char *const words[] = { "scalar", "constant", "word", "vector", "vector of words", "label",
                                          "closed procedure", "open procedure" };
     return words[k];
 }
 
-/* LS §3.5: reserved prefix (strict only; otherwise a private name), for code names too; profile keys of program names
+/* LS §3.5: reserved prefix (strict only; otherwise a private name), for code names too; machine keys of program names
    must keep a letter. */
 static void check_name(Checker *c, const char *key, SrcLoc loc, bool program_name) {
     if (c->strict && name_private(key))
@@ -171,32 +171,32 @@ static Symbol *value_name(Checker *c, const char *key, SrcLoc loc) {
     bool label_as_data = s->kind == SY_LABEL && !(opaque && s->decl->kind == ST_MACHINE);
     if (label_as_data || s->kind == SY_CLOSED || s->kind == SY_OPEN) clash(c, key, loc, SY_SCALAR, s);
     if (label_as_data)
-        diag_fail(c->d, P_LABEL_AS_DATA, loc, "label '%s' is used as data; %s", key,
+        diag_fail(c->d, M_LABEL_AS_DATA, loc, "label '%s' is used as data; %s", key,
                   opaque ? "only labels of machine commands may be" : "this machine allows no label as data");
     if (s->kind == SY_CLOSED || s->kind == SY_OPEN)
         diag_fail(c->d, E_KIND, loc, "%s '%s' is used as a value", kind_word(s->kind), key);
     return s;
 }
 
-/* LS: a subscript atom is a scalar, a constant or an unsubscripted word; a list
+/* LS: a subscript atom is a scalar, a constant or an unsubscripted word; a vector
    length may also be a label allowed as data. */
 static bool atom_kind_ok(const Symbol *s, bool subscript) {
     if (s->kind == SY_SCALAR || s->kind == SY_CONST || s->kind == SY_WORD) return true;
     return !subscript && s->kind == SY_LABEL;
 }
 
-/* A subscript or list-length atom. Returns true with *v set if its value is static. */
+/* A subscript or vector-length atom. Returns true with *v set if its value is static. */
 static bool check_atom(Checker *c, const Atom *x, bool subscript, uint64_t *v) {
     if (x->is_num) { *v = x->num; return true; }
     Symbol *s = value_name(c, x->name, x->loc);
     if (!atom_kind_ok(s, subscript))
         diag_fail(c->d, E_KIND, x->loc, "%s '%s' cannot be a %s", kind_word(s->kind), x->name,
-                  subscript ? "subscript" : "list length");
+                  subscript ? "subscript" : "vector length");
     *v = s->value;
     return s->kind == SY_CONST;
 }
 
-static unsigned max_subscripts(SymKind k) { return k == SY_WORDLIST ? 2 : k == SY_WORD || k == SY_LIST ? 1 : 0; }
+static unsigned max_subscripts(SymKind k) { return k == SY_WORDVECTOR ? 2 : k == SY_WORD || k == SY_VECTOR ? 1 : 0; }
 
 static void check_ref(Checker *c, const Primary *x, bool dest) {
     Symbol *s = value_name(c, x->name, x->loc);
@@ -207,16 +207,16 @@ static void check_ref(Checker *c, const Primary *x, bool dest) {
         diag_fail(c->d, E_KIND, x->loc, "%s '%s' takes at most %u subscript, not %d",
                   kind_word(s->kind), x->name, most, x->nidx);
     }
-    int field = s->kind == SY_WORD ? 0 : s->kind == SY_WORDLIST ? 1 : -1;
+    int syl = s->kind == SY_WORD ? 0 : s->kind == SY_WORDVECTOR ? 1 : -1;
     for (int i = 0; i < x->nidx; i++) {
         const IndexExpr *ix = &x->idx[i];
         if (ix->op != T_EOF && !c->p->index_sum)
-            diag_fail(c->d, P_INDEX_FORM, ix->a.loc, "this machine allows only a single number or name as a subscript");
+            diag_fail(c->d, M_INDEX_FORM, ix->a.loc, "this machine allows only a single number or name as a subscript");
         uint64_t v;
         bool known = check_atom(c, &ix->a, true, &v);
         if (ix->op != T_EOF) check_atom(c, &ix->b, true, &(uint64_t){0});
-        else if (i == field && known && (v < 1 || v > s->nwidths))
-            diag_fail(c->d, E_FIELD_INDEX, ix->a.loc, "field %" PRIu64 " of '%s' does not exist; it has fields 1 to %u",
+        else if (i == syl && known && (v < 1 || v > s->nwidths))
+            diag_fail(c->d, E_SYLLABLE_INDEX, ix->a.loc, "syllable %" PRIu64 " of '%s' does not exist; it has syllables 1 to %u",
                       v, x->name, s->nwidths);
     }
 }
@@ -257,7 +257,7 @@ static void check_expr(Checker *c, const Expr *e) {
     }
 }
 
-static void check_widths(Checker *c, const Stmt *s, Symbol *sym, bool fields) {
+static void check_widths(Checker *c, const Stmt *s, Symbol *sym, bool syllables) {
     uint64_t sum = 0;
     for (unsigned i = 0; i < s->nwidths; i++) {
         if (s->widths[i] == 0) diag_fail(c->d, E_WIDTH, s->name_loc, "width %u of '%s' is zero", i + 1, s->name);
@@ -265,7 +265,7 @@ static void check_widths(Checker *c, const Stmt *s, Symbol *sym, bool fields) {
     }
     if (sum > c->p->word_bits)
         diag_fail(c->d, E_WIDTH, s->name_loc, "%s of '%s' %s %" PRIu64 " bits; the word has %u",
-                  fields ? "fields" : "element", s->name, fields ? "total" : "is", sum, c->p->word_bits);
+                  syllables ? "syllables" : "element", s->name, syllables ? "total" : "is", sum, c->p->word_bits);
     sym->nwidths = s->nwidths;
     memcpy(sym->widths, s->widths, sizeof s->widths);
 }
@@ -286,7 +286,7 @@ static void check_formals(Checker *c, const Stmt *s) {
         if (!old) { new_scalar(c, f->name, f->loc); continue; }
         if (!c->p->formal_any_kind || !has_storage(old->kind)) clash(c, f->name, f->loc, SY_SCALAR, old);
         if (!c->p->formal_any_kind)
-            diag_fail(c->d, P_FORMAL, f->loc, "formal '%s' must be a new name on this machine; it is a %s",
+            diag_fail(c->d, M_FORMAL, f->loc, "formal '%s' must be a new name on this machine; it is a %s",
                       f->name, kind_word(old->kind));
         else if (!has_storage(old->kind))
             diag_fail(c->d, E_KIND, f->loc, "%s '%s' cannot be a formal", kind_word(old->kind), f->name);
@@ -296,13 +296,13 @@ static void check_formals(Checker *c, const Stmt *s) {
 /* docs/machines.md, "The four-field form". */
 static void check_command(Checker *c, const Stmt *s) {
     const Command *k = s->value <= UINT_MAX ? command_find(c->p, (unsigned)s->value) : NULL;
-    if (!k) diag_fail(c->d, P_MACHINE_COMMAND, s->name_loc, "machine %s has no command %" PRIo64, c->p->id, s->value);
+    if (!k) diag_fail(c->d, M_COMMAND, s->name_loc, "machine %s has no command %" PRIo64, c->p->id, s->value);
     const bool used[3] = { k->a1, k->a2, k->a3 };
     for (int i = 0; i < 3; i++) {
         const Primary *f = &s->args[i];
         if (!used[i]) {
             if (f->kind != PR_NUM || f->num != 0)
-                diag_fail(c->d, P_MACHINE_COMMAND, f->loc, "field a%d of command %" PRIo64 " is unused and must be 0",
+                diag_fail(c->d, M_COMMAND, f->loc, "field a%d of command %" PRIo64 " is unused and must be 0",
                           i + 1, s->value);
         } else if (i < 2) {
             check_operand(c, f);
@@ -315,7 +315,7 @@ static void check_command(Checker *c, const Stmt *s) {
     }
 }
 
-static void check_list(Checker *c, const StmtVec *v);
+static void check_stmts(Checker *c, const StmtVec *v);
 
 static void check_stmt(Checker *c, const Stmt *s) {
     Symbol *sym;
@@ -351,19 +351,19 @@ static void check_stmt(Checker *c, const Stmt *s) {
     case ST_WORD:
         check_widths(c, s, declare(c, s->name, s->name_loc, SY_WORD, false), true);
         break;
-    case ST_WORDLIST:
-        if (!c->p->word_lists)
-            diag_fail(c->d, P_WORD_LIST, s->loc, "'список слов' is not available on this machine");
+    case ST_WORDVECTOR:
+        if (!c->p->word_vectors)
+            diag_fail(c->d, M_WORD_VECTOR, s->loc, "'список слов' is not available on this machine");
         /* fall through */
-    case ST_LIST:
-        sym = declare(c, s->name, s->name_loc, s->kind == ST_LIST ? SY_LIST : SY_WORDLIST, false);
+    case ST_VECTOR:
+        sym = declare(c, s->name, s->name_loc, s->kind == ST_VECTOR ? SY_VECTOR : SY_WORDVECTOR, false);
         check_atom(c, &s->length, false, &v);
-        check_widths(c, s, sym, s->kind == ST_WORDLIST);
+        check_widths(c, s, sym, s->kind == ST_WORDVECTOR);
         break;
     case ST_PROC:
         declare(c, s->name, s->name_loc, SY_CLOSED, true)->decl = s;
         check_formals(c, s);
-        check_list(c, &s->body);
+        check_stmts(c, &s->body);
         break;
     case ST_CALL:
         sym = find(c, s->name);
@@ -379,12 +379,12 @@ static void check_stmt(Checker *c, const Stmt *s) {
     case ST_MACHINE:
         if (c->p->commands.kind == CS_DEFINED) check_command(c, s);
         else if (c->p->commands.kind != CS_OPAQUE)
-            diag_fail(c->d, P_MACHINE_COMMAND, s->loc, "raw machine commands are not available on this machine");
+            diag_fail(c->d, M_COMMAND, s->loc, "raw machine commands are not available on this machine");
         break;
     }
 }
 
-static void check_list(Checker *c, const StmtVec *v) {
+static void check_stmts(Checker *c, const StmtVec *v) {
     for (size_t i = 0; i < v->len; i++) check_stmt(c, &v->data[i]);
 }
 
@@ -406,12 +406,12 @@ static void register_labels(Checker *c, const StmtVec *v) {
     }
 }
 
-Sema *sema_check(Arena *a, Diag *d, const Profile *p, const Program *prog, const MacroName *macros, size_t nmacros,
+Sema *sema_check(Arena *a, Diag *d, const Machine *p, const Program *prog, const MacroName *macros, size_t nmacros,
                  const uint32_t *rank, size_t nrank, bool strict) {
     Table *t = arena_alloc(a, sizeof *t);
     Checker c = { a, d, p, t, rank, nrank, strict };
     for (size_t i = 0; i < nmacros; i++) register_name(&c, macros[i].key, macros[i].loc, SY_OPEN, NULL);
     register_labels(&c, &prog->stmts);
-    check_list(&c, &prog->stmts);
+    check_stmts(&c, &prog->stmts);
     return &t->pub;
 }

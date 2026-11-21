@@ -7,10 +7,10 @@ enum { MAX_WIDTHS = sizeof ((Stmt *)0)->widths / sizeof ((Stmt *)0)->widths[0],
        MAX_CLOSED_NESTING = 256 };       /* same as open-procedure nesting; bounds the recursion of every stage */
 
 typedef struct {
-    Arena *a; Diag *d; const Profile *pr; bool strict;
+    Arena *a; Diag *d; const Machine *pr; bool strict;
     TokenVec toks; size_t i;          /* toks.data[i] is the current token; never moves past T_EOF */
     uint64_t max;                     /* largest word value */
-    unsigned closed_depth;            /* closed-procedure descriptions currently open */
+    unsigned closed_depth;            /* closed-procedure declarations currently open */
     Program *prog;
 } Parser;
 
@@ -183,7 +183,7 @@ static void parse_simple(Parser *p, Stmt *s) {
 
 static void add_width(Parser *p, Stmt *s, const Token *t) {
     uint64_t w = number(p, t);
-    if (s->nwidths == MAX_WIDTHS) diag_fail(p->d, E_WIDTH, t->loc, "more than %u fields", (unsigned)MAX_WIDTHS);
+    if (s->nwidths == MAX_WIDTHS) diag_fail(p->d, E_WIDTH, t->loc, "more than %u syllables", (unsigned)MAX_WIDTHS);
     if (w > UINT_MAX) diag_fail(p->d, E_WIDTH, t->loc, "width %s is too large", t->text);
     s->widths[s->nwidths++] = (unsigned)w;
 }
@@ -262,8 +262,8 @@ static void parse_code_tail(Parser *p, Stmt *s) {
     s->code = (CodeSet){ lo.nbits, lo.mask, lo.bits, hi.bits, !range && lo.mask == all };
 }
 
-/* `[ length × width {: width} ]`; more than one width only for a word list. */
-static void parse_list_shape(Parser *p, Stmt *s, bool words) {
+/* `[ length × width {: width} ]`; more than one width only for a vector of words. */
+static void parse_vector_shape(Parser *p, Stmt *s, bool words) {
     expect(p, T_LBRACK, "'['");
     s->length = parse_atom(p);
     if (!is_times(p)) syntax(p, "'×'");
@@ -273,12 +273,12 @@ static void parse_list_shape(Parser *p, Stmt *s, bool words) {
     expect(p, T_RBRACK, words ? "':' or ']'" : "']'");
 }
 
-static void parse_tail(Parser *p, Stmt *s, TokKind describer, bool words) {
-    Token *name = describer == T_CODE ? expect(p, T_QUOTED, "a quoted code name")
+static void parse_tail(Parser *p, Stmt *s, TokKind declarator, bool words) {
+    Token *name = declarator == T_CODE ? expect(p, T_QUOTED, "a quoted code name")
                                       : expect(p, T_NAME, "a value name");
     s->name = key(p, name);
     s->name_loc = name->loc;
-    switch (describer) {
+    switch (declarator) {
     case T_CONST:
         s->kind = ST_CONST;
         expect(p, T_EQ, "'='");
@@ -292,21 +292,21 @@ static void parse_tail(Parser *p, Stmt *s, TokKind describer, bool words) {
     case T_WORD:
         s->kind = ST_WORD;
         expect(p, T_LBRACK, "'['");
-        do add_width(p, s, expect(p, T_NUMBER, "a field width"));
+        do add_width(p, s, expect(p, T_NUMBER, "a syllable width"));
         while (accept(p, T_COLON));
         expect(p, T_RBRACK, "':' or ']'");
         break;
     default:
-        s->kind = words ? ST_WORDLIST : ST_LIST;
-        parse_list_shape(p, s, words);
+        s->kind = words ? ST_WORDVECTOR : ST_VECTOR;
+        parse_vector_shape(p, s, words);
         break;
     }
 }
 
-/* A describer with one or more comma-separated tails, one Stmt each; the label goes on the first. */
+/* A declarator with one or more comma-separated tails, one Stmt each; the label goes on the first. */
 static void parse_declarations(Parser *p, StmtVec *out, Stmt first) {
     Token *d = next(p);
-    bool words = d->kind == T_LIST && accept(p, T_WORDS_OF);
+    bool words = d->kind == T_VECTOR && accept(p, T_WORDS_OF);
     Stmt s = first;
     for (;;) {
         parse_tail(p, &s, d->kind, words);
@@ -316,13 +316,13 @@ static void parse_declarations(Parser *p, StmtVec *out, Stmt first) {
     }
 }
 
-static void parse_list(Parser *p, StmtVec *out);
+static void parse_stmts(Parser *p, StmtVec *out);
 
 /* LS §7.8; the annotation was removed by the lexer. */
 static void parse_closed(Parser *p, Stmt *s) {
     Token *closed = next(p);
     if (++p->closed_depth > MAX_CLOSED_NESTING)
-        diag_fail(p->d, E_NESTING, closed->loc, "closed procedure descriptions nested deeper than %u levels",
+        diag_fail(p->d, E_NESTING, closed->loc, "closed procedure declarations nested deeper than %u levels",
                   (unsigned)MAX_CLOSED_NESTING);
     expect(p, T_PROC, "'процедура'");
     Token *name = expect_program_name(p);
@@ -341,7 +341,7 @@ static void parse_closed(Parser *p, Stmt *s) {
     }
     expect(p, T_SEMI, "';'");
     expect(p, T_BEGIN, "'начало'");
-    parse_list(p, &s->body);
+    parse_stmts(p, &s->body);
     expect(p, T_END, "';' or 'конец'");
     p->closed_depth--;
 }
@@ -417,7 +417,7 @@ static void parse_statement(Parser *p, StmtVec *out) {
         next(p);
         s.kind = ST_STOP;
         break;
-    case T_CONST: case T_CODE: case T_WORD: case T_LIST:
+    case T_CONST: case T_CODE: case T_WORD: case T_VECTOR:
         parse_declarations(p, out, s);
         return;
     case T_CLOSED:
@@ -440,16 +440,16 @@ static void parse_statement(Parser *p, StmtVec *out) {
 }
 
 /* App. A `statementList`: every slot between separators is a statement, possibly empty. */
-static void parse_list(Parser *p, StmtVec *out) {
+static void parse_stmts(Parser *p, StmtVec *out) {
     do parse_statement(p, out); while (accept(p, T_SEMI));
 }
 
-Program *parse(Arena *a, Diag *d, const Profile *pr, TokenVec toks, bool strict) {
+Program *parse(Arena *a, Diag *d, const Machine *pr, TokenVec toks, bool strict) {
     Program *prog = arena_alloc(a, sizeof *prog);
     Parser p = { a, d, pr, strict, toks, 0,
                  pr->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << pr->word_bits) - 1, 0, prog };
     expect(&p, T_BEGIN, "'начало'");
-    parse_list(&p, &prog->stmts);
+    parse_stmts(&p, &prog->stmts);
     prog->end_loc = expect(&p, T_END, "';' or 'конец'")->loc;
     expect(&p, T_STAR, "'*' after the final 'конец'");
     if (cur(&p)->kind != T_EOF)

@@ -8,7 +8,7 @@
 #include "diag.h"
 #include "header.h"
 #include "library.h"
-#include "profile.h"
+#include "machine.h"
 
 typedef enum { FK_EXTENSION, FK_SERVICE } FeatureKind;
 typedef struct { const char *name; unsigned version; FeatureKind kind; } Feature;
@@ -24,7 +24,7 @@ typedef struct { const char *name; bool has_version; unsigned version;   /* vers
                  SrcLoc end; } Needed;                            /* that final конец */
 typedef struct {
     const char *language; unsigned language_version;      /* "Эпсилон", 1972 */
-    const Profile *machine; bool machine_default;
+    const Machine *machine; bool machine_default;
     bool has_backend;                                     /* set by translate(), not by config_resolve */
     const Feature **features; size_t nfeatures;           /* in the order first named: header, then command line */
     Needed *needed; size_t nneeded;                       /* in splice order: dependencies first */

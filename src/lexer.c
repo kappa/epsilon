@@ -4,7 +4,7 @@
 
 static const char *const tok_names[] = {
     "EOF", "NAME", "PNAME", "NUMBER", "QUOTED", "STRING",
-    "BEGIN", "END", "STOP", "GOTO", "YES", "WORD", "LIST", "WORDS_OF", "CONST", "CODE", "PROC", "CLOSED", "OPEN",
+    "BEGIN", "END", "STOP", "GOTO", "YES", "WORD", "VECTOR", "WORDS_OF", "CONST", "CODE", "PROC", "CLOSED", "OPEN",
     "COMMA", "COLON", "SEMI", "ASSIGN", "EQ", "QUESTION", "LPAREN", "RPAREN", "LBRACK", "RBRACK", "STAR",
     "PLUS", "MINUS", "TIMES", "SLASH", "AND", "OR", "XOR", "SHL", "SHR", "UP",
     "LT", "LE", "GT", "GE", "NE", "IN", "NOTIN",
@@ -18,7 +18,7 @@ const char *tok_name(TokKind k) {
 
 static const struct { const char *word; TokKind kind; } keywords[] = {
     { "начало", T_BEGIN }, { "конец", T_END }, { "стоп", T_STOP }, { "на", T_GOTO }, { "да", T_YES },
-    { "слово", T_WORD }, { "слова", T_WORD }, { "список", T_LIST }, { "списки", T_LIST },
+    { "слово", T_WORD }, { "слова", T_WORD }, { "список", T_VECTOR }, { "списки", T_VECTOR },
     { "слов", T_WORDS_OF }, { "константа", T_CONST }, { "константы", T_CONST },
     { "код", T_CODE }, { "коды", T_CODE }, { "процедура", T_PROC },
     { "замкнутая", T_CLOSED }, { "открытая", T_OPEN },

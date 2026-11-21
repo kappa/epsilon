@@ -110,7 +110,7 @@ historical restrictions but do not execute:
 
 ```sh
 $ ./build/epsilon run --machine М220 digits.eps
-digits.eps:1:1: profile error[P_NO_BACKEND]: machine 'М220-1' is check-only; it has no backend to run the program
+digits.eps:1:1: machine error[M_NO_BACKEND]: machine 'М220-1' is check-only; it has no backend to run the program
 ```
 
 ## Header
@@ -183,7 +183,7 @@ $ ./build/epsilon run hello.eps
 привет
 ```
 
-Assigning the string to the list header `S` makes `S[1]` the length and
+Assigning the string to the vector head `S` makes `S[1]` the length and
 `S[2]`… the characters. Without `нужно строки` (or `--need строки`) a
 double quote after `начало` is an error:
 
@@ -273,8 +273,10 @@ A library does not end in `стоп`: run on its own it fails with
 
 All documents are listed in [docs/README.md](docs/README.md). The main ones:
 
-- [EPSILON Language Specification v0.1](docs/EPSILON-Language-Specification-v0.1.md)
-- [EPSILON Profiles and Extensions v0.1](docs/EPSILON-Profiles-and-Extensions-v0.1.md)
+- [EPSILON Language Specification v0.3](docs/EPSILON-Language-Specification-v0.3.md)
+- [EPSILON Profiles and Extensions v0.2](docs/EPSILON-Profiles-and-Extensions-v0.2.md)
+- [Upstream documents](docs/upstream.md): how this project reads those two,
+  and where it differs from them
 - [The program header](docs/program-header.md): what may stand before
   `начало`
 - [Machines](docs/machines.md): what a machine is, command sets, and how

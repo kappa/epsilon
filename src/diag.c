@@ -14,7 +14,7 @@ const char *err_name(ErrCode code) {
 
 static const char *class_word(ErrCode code) {
     switch (err_name(code)[0]) {
-    case 'P': return "profile error";
+    case 'M': return "machine error";
     case 'R': return "runtime failure";
     case 'W': return "warning";
     default:  return "error";

@@ -17,8 +17,8 @@ static void print_operand(const Operand *o, FILE *out) {
     if (o->kind == OPD_IMM) { fprintf(out, "#%" PRIu64, o->v); return; }
     fprintf(out, "@%" PRIu64, o->v);
     switch (o->kind) {
-    case OPD_FIELD:
-        fputs(".f[", out); print_index(&o->ix, out); fputc(']', out);
+    case OPD_SYLLABLE:
+        fputs(".s[", out); print_index(&o->ix, out); fputc(']', out);
         break;
     case OPD_ELEM:
         fputc('[', out); print_index(&o->ix, out); fprintf(out, "]:%" PRIu32, o->layout);
@@ -26,8 +26,8 @@ static void print_operand(const Operand *o, FILE *out) {
     case OPD_WCELL:
         fputc('[', out); print_index(&o->ix, out); fputc(']', out);
         break;
-    case OPD_WFIELD:
-        fputc('[', out); print_index(&o->ix, out); fputs("].f[", out); print_index(&o->ix2, out); fputc(']', out);
+    case OPD_WSYLLABLE:
+        fputc('[', out); print_index(&o->ix, out); fputs("].s[", out); print_index(&o->ix2, out); fputc(']', out);
         break;
     default:
         break;

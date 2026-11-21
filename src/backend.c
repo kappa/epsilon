@@ -39,7 +39,7 @@ static const Backend backends[] = {
     { "vm", "ФЭСМ", 2, vm_backend_run },
 };
 
-const Backend *backend_find(const Profile *machine, const char *name) {
+const Backend *backend_find(const Machine *machine, const char *name) {
     for (size_t i = 0; i < sizeof backends / sizeof backends[0]; i++) {
         const Backend *b = &backends[i];
         if (strcmp(b->machine, machine->name) == 0 && b->machine_version == machine->version

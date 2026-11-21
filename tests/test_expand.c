@@ -24,7 +24,7 @@ TEST(nested_call_in_actual) {
     CHECK_STR(t_expanded(P("открытая процедура a(X); начало X конец; открытая процедура b; начало z:=2 конец; a(b)")),
               "начало ; ; z := 2 конец *");
 }
-TEST(inner_description_defined_on_expansion) {
+TEST(inner_declaration_defined_on_expansion) {
     CHECK_STR(t_expanded(P("открытая процедура o; начало открытая процедура n; начало q:=1 конец конец; o; n")),
               "начало ; ; q := 1 конец *");
     CHECK_STR(t_expanded(P("открытая процедура o; начало открытая процедура n; начало q:=1 конец конец; o; o")), "E_DUP_NAME");
@@ -44,7 +44,7 @@ TEST(expansion_locations) {
     CHECK(x.loc.line == 1 && x.loc.exp != 0 && d.exps.data[x.loc.exp].call.line == 2);
     arena_free(a);
 }
-TEST(description_needs_separators) {
+TEST(declaration_needs_separators) {
     CHECK_STR(t_expanded(P("y:=2 открытая процедура m; начало x:=1 конец; стоп")), "E_OPEN_SYNTAX");
     CHECK_STR(t_expanded(P("открытая процедура m; начало x:=1 конец m; стоп")), "E_OPEN_SYNTAX");
     CHECK_STR(t_expanded(P("L: открытая процедура m; начало x:=1 конец; m")), "начало L : ; x := 1 конец *");
@@ -93,7 +93,7 @@ TEST(many_formals_expand_linearly) {        /* 2000 formals, body uses them in r
     CHECK_STR(v->data[2].text, "y"); CHECK_STR(v->data[2 + 3 + NF - 1].text, "x");
     arena_free(a); free(b.s);
 }
-TEST(nested_descriptions_checked_linearly) {
+TEST(nested_declarations_checked_linearly) {
     enum { N = 20000 };
     Buf b = {0};
     put(&b, "начало открытая процедура o(Z); начало ", 0);
@@ -120,14 +120,14 @@ int main(void) {
     RUN(actual_splitting);
     RUN(no_params_and_position);
     RUN(nested_call_in_actual);
-    RUN(inner_description_defined_on_expansion);
+    RUN(inner_declaration_defined_on_expansion);
     RUN(errors);
     RUN(expansion_locations);
-    RUN(description_needs_separators);
+    RUN(declaration_needs_separators);
     RUN(duplicate_formal);
     RUN(macro_name_as_label);
     RUN(many_formals_expand_linearly);
-    RUN(nested_descriptions_checked_linearly);
+    RUN(nested_declarations_checked_linearly);
     RUN(doubling_chain_hits_size_limit);
     return t_summary();
 }

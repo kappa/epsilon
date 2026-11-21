@@ -50,7 +50,7 @@ format and no IR parser, and nothing about it is stable across versions yet.
 - **Memory-to-memory.** There are no registers and no expression temporaries.
   Each EPSILON assignment has at most one operator (LS §4), so each one lowers
   to exactly one instruction whose operands name storage directly.
-- **Rich operands.** Field selection, list subscripting and subscript
+- **Rich operands.** Syllable selection, vector subscripting and subscript
   arithmetic live inside the operand, not in separate instructions.
 - **Unsigned words.** Every value is an unsigned integer of at most
   `word_bits` bits, held in a `uint64_t`.
@@ -70,13 +70,13 @@ Memory is an array of words addressed from 1. Address 0 is never valid.
 
 | Cells | Contents |
 |---|---|
-| 1 … N | Named storage, one cell per scalar, word, list header and closed-procedure formal, in textual order of first appearance (destination before right-hand side). N = `nsyms` |
+| 1 … N | Named storage, one cell per scalar, word, vector head and closed-procedure formal, in textual order of first appearance (destination before right-hand side). N = `nsyms` |
 | N+1 … `static_cells` | Call temporaries, as many as the largest number of actuals in any closed call with two or more actuals |
 | `static_cells`+1 … `static_cells`+`ndata` | Stored texts, the contents of `data`, defined before the first instruction and writable |
 | `static_cells`+`ndata`+1 … | Heap. Bump-allocated by `alloc`, never freed |
 
-A list header is an ordinary cell holding the address of the list's first
-heap cell (or 0 for a list that needed no cells). Headers can be read,
+A vector head is an ordinary cell holding the address of the vector's first
+heap cell (or 0 for a vector that needed no cells). Heads can be read,
 assigned and passed like any other value.
 
 Each cell also carries a mask of the bits that have been written; see
@@ -88,12 +88,12 @@ Each cell also carries a mask of the bits that have been written; see
 
 | Field | Meaning |
 |---|---|
-| `profile_id` | Id of the machine the program was lowered for, e.g. `ФЭСМ-2` |
+| `machine_id` | Id of the machine the program was lowered for, e.g. `ФЭСМ-2` |
 | `features`, `nfeatures` | Ids (`name-version`) of the built-in features the main file's configuration selected, in the order first named. Needed files are not recorded, nor the features they select for their own text |
 | `word_bits` | Word size in bits (45) |
 | `arith_bits` | Operands and results of `+ − × /` must fit in this many bits (36) |
 | `instrs`, `ninstrs` | The instructions. Execution starts at index 0. The last one is always `trap R_FELL_OFF_END` |
-| `layouts`, `nlayouts` | Field layouts, one per word and per word list, in declaration order |
+| `layouts`, `nlayouts` | Syllable layouts, one per word and per vector of words, in declaration order |
 | `codesets`, `ncodesets` | One entry per `код` declaration, in declaration order |
 | `syms`, `nsyms` | Named storage in address order: `syms[i].addr == i+1`. `name` is the name as written, cut to the machine's significant characters. `hidden` is true for a private name (beginning `ь` or `Ь`) of a needed file: `--dump` skips such entries, so it names only the main file's private names and the global ones |
 | `procs`, `nprocs` | Body range of each closed procedure, in ascending `entry` order |
@@ -107,14 +107,14 @@ and procedure ranges are not shown.
 ### Layout
 
 ```c
-typedef struct { unsigned nfields; uint8_t shift[48], width[48]; } Layout;
+typedef struct { unsigned nsyllables; uint8_t shift[48], width[48]; } Layout;
 ```
 
-Fields are numbered from 1 and packed from the high end of the word. Field `f`
-occupies `width[f-1]` bits whose lowest bit is at position `shift[f-1]`
+Syllables are numbered from 1 and packed from the high end of the word.
+Syllable `f` occupies `width[f-1]` bits whose lowest bit is at position `shift[f-1]`
 (bit 0 is the least significant). For `слово A[3:6:13:20]` under a 45-bit
 word: widths 3, 6, 13, 20 and shifts 42, 36, 23, 3. The low 3 bits belong to
-no field.
+no syllable.
 
 ### Code set
 
@@ -133,7 +133,7 @@ typedef struct { uint32_t entry, end; } IrProc;
 ```
 
 `entry` is the first instruction of the body and `end` is the index of its
-`ret`. Ranges of nested descriptions nest. They are needed for
+`ret`. Ranges of nested declarations nest. They are needed for
 [abandoning calls](#closed-procedures).
 
 ## Operands
@@ -147,21 +147,21 @@ typedef struct { OpdKind kind; uint64_t v; uint32_t layout; Index ix, ix2; } Ope
 | Kind | Listing | Source form | Denotes |
 |---|---|---|---|
 | `OPD_IMM` | `#5` | number, constant, simple code | The value `v`. Never a destination |
-| `OPD_CELL` | `@3` | scalar, word, list header | The whole cell at static address `v` |
-| `OPD_FIELD` | `@1.f[4]` | `A[4]` on a word | Field `ix` of the cell at `v`, by `layouts[layout]` |
-| `OPD_ELEM` | `@1[2]:9` | `A[2]` on a list | Element `ix` of the packed list whose header is cell `v`; `layout` holds the element width in bits (printed after the colon) |
-| `OPD_WCELL` | `@4[2]` | `W[2]` on a word list | Whole word number `ix` of the list whose header is cell `v` |
-| `OPD_WFIELD` | `@4[2].f[1]` | `W[2,1]` | Field `ix2` of word `ix` of the list whose header is cell `v`, by `layouts[layout]` |
+| `OPD_CELL` | `@3` | scalar, word, vector head | The whole cell at static address `v` |
+| `OPD_SYLLABLE` | `@1.s[4]` | `A[4]` on a word | Syllable `ix` of the cell at `v`, by `layouts[layout]` |
+| `OPD_ELEM` | `@1[2]:9` | `A[2]` on a vector | Element `ix` of the packed vector whose head is cell `v`; `layout` holds the element width in bits (printed after the colon) |
+| `OPD_WCELL` | `@4[2]` | `W[2]` on a vector of words | Whole word number `ix` of the vector whose head is cell `v` |
+| `OPD_WSYLLABLE` | `@4[2].s[1]` | `W[2,1]` | Syllable `ix2` of word `ix` of the vector whose head is cell `v`, by `layouts[layout]` |
 | `OPD_NONE` | | | Unused operand slot |
 
 `v` is always a static address fixed at translation time (or the immediate
-value). Heap addresses appear only at run time, inside headers.
+value). Heap addresses appear only at run time, inside vector heads.
 
 ### Indexes
 
 An `Index` is one atom, or two atoms joined by `+` or `−`. An atom is a
 literal (`7`) or a static cell whose contents are read (`@3`). The listing
-prints them without spaces: `@1[@3+1]:9`, `@4[2].f[@6-1]`.
+prints them without spaces: `@1[@3+1]:9`, `@4[2].s[@6-1]`.
 
 - Index atoms are whole-word reads and fail with `R_UNINIT` like any other.
 - `a − b` with `a < b` fails with `R_NEGATIVE`.
@@ -173,30 +173,30 @@ prints them without spaces: `@1[@3+1]:9`, `@4[2].f[@6-1]`.
 For a storage operand the VM computes a *place*: a cell, plus a bit range for
 partial operands. The steps run in this order, and the first failure wins.
 
-1. `OPD_ELEM`, `OPD_WCELL`, `OPD_WFIELD`: read the header cell `v`
+1. `OPD_ELEM`, `OPD_WCELL`, `OPD_WSYLLABLE`: read the head cell `v`
    (`R_UNINIT` if never assigned) giving `h`.
 2. Same kinds: evaluate `ix` to the element number `k`; 0 fails with
    `R_INDEX_ZERO`.
-3. `OPD_FIELD`, `OPD_WFIELD`: evaluate the field number; outside
-   1…`nfields` fails with `R_FIELD_INDEX`.
+3. `OPD_SYLLABLE`, `OPD_WSYLLABLE`: evaluate the syllable number; outside
+   1…`nsyllables` fails with `R_SYLLABLE_INDEX`.
 4. Compute the cell:
-   - `OPD_CELL`, `OPD_FIELD`: `v`.
-   - `OPD_WCELL`, `OPD_WFIELD`: `h + k − 1`.
+   - `OPD_CELL`, `OPD_SYLLABLE`: `v`.
+   - `OPD_WCELL`, `OPD_WSYLLABLE`: `h + k − 1`.
    - `OPD_ELEM` with width `w` and `per = ⌊word_bits / w⌋` elements per cell:
      cell `h + ⌊(k−1) / per⌋`, bit range of width `w` at shift
      `word_bits − ((k−1) mod per + 1) × w`. Element 1 sits in the highest bits.
 5. The cell must lie in 1…heap top, else `R_BAD_ADDRESS`.
 
-There is no per-list bounds check: a header is just an address, so an element
-number past the end of a list reads or writes whatever cell follows.
+There is no per-vector bounds check: a head is just an address, so an element
+number past the end of a vector reads or writes whatever cell follows.
 
 ### Reading and writing
 
 - **Whole-cell write** (`OPD_CELL`, `OPD_WCELL`): stores the value and marks
   all `word_bits` bits defined. No range check is made; every value an
   instruction can produce already fits the word.
-- **Partial write** (`OPD_FIELD`, `OPD_WFIELD`, `OPD_ELEM`): a value that does
-  not fit the bit range fails with `R_FIELD_OVERFLOW`. Otherwise only those
+- **Partial write** (`OPD_SYLLABLE`, `OPD_WSYLLABLE`, `OPD_ELEM`): a value that does
+  not fit the bit range fails with `R_WIDTH_OVERFLOW`. Otherwise only those
   bits change and only they become defined.
 - Reads follow the definedness rule below.
 
@@ -237,7 +237,7 @@ written last. A failure leaves the destination untouched.
 | `I_SHL` | `shl D <- A n` | `D := (A << n)` truncated to the word; `aux` = n | |
 | `I_SHR` | `shr D <- A n` | `D := A >> n`; `aux` = n | |
 | `I_ADDR` | `addr D <- A` | `D :=` address of `A` | |
-| `I_ALLOC` | `alloc D <- A w` | Allocate a list of `A` elements; `aux` = element width `w`, or 0 for a word list; `D` is the header cell | `R_OUT_OF_MEMORY` |
+| `I_ALLOC` | `alloc D <- A w` | Allocate a vector of `A` elements; `aux` = element width `w`, or 0 for a vector of words; `D` is the head cell | `R_OUT_OF_MEMORY` |
 | `I_JUMP` | `jump ->T` | Go to instruction `target` | |
 | `I_BR` | `br A r B ->T` | Go to `target` if `A r B`, else fall through; `sub` is `<`, `>`, `=`, `n` (≠), `l` (≤) or `g` (≥) | |
 | `I_BR_IN` | `br_in A c ->T`, `br_in A !c ->T` | Go to `target` if `A` is in `codesets[aux]`; with `sub == 'n'` (printed `!`), if it is not | |
@@ -257,15 +257,15 @@ Details:
 - **Shifts.** The count is a literal fixed at translation time (0…`word_bits`).
   Bits shifted out are dropped and zeros enter. No arithmetic range check.
 - **Comparisons.** Unsigned, on the full word.
-- **`addr`.** For `OPD_CELL` and `OPD_FIELD` the result is the static address
-  `v`, with no access at all. For `OPD_ELEM`, `OPD_WCELL` and `OPD_WFIELD` it
+- **`addr`.** For `OPD_CELL` and `OPD_SYLLABLE` the result is the static address
+  `v`, with no access at all. For `OPD_ELEM`, `OPD_WCELL` and `OPD_WSYLLABLE` it
   is the cell found by the locating steps above, including their failures; a
-  field or element address is the address of the cell containing it. The
+  syllable or element address is the address of the cell containing it. The
   addressed contents need not be defined.
-- **`alloc`.** Reads the length `A`. The list needs `A` cells if `w` is 0 and
-  `⌈A / ⌊word_bits / w⌋⌉` cells otherwise. If that is 0, the header is set
+- **`alloc`.** Reads the length `A`. The vector needs `A` cells if `w` is 0 and
+  `⌈A / ⌊word_bits / w⌋⌉` cells otherwise. If that is 0, the head is set
   to 0. Otherwise that many fresh, undefined cells are taken from the heap top
-  and the header is set to the address of the first. Executing the same
+  and the head is set to the address of the first. Executing the same
   `alloc` again allocates again; the old cells are not reclaimed. Exceeding
   the memory limit is `R_OUT_OF_MEMORY`.
 - **`cmd`.** Its operands are located and accessed like any other, `a`, then
@@ -294,15 +294,15 @@ Each executed instruction is one step for `--max-steps` (`R_STEP_LIMIT`).
 | `слово A[f1:f2…]` | nothing; one static cell and a layout |
 | `константа`, `код` | nothing; folded into immediates and the code-set table |
 | label | nothing; resolved to the index of the next emitted instruction |
-| closed-procedure description | `jump` over the body, the body, `ret` |
+| closed-procedure declaration | `jump` over the body, the body, `ret` |
 | closed call | `move`s into the formals, then `call` |
 | raw machine command, on a machine with a defined set | `cmd` |
 | string `"…"` (with `строки`), as an operand | the immediate address of its stored text, `#A`; its text goes into `data` |
 
-A list declaration is an executable instruction at the place where it is
+A vector declaration is an executable instruction at the place where it is
 written. Declarations of words, constants and codes emit nothing.
 
-Lowering fails with `P_NO_BACKEND` for a check-only machine (`М220`, `БЭСМ6`,
+Lowering fails with `M_NO_BACKEND` for a check-only machine (`М220`, `БЭСМ6`,
 `Минск22`), so those never produce IR, and an opaque command never reaches
 it. On a machine with a defined set, sema has already rejected any command
 outside the set.
@@ -368,8 +368,8 @@ strings are two different immediates.
 0001 move @1[@3+1]:9 <- #7
 0002 alloc @4 <- #3 0
 0003 move @4[2] <- #0
-0004 move @4[2].f[1] <- #31
-0005 move @5 <- @4[2].f[@6-1]
+0004 move @4[2].s[1] <- #31
+0005 move @5 <- @4[2].s[@6-1]
 0006 shl @7 <- @5 3
 0007 addr @8 <- @4[2]
 0008 br_in @5 !0 ->0009
@@ -420,8 +420,8 @@ Results come back through the same cells or any other storage.
 
 Cells: `a`=1, `b`=2, `r`=3, temporaries 4 and 5. `procs` = `{entry 1, end 7}`.
 
-- **Description.** The body is emitted in place, preceded by a `jump` to the
-  instruction after its `ret`, so that control reaching the description
+- **Declaration.** The body is emitted in place, preceded by a `jump` to the
+  instruction after its `ret`, so that control reaching the declaration
   skips it.
 - **Call with one actual.** `move formal <- actual`, then `call`.
 - **Call with two or more actuals.** Every actual is first copied to a
@@ -488,10 +488,10 @@ instr    = "move"  SP opd " <- " opd
 target   = "->" index
 opd      = "#" number
          | "@" address
-         | "@" address ".f[" ix "]"
+         | "@" address ".s[" ix "]"
          | "@" address "[" ix "]:" width
          | "@" address "[" ix "]"
-         | "@" address "[" ix "].f[" ix "]"
+         | "@" address "[" ix "].s[" ix "]"
 ix       = atom [("+" | "-") atom]
 atom     = number | "@" address
 binop    = "+" | "-" | "*" | "/" | "&" | "|" | "^"

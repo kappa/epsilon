@@ -191,19 +191,19 @@ static ErrCode element_number(Vm *vm, const Index *ix, uint64_t *k) {
     return E_OK;
 }
 
-static ErrCode select_field(Vm *vm, const Layout *l, const Index *ix, Place *pl) {
+static ErrCode select_syllable(Vm *vm, const Layout *l, const Index *ix, Place *pl) {
     uint64_t f;
     ErrCode e;
     if ((e = eval_index(vm, ix, &f))) return e;
-    if (f == 0 || f > l->nfields)
-        return fail(vm, R_FIELD_INDEX, "field number %" PRIu64 " is outside 1…%u", f, l->nfields);
+    if (f == 0 || f > l->nsyllables)
+        return fail(vm, R_SYLLABLE_INDEX, "syllable number %" PRIu64 " is outside 1…%u", f, l->nsyllables);
     pl->shift = l->shift[f - 1];
     pl->width = l->width[f - 1];
     return E_OK;
 }
 
-/* Global constraints, element / field access: header defined → element number
-   non-zero → field number in range → cell in 1…heap top. */
+/* Global constraints, element / syllable access: head defined → element number
+   non-zero → syllable number in range → cell in 1…heap top. */
 static ErrCode locate(Vm *vm, const Operand *o, Place *pl) {
     unsigned wb = vm->p->word_bits;
     uint64_t h = 0, k = 0;
@@ -212,8 +212,8 @@ static ErrCode locate(Vm *vm, const Operand *o, Place *pl) {
     switch (o->kind) {
     case OPD_CELL:
         break;
-    case OPD_FIELD:
-        if ((e = select_field(vm, layout(vm, o), &o->ix, pl))) return e;
+    case OPD_SYLLABLE:
+        if ((e = select_syllable(vm, layout(vm, o), &o->ix, pl))) return e;
         break;
     case OPD_ELEM: {
         unsigned w = o->layout;
@@ -225,9 +225,9 @@ static ErrCode locate(Vm *vm, const Operand *o, Place *pl) {
         pl->width = w;
         break;
     }
-    case OPD_WCELL: case OPD_WFIELD:
+    case OPD_WCELL: case OPD_WSYLLABLE:
         if ((e = read_cell(vm, o->v, &h)) || (e = element_number(vm, &o->ix, &k))) return e;
-        if (o->kind == OPD_WFIELD && (e = select_field(vm, layout(vm, o), &o->ix2, pl))) return e;
+        if (o->kind == OPD_WSYLLABLE && (e = select_syllable(vm, layout(vm, o), &o->ix2, pl))) return e;
         pl->cell = h + k - 1;
         break;
     case OPD_NONE: case OPD_IMM:
@@ -262,7 +262,7 @@ static ErrCode write_opd(Vm *vm, const Operand *o, uint64_t v) {
     if (!pl.width) return write_cell(vm, pl.cell, v);
     uint64_t mask = low_bits(pl.width);
     if (v > mask)
-        return fail(vm, R_FIELD_OVERFLOW, "value %" PRIu64 " does not fit in a %u-bit field of %s", v, pl.width,
+        return fail(vm, R_WIDTH_OVERFLOW, "value %" PRIu64 " does not fit in %u bits of %s", v, pl.width,
                     cell_name(vm, pl.cell, name, sizeof name));
     uint64_t bits = mask << pl.shift;
     vm->mem[pl.cell] = (vm->mem[pl.cell] & vm->def[pl.cell] & ~bits) | v << pl.shift;
@@ -274,13 +274,13 @@ static ErrCode write_opd(Vm *vm, const Operand *o, uint64_t v) {
 static ErrCode address_of(Vm *vm, const Operand *o, uint64_t *out) {
     Place pl;
     ErrCode e;
-    if (o->kind == OPD_CELL || o->kind == OPD_FIELD) { *out = o->v; return E_OK; }
+    if (o->kind == OPD_CELL || o->kind == OPD_SYLLABLE) { *out = o->v; return E_OK; }
     if ((e = locate(vm, o, &pl))) return e;
     *out = pl.cell;
     return E_OK;
 }
 
-/* A list declaration: ⌈len / ⌊word_bits/width⌋⌉ fresh cells (len cells for a word list); none ⇒ header := 0. */
+/* A vector declaration: ⌈len / ⌊word_bits/width⌋⌉ fresh cells (len cells for a vector of words); none ⇒ head := 0. */
 static ErrCode allocate(Vm *vm, const Instr *in) {
     uint64_t len = 0, cells;
     ErrCode e;
@@ -294,7 +294,7 @@ static ErrCode allocate(Vm *vm, const Instr *in) {
     }
     if (cells == 0) return write_opd(vm, &in->dst, 0);
     uint64_t first = vm->top + 1;
-    if ((e = extend(vm, cells, "the list declaration"))) return e;
+    if ((e = extend(vm, cells, "the vector declaration"))) return e;
     return write_opd(vm, &in->dst, first);
 }
 

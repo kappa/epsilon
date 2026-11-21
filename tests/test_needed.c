@@ -81,7 +81,7 @@ TEST(clashes_are_reported_in_the_needing_file) {
     #define CL(body) t_err("нужно Имена;\nначало\n" body "\nстоп конец*", "ФЭСМ", STAGE_SEMA)
     #define AT_PROGRAM (t_loc().file == 0 && t_loc().line == 3 && strstr(t_msg(), "Имена.eps"))
     CHECK(CL("слово Общий[3:6];") == E_DUP_NAME && AT_PROGRAM);                 /* was E_USE_BEFORE_DECL */
-    CHECK(CL("Общий: x:=1;") == E_DUP_NAME && AT_PROGRAM);                      /* was P_LABEL_AS_DATA in Имена.eps */
+    CHECK(CL("Общий: x:=1;") == E_DUP_NAME && AT_PROGRAM);                      /* was M_LABEL_AS_DATA in Имена.eps */
     CHECK(CL("Действие: x:=1;") == E_DUP_NAME && AT_PROGRAM);                   /* was reported in Имена.eps */
     CHECK(CL("замкнутая процедура Действие; начало конец;") == E_DUP_NAME && AT_PROGRAM);
     CHECK(CL("список Запись[4×9];") == E_DUP_NAME && AT_PROGRAM);
@@ -93,12 +93,12 @@ TEST(clashes_are_reported_in_the_needing_file) {
 }
 TEST(single_file_errors_unchanged) {
     CHECK(t_err("начало x:=1; слово x[3]; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_USE_BEFORE_DECL);
-    CHECK(t_err("начало М: x:=1; y:=М; стоп конец*", "ФЭСМ", STAGE_SEMA) == P_LABEL_AS_DATA);
+    CHECK(t_err("начало М: x:=1; y:=М; стоп конец*", "ФЭСМ", STAGE_SEMA) == M_LABEL_AS_DATA);
 }
 TEST(clashes_with_formals) {
     CHECK(t_err("нужно Форм;\nначало\nФ: x:=1;\nстоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
     CHECK(t_loc().file == 0 && t_loc().line == 3 && strstr(t_msg(), "Форм.eps"));          /* was E_KIND in Форм.eps */
-    CHECK(t_err("нужно Форм;\nначало\nФ: x:=1;\nстоп конец*", "М220", STAGE_SEMA) == E_DUP_NAME && t_loc().file == 0);  /* was P_FORMAL */
+    CHECK(t_err("нужно Форм;\nначало\nФ: x:=1;\nстоп конец*", "М220", STAGE_SEMA) == E_DUP_NAME && t_loc().file == 0);  /* was M_FORMAL */
     CHECK(t_err("нужно Форм;\nначало\nзамкнутая процедура Q(Метка); начало конец;\nстоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
     CHECK(t_loc().file == 0 && t_loc().line == 3 && strstr(t_msg(), "Форм.eps"));          /* was E_KIND */
 }

@@ -38,7 +38,7 @@ A stored text occupies consecutive memory cells:
   with the same characters are two texts at two addresses.
 - A stored text exists from the start of the program and keeps its address
   throughout. Executing the statement again does not create another.
-- The cells are ordinary memory. A program may read them through a list and
+- The cells are ordinary memory. A program may read them through a vector and
   may change them.
 
 This is the format the Katun library's `ТЕКСТ` reads (`docs/katun.md`), but
@@ -68,7 +68,7 @@ The extension applies to the file whose header names it, and to no other
 (`docs/program-header.md`). A library that selects `строки` may use strings
 in its own source; that does not allow them in the program, and the reverse.
 A string is judged by the file it is written in: one in the body of an open
-procedure counts for the file that describes the procedure, wherever it is
+procedure counts for the file that declares the procedure, wherever it is
 expanded, and one in an actual parameter for the file of the call.
 
 In a file that has not selected it, a double quote in the program text is an

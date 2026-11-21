@@ -1,24 +1,24 @@
 # The EPSILON Programming Language
-## Reconstructed Reference Specification — Draft 0.1
+## Reconstructed Reference Specification — Version 0.3
 
-**Version:** 0.1 · **Date:** 2026-11-10 · **Status:** historical reconstruction, not an official historical standard.  
-**Evidence:** Katkov & Rar's 1972 manual [KR72] and the 1970 Tbilisi proceedings [TB70]. All page citations are to **printed book pages**. The formal companion monograph [SYS72] remains unavailable. Full source details are in Appendix C.
+**Version:** 0.3 · **Date:** 2026-11-21 · **Status:** historical reconstruction, not an official historical standard.  
+**Evidence:** Katkov & Rar's 1972 manual [KR72], the 1970 Tbilisi proceedings [TB70], and Pottosin & Rar's Trondheim paper [PR74] (presented 1973; published 1974). All page citations are to **printed book pages**. The formal companion monograph [SYS72] remains unavailable. Full source details are in Appendix C.
 
 ---
 
 # 0. Front matter: version, scope, conformance, notation
 
-This draft reconstructs the **1972 documented EPSILON reference language**, including open procedures, from [KR72], with machine profiles informed by [TB70]. The 1972 manual explicitly describes a **two-level language**: an abstract (*эталонный*) level plus machine-dependent concrete representations. This is an **implementer draft**, not the missing formal [SYS72] standard. The 1965–66 SIGMA drafts and later SIGMA macroassembler do not define this target.
+This specification reconstructs the **1972 documented EPSILON reference language**, including open procedures, from [KR72], with machine profiles informed by [TB70]. The 1972 manual explicitly describes a **two-level language**: an abstract (*эталонный*) level plus machine-dependent concrete representations. This is an **implementer-oriented reconstruction**, not the missing formal [SYS72] standard. The 1965–66 SIGMA drafts and later SIGMA macroassembler do not define this target.
 
-**Normative** content is §§0–9 and Appendix A except material marked **informative**, **profile**, **extension**, **tentative** or **unresolved**. Appendices B and C are informative. Conforming implementations MUST recognize the documented constructs, carry out the defined semantics, distinguish unsupported profiles from syntax errors, and disclose all machine-specific choices. They MUST NOT claim historical binary or I/O compatibility merely from core conformance.
+**Normative** content is §§0–9 and Appendix A except material marked **informative**, **profile**, **extension**, **tentative** or **unresolved**. Appendices B–E are informative. Appendix D gives terminology cross-references; Appendix E documents author-attested bilingual source spellings but does not by itself require any historical compiler to accept both forms. Conforming implementations MUST recognize the documented constructs, carry out the defined semantics, distinguish unsupported profiles from syntax errors, and disclose all machine-specific choices. They MUST NOT claim historical binary or I/O compatibility merely from core conformance.
 
-**Terminology:** **MUST / MUST NOT** impose requirements on implementations of *this draft*. **ERROR** requires a diagnosis. **UNDEFINED** promises no result. **UNSPECIFIED** allows multiple outcomes without a fixed choice. **IMPLEMENTATION-DEFINED** permits a documented choice. **UNRESOLVED** identifies evidence missing from the sources; it does not authorize inventing historical behavior.
+**Terminology:** **MUST / MUST NOT** impose requirements on implementations of *this specification*. **ERROR** requires a diagnosis. **UNDEFINED** promises no result. **UNSPECIFIED** intentionally permits multiple outcomes without requiring a fixed choice. **IMPLEMENTATION-DEFINED** permits a documented implementation choice. **PROFILE-DEFINED** requires a named execution profile to specify the behavior; the reference language does not prescribe one universal choice. **UNRESOLVED** identifies insufficient historical evidence; it does not authorize inventing historical behavior.
 
 **Notation:** EBNF: `,` concatenation; `|` alternation; `[ ]` option; `{ }` repetition; `( )` grouping; quoted terminals; `;` ends productions. Examples use Unicode `× ∨ ⊕ ∈ ∉ ← → ↑`; input encoding is **profile-defined**.
 
 # 1. Overview
 
-**Kind of language.** EPSILON is an untyped, machine-oriented language for manipulating symbolic data represented as nonnegative integers, machine words, packed bit-fields, and lists. It has elementary arithmetic and bitwise expressions; arbitrary symbolic encodings are described as *codes*. It has no block-scoped variables or built-in structured loops [KR72, pp. 3–4, 10–17, 38–40].
+**Kind of language.** EPSILON is an untyped, machine-oriented language for manipulating symbolic data represented as bit patterns in scalars, machine words, packed bit-fields, and lists. Its historical arithmetic interprets operands as nonnegative integers. It has elementary arithmetic and bitwise expressions; arbitrary symbolic encodings are described as *codes*. It has no block-scoped variables or built-in structured loops [KR72, pp. 3–4, 10–17, 38–40].
 
 **Program.** A source program is one sequence of semicolon-separated operators, beginning with `начало` and ending with `конец*`. Operators include declarations, assignments, transfers, conditional transfers, calls, machine commands, and termination. A procedure description consists of a header and a `начало` / `конец` body. User-defined names and standard-library names share a global namespace subject to the historical name classes and reserved prefixes [KR72, pp. 5–9, 19–37].
 
@@ -38,13 +38,12 @@ The **reference level** defines general source constructs and a partial meaning.
 | Maximum arithmetic operand/result width mentioned | 36 low bits | 40 low bits | 36 low bits |
 | Word/list index | Only constant or scalar (no index sum/difference) | Reference form including simple sum/difference | Reference form including simple sum/difference |
 | Closed procedure formal | Fresh scalar only, not used before procedure description | Scalar, word or list header | Scalar, word or list header |
-| `список слов` | Not documented | Not documented | Documented as a specific extension |
 
 **Authority:** [KR72, pp. 5, 8–9, 13–16, 26]. Machine I/O, overflows and instruction behavior require a separate profile. Some book examples are reference-language examples and **do not compile unchanged** for M-220; this is explicitly noted by the authors [KR72, p. 30].
 
 ## 2.2 Values, objects, and mutability
 
-An EPSILON **value** is a finite bit sequence interpreted as a nonnegative integer where arithmetic is involved. The language does not have distinct runtime integer, string, Boolean, record or pointer types. A **constant** has a fixed value; a **scalar** is a mutable machine-word-sized location; a **word** names a location whose constituent bit fields (*слоги*) are individually addressable; a **list** names a mutable header containing an address to separately stored elements; a **label** may denote an instruction location and, in special machine-code contexts, its instruction word [KR72, pp. 9–17, 36–37].
+An EPSILON **value** is a finite bit sequence without an intrinsic type. Its interpretation depends on the operation applied to it. Historical arithmetic operations interpret operands as nonnegative integers. The language does not have distinct runtime integer, string, Boolean, record or pointer types. A **constant** has a fixed value; a **scalar** is a mutable machine-word-sized location; a **word** names a location whose constituent bit fields (*слоги*) are individually addressable; a **list** names a mutable header containing an address to separately stored elements; a **label** may denote an instruction location and, in special machine-code contexts, its instruction word [KR72, pp. 9–17, 36–37].
 
 **Word, list and label are object kinds, not modern static types.** A whole word is usable like a scalar. A list header is usable like a scalar address. A list element or word field is a mutable location of a particular bit width. Literal codes are **not strings**: simple codes provide bit values, and pattern/range codes denote sets usable in membership tests [KR72, pp. 10–17].
 
@@ -68,6 +67,8 @@ A scalar/whole word/list header is held in a machine memory location. List eleme
 
 The program may assign an arbitrary address to a list header to override automatic placement or alias another allocation. This is intentional, low-level, and potentially unsafe. The reference level does not specify out-of-bounds protection or reclamation. M-220/Minsk-22 stop execution on exhaustion of the list-memory region; BESM-6 calls a profile-specific standard error label [KR72, pp. 15, 41–42].
 
+**Historical layout (informative).** [PR74, pp. 419–420] describes three memory fields: **program** (instructions and constants), **static** (scalars, words, and vector headers), and **dynamic** (vector elements allocated in declaration-execution order). This describes a historical memory organization, **not** a requirement that every modern translator physically use three distinct regions. The required interface is the observable behavior of addresses, headers, allocation, and aliasing specified above. Profiles exposing raw addresses or machine commands should document any memory-layout choices observable to programs.
+
 ## 2.7 Errors and diagnostics
 
 A source violating a syntactic or explicitly stated static restriction is an **ERROR**, detectable by the translator. Violations include duplicate declarations, repeated labels, malformed code ranges, unsupported field widths, and incorrect closed-procedure argument counts. The machine administration system reports list-memory exhaustion **during execution**. Certain other events are explicitly **UNDEFINED** (such as assigning a value too wide for a field); they are not to be silently specified as truncation or wraparound. §9 collects gaps and implementation choices [KR72, pp. 11–16, 19–21, 26–27, 41–42].
@@ -76,7 +77,7 @@ A source violating a syntactic or explicitly stated static restriction is an **E
 
 ## 3.1 Source representation
 
-The 1972 book does **not** specify Unicode, UTF-8, byte encodings, newline representation, or a canonical electronic spelling of mathematical operators. Every concrete implementation MUST define its source alphabet and transliteration/normalization policy. In this draft, all sample text is UTF-8 with Unicode symbols. This is an **editorial representation**, not an assertion that original 1960s punched input used these characters [KR72, pp. 5–6].
+The 1972 book does **not** specify Unicode, UTF-8, byte encodings, newline representation, or a canonical electronic spelling of mathematical operators. Every concrete implementation MUST define its source alphabet and transliteration/normalization policy. In this specification, all sample text is UTF-8 with Unicode symbols. This is an **editorial representation**, not an assertion that original 1960s punched input used these characters [KR72, pp. 5–6].
 
 The documented alphabet contains three groups: **principal symbols** (letters, digits, operators, separators, brackets, describers), **supplementary symbols** (profile-specific, usable only in code names and annotations), and **quotation marks**. Historical examples use **one pair of single quotation marks** for code names and octal constant bodies. A quoted code name is not a modern string literal [KR72, pp. 5–6, 8–11].
 
@@ -86,7 +87,7 @@ Line boundaries do not affect program execution and can occur inside tokens as p
 
 ## 3.3 Tokens and reserved words
 
-The reference-level literal words are: `начало`, `конец`, `стоп`, `на`, `да`, `слово`, `список`, `константа`, `код`, `процедура`, `замкнутая`, `открытая`. The book allows grammatical-number/gender variations of describers in compressed declarations (e.g., `списки`); they denote the same describer [KR72, pp. 6, 17–18]. Machine-dependent command names, library-procedure names and debug commands are **not** additional core keywords.
+The reference-level literal words are: `начало`, `конец`, `стоп`, `на`, `да`, `слово`, `список`, `константа`, `код`, `процедура`, `замкнутая`, `открытая`. The book allows grammatical-number/gender variations of describers in compressed declarations (e.g., `списки`); they denote the same describer [KR72, pp. 6, 17–18]. Machine-dependent command names, library-procedure names and debug commands are **not** additional core keywords. **Bilingual cross-reference:** see Appendices D and E for terminology and the English-language forms printed by the authors in [PR74]; their appearance in that paper is not proof that an original Soviet translator accepted English input.
 
 The principal punctuation includes `,`, `:`, `;`, `:=`, `=`, `?`, `(`, `)`, `[`, `]`, and the program-final `*` after `конец`. Operators include `+`, `−`, `×`, `/`, `&`, `∨`, `⊕`, `←`, `→`, `↑`, `<`, `≤`, `>`, `≥`, `=`, `≠`, `∈`, `∉`. The printed separator table has **one additional glyph** whose exact shape/meaning is not established from this scan; it is **UNRESOLVED** and not assigned invented semantics here. **Note:** `*` inside a code pattern denotes a bit wildcard; as part of `конец*` it terminates a source program. A source adapter MAY accept ASCII aliases but MUST document them [KR72, pp. 5–7, 10–11, 16–17, 21].
 
@@ -118,15 +119,17 @@ A declaration `слово A[3:6:13:20];` partitions the leftmost 42 bits of one 
 
 ## 4.3 Codes: individual values and sets
 
-`код '+'=1010;` associates the quoted code name `'+'` with one binary representation: a **simple code**. `код 'digits'=0100:1101;` associates a name with a range. A `*` in a binary pattern is a don't-care bit; a pattern such as `10**` denotes four possible codes. Two endpoints separated by `:` denote all bit patterns in the **inclusive numerical interval after wildcard positions have been removed from comparison**, with wildcard positions unconstrained. Endpoints MUST have equal length, MUST have `*` in matching positions, and the masked low endpoint MUST NOT exceed the high endpoint. Non-simple codes are **sets**, not ordinary scalar operands; they occur in membership relations [KR72, pp. 10–11, 16, 21].
+`код '+'=1010;` associates the quoted code name `'+'` with one binary representation: a **simple code**. `код 'digits'=0100:1101;` associates a name with a range. A `*` in a binary pattern is a don't-care bit; a pattern such as `10**` denotes four possible codes. Two endpoints separated by `:` denote all bit patterns in the **inclusive numerical interval after wildcard positions have been removed from comparison**, with wildcard positions unconstrained. Endpoints MUST have equal length, MUST have `*` in matching positions, and the masked low endpoint MUST NOT exceed the high endpoint. Non-simple codes are **sets**, not ordinary scalar operands; they occur in membership relations [KR72, pp. 10–11, 16, 21]. **Code declarations describe representations of program data; they do not define the encoding of EPSILON source text or external I/O streams.**
 
 ## 4.4 Lists and headers
 
 `список A[100×9];` introduces a mutable header `A` containing an address and a sequence of **100 nine-bit elements**, with 1-based indexing. The first element occupies the leftmost bits of the first allocated machine word; elements follow until the word has insufficient remaining bits, then continue at the next word. The declared **length** may be a constant or scalar; **element width** MUST be a positive number. Every execution of the declaration allocates space using the then-current length, including a **zero-length** declaration used deliberately for a *fictitious list header*. `A` without brackets reads/writes its header address; `A[i]` reads/writes an element [KR72, pp. 13–15, 29–30, 41–42].
 
-## 4.5 Lists of words (Minsk-22 only)
+## 4.5 Lists of words (optional core facility)
 
-The Minsk-22 representation additionally describes `список слов L[10000×3:6:12:12];`: an array of machine words, each partitioned into fields. `L[i]` denotes the whole ith word and `L[i,j]` denotes its jth field. The 1972 text documents this specifically for Minsk-22, and a common-core compiler MUST NOT silently require it for M-220 or BESM-6 [KR72, p. 15].
+A **list of words** (`список слов`, *vector of words*) is an array of machine words, each partitioned into fields. For example, `список слов L[10000×3:6:12:12];` defines elements with the specified field layout. `L[i]` denotes the whole ith word and `L[i,j]` denotes its jth field [KR72, p. 15].
+
+This is an **optional, useful core-language facility**, attested in multiple historical implementations: [PR74, p. 418] says that it is available in "some language implementations" and uses it in published EPSILON source listings [PR74, pp. 426, 429]. Its availability is **PROFILE-DEFINED**. A profile that supports it MUST implement the stated access semantics; a profile that does not support it MUST diagnose declarations and references using the facility. No conclusion about a particular historical machine's support is required for the reference-language rule.
 
 ## 4.6 Addresses and labels
 
@@ -222,7 +225,7 @@ Each construct below follows the six-part form: **Syntax — Scope/binding — T
 
 ## 6.5 Index expressions and subscripts
 
-**Syntax.** `index = indexAtom | indexAtom, ('+' | '−'), indexAtom`, where `indexAtom` is a constant or scalar; `elementReference = valueName, '[', index, ']'`; word-list references in Minsk-22 may have two comma-separated indexes. **M-220 restricts an index to one constant or scalar**, excluding the sum/difference forms [KR72, pp. 13–15].
+**Syntax.** `index = indexAtom | indexAtom, ('+' | '−'), indexAtom`, where `indexAtom` is a constant or scalar; `elementReference = valueName, '[', index, ']'`; a profile supporting lists of words permits two comma-separated indexes for such references. **M-220 restricts an index to one constant or scalar**, excluding the sum/difference forms [KR72, pp. 13–15].
 
 **Scope / binding.** A subscript is evaluated in the global environment. It neither binds nor shadows a name.
 
@@ -280,7 +283,7 @@ Each construct below follows the six-part form: **Syntax — Scope/binding — T
 
 ## 7.3 Words and lists
 
-**Syntax.** `слово A[3:6:13:20];`; `список T[100×9];`; `список T[N×9];`. In Minsk-22 only: `список слов L[100×3:6:12:12];`. The colon separates field widths; `×` separates list length from element width or word field layout [KR72, pp. 12–15].
+**Syntax.** `слово A[3:6:13:20];`; `список T[100×9];`; `список T[N×9];`. Where the optional list-of-words facility is supported: `список слов L[100×3:6:12:12];`. The colon separates field widths; `×` separates list length from element width or word field layout [KR72, pp. 12–15].
 
 **Scope / binding.** Each declaration introduces one global name. A word declaration establishes a partition of a single storage word. A list declaration establishes the header name and the element structure.
 
@@ -427,6 +430,10 @@ After termination `s` SHOULD contain decimal **55** under a profile supporting o
 
 The library mechanism resolves standard procedure names from an archive at translation time (§7.10). [KR72, p. 36] explicitly delegates the **list of standard procedures** to the technical documentation of each implementation. Consequently a compiler supporting only the language **MUST NOT invent a universal standard library**.
 
+**Historical `input` and `output` procedures (informative).** Pottosin and Rar explicitly call `input` and `output` **standard EPSILON procedures** [PR74, p. 425]. Their published EPSILON listings exhibit both calls with a vector identifier, such as `input(program)`, `input(record)`, `input(id list)`, `output(record)` and `output(id list)` [PR74, pp. 428–429, 432], and two-argument calls `input(x, y)` and `output(x, y)` [PR74, pp. 432–433]. For the latter calls, the authors explain that the **first argument is a pointer to the first memory cell to be transferred** and the **second is the length of the information to be transferred** [PR74, p. 432]. The paper does not adequately specify the one-argument form, whether distinct signatures or special library handling are intended, the unit of length, input/output stream selection and state, character encoding, EOF behavior, or errors. The listings are explicitly illustrative and **not debugged** [PR74, p. 423]; they do not independently establish that both calling forms worked in a historical translator.
+
+Standard-library implementors seeking compatibility with these historical sources can provide `input` and `output` routines, documenting the treatment of each attested call form and all otherwise unspecified behavior. These names are *library procedures*, **not intrinsic EPSILON statements, language keywords, or a universal core I/O requirement**. The English names are attested; corresponding Russian library names are **not established by this evidence**.
+
 **Катунь** is a *separate preprocessor/library system*, not reference-language syntax. The 1972 appendix discusses a procedure archive and procedures such as `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, `РАЗМЕТКА`, and `КАНАЛ`; it allowed some quoted character sequences as actual parameters and numeric print-format specifications that ordinary EPSILON does not allow. Катунь inserts library descriptions and transforms this enhanced source into ordinary EPSILON source before translation [KR72, pp. 53–56; TB70, p. 11]. A **Катунь-compatible** dialect MUST therefore define a *separate preprocessing grammar* and output semantics; it MUST NOT quietly add string literals to the EPSILON core.
 
 The Epsilon debugger described in [KR72, pp. 45–52] is likewise an **external source-transforming debugger language**, not part of the ordinary executable language. It adds/replaces operators before compiling the program, and has distinct syntax and diagnostics. Its commands are **out of scope** for this core specification.
@@ -445,7 +452,7 @@ Execution begins at the first executable operator of the translated program. Pro
 
 ## 9.3 Error classes and resolution obligations
 
-| Situation | Status in this draft | Evidence / implementation obligation |
+| Situation | Status in this specification | Evidence / implementation obligation |
 |:--|:--|:--|
 | Duplicate name declaration or label | **ERROR** | [KR72, pp. 17, 19]; reject after macro expansion too |
 | Reference to undeclared scalar | **Allowed** | [KR72, p. 10]; create implicit scalar |
@@ -478,7 +485,7 @@ The recommended implementation stages are: (1) lexer with exact Unicode token pr
 
 ---
 
-# Appendix A. Collected EBNF (normative within the draft's documented subset)
+# Appendix A. Collected EBNF (normative within the documented subset)
 
 This grammar is a **normalized parsing skeleton**. It intentionally leaves `profileMachineCommand`, exact whitespace folding, `annotationText`, and `openActual` to separate lexical/profile specifications. **It is not claimed to be the missing formal grammar of [SYS72].** A complete compiler MUST enforce the non-context-free restrictions stated in §§2–9 (significant-prefix identity, declaration-before-use, field widths, code-range constraints, procedure arity, etc.).
 
@@ -534,7 +541,7 @@ listLength       = decimalNumber | valueName ;
 wordListDeclaration = "список", "слов", valueName, "[",
                       listLength, "×", positiveDecimal,
                       { ":", positiveDecimal }, "]" ;
-(* wordListDeclaration: Minsk-22 profile only in KR72 *)
+(* wordListDeclaration: optional core facility, PROFILE-DEFINED *)
 groupedDeclaration= groupedDescriber, declarationTail,
                     { ",", declarationTail } ;
 (* groupedDescriber / declarationTail abbreviate repeated
@@ -605,7 +612,7 @@ Let machine state be `⟨pc, M, H, A, C⟩`, where `pc` is the current operator/
 
 # Appendix C. Rationale and implementation notes (non-normative)
 
-**Why a draft?** [KR72] explicitly sends readers needing a formal language definition to [SYS72, p. 3]. Its own exposition is informal and regularly distinguishes the reference language from M-220/BESM-6/Minsk-22 implementations. A modern reconstructed grammar can be a productive implementation target without masquerading as the lost formal standard. This draft exposes its evidence and unknowns.
+**Why a reconstruction?** [KR72] explicitly sends readers needing a formal language definition to [SYS72, p. 3]. Its own exposition is informal and regularly distinguishes the reference language from M-220/BESM-6/Minsk-22 implementations. A modern reconstructed grammar can be a productive implementation target without masquerading as the lost formal standard. This specification exposes its evidence and unknowns.
 
 **Why globals?** The authors explicitly contrast EPSILON with ALGOL 60 and note the absence of lexical block structure and variable localization [KR72, p. 4]. Closed procedures therefore use global formals and value-only actuals. Default lexical scope or hygienic macro renaming would change the language, however desirable as extensions.
 
@@ -636,7 +643,138 @@ Let machine state be `⟨pc, M, H, A, C⟩`, where `pc` is the current operator/
 
 **Unresolved source-acquisition priorities:** (1) [SYS72] formal account and M-220 self-hosting translator fragment; (2) machine-specific EPSILON-M/BESM-6/Minsk-22 details; (3) original translator media; (4) standard-procedure sources including Катунь; (5) the 1965–66 SIGMA drafts for historical comparison **only**, not for redefining the 1972 language.
 
-**Historical reading list:** [KR72] (primary language evidence), [TB70] (historical BESM-6 translator/Катунь information); [SYS72] (**not examined**); Igor Pottosin, “Эпсилон-история,” <https://www.iis.nsk.su/memories/pottosin_eps>; A. F. Rar, “История ЭПСИЛОН,” <https://www.iis.nsk.su/memories/rar_eps> (retrospective context, not substitutes for formal specification).
+**Historical reading list:** [KR72] (primary language evidence), [TB70] (historical BESM-6 translator/Катунь information), [PR74] (author-written English description and Epsilon example listings); [SYS72] (**not examined**); Igor Pottosin, “Эпсилон-история,” <https://www.iis.nsk.su/memories/pottosin_eps>; A. F. Rar, “История ЭПСИЛОН,” <https://www.iis.nsk.su/memories/rar_eps> (retrospective context, not substitutes for formal specification).
 
 
 **Full bibliographic source details:** [KR72] В. Л. Катков, А. Ф. Рар. *Программирование на языке ЭПСИЛОН*. Новосибирск: Наука, 1972, 62 printed pp. (user-provided complete scan, PDF also contains unnumbered pages); [TB70] *Тезисы докладов симпозиума по вопросам обработки символьной информации*, Тбилиси, 3–5 ноября 1970, papers on printed pp. 11–13 (user-provided scan); [SYS72] *ЭПСИЛОН — система автоматизации программирования задач символьной обработки*, ред. А. П. Ершов, Новосибирск: Наука, 1972 (not consulted).
+
+# Appendix D. Russian–English EPSILON vocabulary (informative; added in v0.2)
+
+## D.1 Authority and use
+
+This appendix is a **cross-language concordance**, not a new set of language rules. The Russian names come from V. L. Katkov and A. F. Rar, *Программирование на языке ЭПСИЛОН* (1972), [KR72]. The English descriptions come from I. V. Pottosin and A. F. Rar, “Application of the Machine-Oriented Language EPSILON to Software Development” (Trondheim 1973; published 1974), [PR74]. The English paper was written by an Epsilon designer and a coauthor of [KR72]; accordingly, its terminology is unusually authoritative.
+
+**Evidence labels:** **D** = direct conceptual match substantiated in both authors' discussions or parallel declarations; **C** = contextual equivalent, useful for reading but not a one-to-one technical definition; **P** = English phrase attested in [PR74] but corresponding Russian wording normalized editorially. **Do not** infer that a translated prose noun is an admissible source token. Actual source spellings are in Appendix E.
+
+### D.2 Data, representation and memory
+
+| Russian term in [KR72] | Author-used English in [PR74] | Evidence | Meaning and caution | References (printed pages) |
+|---|---|:---:|---|---|
+| `список` | **vector** | **D** | A one-dimensional indexed collection of *fixed-bit-width elements*, stored compactly in memory. This is **not** a linked list. | KR72 13–15; PR74 417–418 |
+| `элемент списка` | **vector element** | **D** | An indexed component of a vector; a vector element has the bit width declared for its vector. | KR72 14–15; PR74 417–418 |
+| `заголовок списка` | **vector head** | **D** | The scalar-like location holding the vector's base address; distinct from the dynamically allocated element area. | KR72 14–15, 40–42; PR74 419–420 |
+| `список слов` | **vector of words** | **D** | A vector of records with a declared internal division into syllables. An index selects a word; two indices select a syllable. Documented as implementation-dependent. | KR72 15; PR74 418, 426, 429 |
+| `слово` | **word** | **D** | A declared single-machine-cell object with a specified subdivision into bit fields. Not necessarily a text string or a hardware *instruction word*. | KR72 12–13; PR74 417 |
+| `слог` | **syllable** | **D** | One fixed-width subfield of a declared word. **Syllable** is the authors' technical translation, not an ordinary linguistic syllable. | KR72 12–13; PR74 417–418 |
+| `разрядность`, `длина элемента` | **number of bits**, **element length** | **D** | Bit width of a vector element or word syllable, not a count of characters. | KR72 12–15; PR74 417 |
+| `ячейка (памяти)` | **machine cell**, **core-memory cell** | **D** | Machine storage cell, whose width depends on the concrete representation. Distinguish from the language's *declared word*. | KR72 12–15; PR74 417, 425 |
+| `скаляр` | **scalar**, **scalar variable** | **D** | Unindexed variable; undeclared value identifiers default to scalars. | KR72 9–10; PR74 420–421 |
+| `константа` | **constant** | **D** | Immutable denotation; decimal numerical constants and declared binary/octal constants are different source forms. | KR72 9–10; PR74 418–419 |
+| `код` | **code** | **D** | User-defined name associated with one binary code or a *class of codes*; does not imply a built-in character type. | KR72 10–11; PR74 418–419 |
+| `имя кода` | **code name** | **D** | Quoted mnemonic for an assigned binary representation or membership class. It is not a quoted string value. | KR72 8, 10–11; PR74 418–419 |
+| `кодировка` | **binary representation**, **coding** | **C** | Explicit mapping of external symbols to bit patterns; not a fixed source/text encoding. | KR72 10–11; PR74 418–419 |
+| `оперативная память` | **core memory** | **D** | The addressed machine memory in which program, static objects and dynamically allocated vector elements reside. | KR72 40–42; PR74 419–420 |
+| `поле программы`, `поле статических величин`, `динамическое поле` | **program field**, **static field**, **dynamic field** | **C** | Three regions identified explicitly in PR74. Their particular addresses and allocation policies belong to machine-specific behavior. | KR72 40–42; PR74 419–420 |
+| `управляющая система` / `система распределения памяти` | **control system** | **C** | Runtime component that allocates vectors on execution of declarations. The Russian phrase varies with context. | KR72 40–42; PR74 419–420 |
+
+**The central false friend: `список` ≠ English “list” in this paper.** [PR74, pp. 417–418] contrasts *lists (trees)* as a linked-structure approach **not provided as a language primitive** with the available one-dimensional *vectors*. Thus its statement that Epsilon “has no lists” does **not** contradict [KR72]'s `список` declarations. In this specification, use **vector** as the English technical name for Epsilon `список`, reserving **list** for linked/recursive data structures or for ordinary English descriptions outside the language definition.
+
+### D.3 Programs, names, procedures and translation
+
+| Russian term in [KR72] | Author-used English in [PR74] | Evidence | Meaning and caution | References (printed pages) |
+|---|---|:---:|---|---|
+| `оператор` | **statement** | **D** | Executable or declaring unit in an Epsilon program. Do not translate automatically as an arithmetic **operator**. | KR72 19–22; PR74 420–421 |
+| `знак операции`, `операция` | **operator**, **operation** | **D** | Arithmetic, bitwise, shifting, relation or membership operation. Contrast with `оператор` = *statement*. | KR72 5–6, 16–17; PR74 421 |
+| `описание` | **declaration** | **D** | Source construct introducing a word, vector, code, constant or procedure, including vector declarations executed at runtime. | KR72 9–15, 26–33; PR74 417, 419–421 |
+| `описатель` | **declaration introducer** / **declarator** | **C** | Russian manual's syntactic class containing `слово`, `список`, `константа`, `код`, `процедура`, and qualifying words. Not established as a fixed English technical noun in PR74. | KR72 5–6 |
+| `имя величины` | **(value) identifier** | **C** | Names a scalar, constant, word, or vector. The two sources differ in how they classify and explain identifier names. | KR72 7–9; PR74 424–427 |
+| `программное имя` | **procedure name** / **label name** | **C** | KR72's common syntactic class for names of procedures and labels; no exact single English noun is confirmed. | KR72 8, 19, 26 |
+| `метка` | **label** | **D** | Names a statement position and can in low-level circumstances also expose the instruction contents. | KR72 19, 36–37; PR74 420, 426–429 |
+| `оператор перехода` | **jump**, **branch**, **goto statement** | **C** | Transfer of control; conditional transfer tests a relation followed by `? да` / `? yes`. | KR72 20–21; PR74 418, 421 |
+| `оператор присваивания` | **assignment (statement)** | **D** | Stores the result of evaluating an expression in a variable or subfield. | KR72 19–20; PR74 421 |
+| `замкнутая процедура` | **closed procedure** | **D** | Single runtime procedure body, parameters passed by value and not block-local. | KR72 26–31; PR74 420–421, 427 |
+| `открытая процедура` | **open procedure** | **D** | Source-level macro expanded before later compilation; actuals may be statement fragments. | KR72 32–35; PR74 421, 427 |
+| `формальный параметр` | **formal parameter** | **D** | Declared placeholder/parameter of a procedure. Closed-procedure formals remain global; open-procedure formals are substitution positions. | KR72 26–35; PR74 420–421 |
+| `фактический параметр` | **actual parameter** | **D** | Expression or source fragment supplied at a call, with different rules for closed and open procedures. | KR72 26–35; PR74 420–421 |
+| `транслятор` | **compiler** | **D** | Translates an Epsilon source program to machine instructions. `Translator` remains a literal English translation, but the authors use **compiler**. | KR72 3, 26, 35–36; PR74 422, 426–429 |
+| `входная программа` | **source program** | **D** | Program presented to the compiler; distinguish from its machine-code image. | KR72 7, 33; PR74 422, 426 |
+| `рабочая программа` | **object program** | **D** | Program executed on the target machine after translation. Not an object-oriented “object”. | KR72 15, 39–42; PR74 417, 421–422 |
+| `эталонный язык` | **canonical language (description)** | **C** | Reference-level constructs without a fully specified machine interpretation. The English paper calls this the *canonical language description*. | KR72 3; PR74 421 |
+| `конкретное представление языка` | **concrete level** / **machine-dependent level** | **C** | Target-specific completion of the reference language. These are conceptual equivalents, not a verbatim pair of reserved terms. | KR72 3–4; PR74 421 |
+
+## D.4 Translation discipline for future documents
+
+1. Translate the Epsilon declaration `список` as **vector** consistently; translate `список слов` as **vector of words**. In discussions of dictionary/set libraries, explicitly say *hash table*, *linked list* or *vector* to prevent ambiguity.
+2. Translate Epsilon `оператор` as **statement** and `операция` as **operation/operator** wherever the respective concepts are involved.
+3. Keep source identifiers, code names and punctuation **verbatim** when transcribing a program. A translation of source code is a separate, documented operation; a prose translation must not silently alter syntax.
+4. Distinguish **language concepts** (this appendix) from **reserved/source words** (Appendix E). For example, `слог` / *syllable* is a technical term, **not** a keyword.
+5. When the sources do not provide a literal Russian–English match, use the evidence label **C** rather than asserting an official dictionary entry. Neither [KR72] nor [PR74] publishes a formal bilingual vocabulary table; this appendix derives one from the two author-written primary sources.
+
+# Appendix E. Russian–English Epsilon source keyword correspondence (informative; added in v0.2)
+
+## E.1 Scope of the English evidence
+
+[KR72, pp. 5–6] prints Russian-language Epsilon delimiters, declarators, and qualifiers. [PR74, pp. 426–434] contains **English-language Epsilon source listings**, identified by the authors as illustrative programs written for the M-220. The listings are **author-authored evidence of an English rendering of Epsilon source syntax**. They do **not** establish that an original M-220 translator accepted English spellings on punched input. The authors explicitly say their illustrative listings were not debugged (PR74, p. 423). Nor do the English listings override the program-final `конец*` rule printed in [KR72].
+
+**Status key:** **A** = Russian and English forms are attested in primary printed Epsilon source/lexical descriptions; **V** = attested source phrase or abbreviation, but whether it is an independent accepted lexer spelling is unknown. This is a **token-to-token or phrase-to-phrase crosswalk**, not a claim of interchangeable compiler input languages.
+
+## E.2 Core source words and compound introducers
+
+| Russian source form [KR72] | English source form [PR74] | Role | Status | Evidence |
+|---|---|---|:---:|---|
+| `начало` | `begin` | Opens program/procedure body | **A** | KR72 6–7, 26–27; PR74 426–427 |
+| `конец` | `end` | Closes program/procedure body | **A** | KR72 6–7, 26–27; PR74 427–434 |
+| `стоп` | `stop` | Halts program execution | **A** | KR72 6, 22; PR74 427–434 |
+| `на` | `goto` | Unconditional control transfer | **A** | KR72 6, 20; PR74 426–434 |
+| `да` | `yes` | Marks the target of a successful conditional transfer after `?` | **A** | KR72 6, 20–21; PR74 427–434 |
+| `слово` | `word` | Declares a subdivided word | **A** | KR72 6, 12–13; PR74 427, 430 |
+| `список` | `vector` | Declares a packed vector | **A** | KR72 6, 13–15; PR74 426, 429 |
+| `список слов` | `vector of words` | Compound declaration for a vector of words; implementation-dependent | **A** | KR72 15; PR74 426, 429 |
+| `константа` | `const` | Declares a named binary/octal constant | **A** | KR72 6, 9; PR74 418, 427, 430 |
+| `код` | `code` | Declares a name for a bit pattern/class | **A** | KR72 6, 10–11; PR74 419, 426, 429 |
+| `процедура` | `procedure` | Procedure declarator | **A** | KR72 6, 26–27, 32–33; PR74 427, 430–431 |
+| `замкнутая процедура` | `closed procedure` | Runtime procedure | **A** | KR72 26–27; PR74 427, 430–431 |
+| `открытая процедура` | `open procedure` | Macro-expanding procedure | **A** | KR72 32–33; PR74 427 |
+| `замкнутая процедура` | `closed proc` | Abbreviated English spelling also printed in the source listing | **V** | PR74 427 |
+
+**Variants and inflection.** [KR72, pp. 6, 17–18] allows Russian declarators to change grammatical number/gender in combined descriptions (for example `списки` or `слова`). These are morphological forms of the Russian declarators, **not new data types**. The English source in [PR74] contains `vector`, `word`, `code`, `const`, `closed procedure`, `open procedure`, and `closed proc`; it does not establish an analogous free pluralization rule or a general abbreviation rule. Preserve the spelling printed in each source.
+
+## E.3 Shared syntax and non-keyword symbols
+
+The following **are not translated keywords**; they are shared symbolic notation or typographic renderings. This table is a reading aid, not a new grammar.
+
+| Concept | Notation in the two sources | Notes |
+|---|---|---|
+| Assignment | `:=` | Both books use an assignment symbol with these components; scan spacing is not part of its meaning. |
+| Conditional transfer | `relation ? да label` / `relation ? yes label` | `?` is shared; only `да` ↔ `yes` is a word translation. |
+| Procedure call | `name(actuals)` | Same structural form; actual parameter semantics depend on closed/open procedure. |
+| Subscript | `name[index]`, sometimes `name[index, field]` | Same general notation; specific indexing restrictions are profile-dependent. |
+| Set membership | `∈`, `∉` (also printed with epsilon-like glyphs) | Language operators, not prose words. The paper's OCR may show `ε`/barred `ε`; preserve a photographic witness for exact symbol identity. |
+| Bit-field declaration | `[w1:w2:…]` | Component widths are bit counts; `:` is unchanged. |
+| Vector declaration | `[length × bits]` / `[length x bits]` | The multiplication sign is subject to typography/transliteration; `vector` itself is the author-used English keyword. |
+
+**Crucial terminator caveat:** [KR72] explicitly documents `конец*` at the end of the source program, while some English-language examples in [PR74] show `end;`. **Do not infer** that `end;` and `конец*` are interchangeable in any historical concrete implementation; the English examples were illustrative and untested.
+
+## E.4 Proposed implementation strategy (non-normative)
+
+A modern implementation can offer a **source-language adapter** that maps each attested Russian or English spelling to the **same internal token kind**. This is strictly a **proposed convenience**, not an assertion about original translators:
+
+```text
+RU/EN source spelling → tokenization and profile-controlled aliases
+                      → canonical Epsilon token kinds
+                      → unchanged Epsilon grammar and semantics
+```
+
+A proposed mode named `english-1973` could accept the English forms in §E.2 while a `russian-1972` mode accepts the Russian forms. Mixing forms, English `proc` abbreviation, plural inflection, source case/spacing normalization and final program terminators would each require explicit mode rules and tests; the table alone must not grant acceptance. In this specification the grammar in Appendix A remains Russian-only and unchanged from v0.1.
+
+**Future checks before promoting this concordance to normative lexer rules:** examine the authors' exact printer copy and any archived input decks for English Epsilon; resolve any editorial English spellings/abbreviations; compare the formal companion system description [SYS72], if recovered; add aligned Russian/English examples to the parser corpus.
+
+**Sources for Appendices D and E.** [KR72] V. L. Katkov, A. F. Rar, *Программирование на языке ЭПСИЛОН* (Novosibirsk, 1972), printed pp. 3–36, 40–42. [PR74] I. V. Pottosin, A. F. Rar, “Application of the Machine-Oriented Language EPSILON to Software Development,” in *Machine Oriented Higher Level Languages*, North-Holland, 1974, pp. 417–434 (paper delivered at the 1973 Trondheim meeting). Consult the corrected user-provided PDF and the scanned page images for ambiguous glyphs. Its separately added editorial errata page is **not** an authorial source and does not establish new language forms.
+
+---
+
+### Change log
+
+- **0.3 (2026-11-21):** Defined `PROFILE-DEFINED` terminology (§0); an informative historical memory-layout note (§2.6); clarified the operation-dependent interpretation of untyped values (§§1, 2.2); treated lists of words as an optional core facility (§§4.5, 6.5, 7.3, Appendix A); clarified that code declarations do not set external encodings (§4.3); and recorded historical standard-library `input`/`output` evidence without making these intrinsic operations (§8). **No change** to procedure semantics or to the language's grammar beyond the availability annotation for lists of words.
+- **0.2 (2026-11-20):** Added informative Appendices D (Russian–English Epsilon vocabulary) and E (source-keyword equivalences); added [PR74] as the source for these appendices and inserted cross-references. **No changes to the normative syntax, EBNF or execution semantics.**
+- **0.1 (2026-11-10):** Initial reconstructed specification grounded primarily in [KR72], with [TB70] context.

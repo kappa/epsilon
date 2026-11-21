@@ -1,0 +1,4 @@
+source: PE §7
+args: check
+exit: 1
+stderr: machine error[M_COMMAND]

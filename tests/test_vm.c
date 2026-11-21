@@ -72,7 +72,7 @@ TEST(printer_failures) {
     CHECK(t_run_out(P("(1,57343,0,r); стоп"), "", v, out, sizeof out) == R_BAD_CHARACTER);
     CHECK(t_run_out(P("(1,1114112,0,r); стоп"), "", v, out, sizeof out) == R_BAD_CHARACTER);
     CHECK(t_run_out(P("(1,x,0,r); стоп"), "", v, out, sizeof out) == R_UNINIT);
-    CHECK(t_run_out(P("слово W[3:6]; (1,65,0,W[1]); i:=3; (1,65,0,W[i]); стоп"), "", v, out, sizeof out) == R_FIELD_INDEX);
+    CHECK(t_run_out(P("слово W[3:6]; (1,65,0,W[1]); i:=3; (1,65,0,W[i]); стоп"), "", v, out, sizeof out) == R_SYLLABLE_INDEX);
     CHECK(t_run(P("(1,65,0,r); стоп"), "r", v) == E_OK && v[0] == 0);          /* no printer attached */
 }
 TEST(printer_rejects_wide_value) {
@@ -82,7 +82,7 @@ TEST(printer_rejects_wide_value) {
 }
 TEST(printer_prints_before_bad_output) {
     char out[8];
-    CHECK(t_run_out(P("i:=3; слово W[3:6]; (1,65,0,W[1]); (1,66,0,W[i]); стоп"), "", v, out, sizeof out) == R_FIELD_INDEX);
+    CHECK(t_run_out(P("i:=3; слово W[3:6]; (1,65,0,W[1]); (1,66,0,W[i]); стоп"), "", v, out, sizeof out) == R_SYLLABLE_INDEX);
     CHECK_STR(out, "AB");
 }
 TEST(run_out_with_no_room) {
@@ -99,7 +99,7 @@ TEST(command_as_jump_target) {
     CHECK(t_run_out(P("i:=0; М: (1,65,0,r); i:=i+1; i<3? да М; стоп"), "", v, out, sizeof out) == E_OK);
     CHECK_STR(out, "AAA");
 }
-TEST(command_reads_list_element) {
+TEST(command_reads_vector_element) {
     char out[8];
     CHECK(t_run_out(P("список A[2×9]; A[1]:=72; (1,A[1],0,r); стоп"), "", v, out, sizeof out) == E_OK);
     CHECK_STR(out, "H");
@@ -121,6 +121,6 @@ int main(void) {
     RUN(run_out_with_no_room);
     RUN(printer_counts_one_step);
     RUN(command_as_jump_target);
-    RUN(command_reads_list_element);
+    RUN(command_reads_vector_element);
     return t_summary();
 }

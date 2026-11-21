@@ -37,9 +37,9 @@ TEST(codes) {
 }
 TEST(declarations) {
     Program *p = t_parse(P("Л: списки A[100×45], Б[N×9]; слово W[3:6:13:20]; список слов L[10×3:6:12:12]"));
-    CHECK(p->stmts.len == 4 && p->stmts.data[1].kind == ST_LIST && p->stmts.data[1].label == NULL);
+    CHECK(p->stmts.len == 4 && p->stmts.data[1].kind == ST_VECTOR && p->stmts.data[1].label == NULL);
     CHECK(!p->stmts.data[1].length.is_num && p->stmts.data[1].widths[0] == 9);
-    CHECK(p->stmts.data[2].nwidths == 4 && p->stmts.data[3].kind == ST_WORDLIST && p->stmts.data[3].nwidths == 4);
+    CHECK(p->stmts.data[2].nwidths == 4 && p->stmts.data[3].kind == ST_WORDVECTOR && p->stmts.data[3].nwidths == 4);
 }
 TEST(statements) {
     Program *p = t_parse(P("замкнутая процедура НОД(a,b); пояснение начало Выход: конец;"
@@ -94,7 +94,7 @@ TEST(star_alias) {
     CHECK(!translate(a, &d, t_sel("ФЭСМ"), src, strlen(src), true, STAGE_PARSE, &t) && d.code == E_SYNTAX);
     arena_free(a);
 }
-/* n nested closed-procedure descriptions; the caller frees the result. */
+/* n nested closed-procedure declarations; the caller frees the result. */
 static char *nested_closed(int n) {
     char *src = malloc((size_t)n * 80 + 64), *w = src;
     w += sprintf(w, "начало ");

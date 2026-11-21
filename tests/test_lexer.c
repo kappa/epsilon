@@ -5,7 +5,7 @@
 #define P(body) "начало " body " конец*"
 
 TEST(basic)    { CHECK_STR(t_kinds(P("A:=1; стоп"), false), "BEGIN NAME ASSIGN NUMBER SEMI STOP END STAR"); }
-TEST(names)    { CHECK_STR(t_kinds("2М Σ1 012 'плюсы и минусы' списки слов", false), "PNAME NAME NUMBER QUOTED LIST WORDS_OF"); }
+TEST(names)    { CHECK_STR(t_kinds("2М Σ1 012 'плюсы и минусы' списки слов", false), "PNAME NAME NUMBER QUOTED VECTOR WORDS_OF"); }
 TEST(unicode_ops) {
     CHECK_STR(t_kinds("+ − × / & ∨ ⊕ ← → ↑ < ≤ > ≥ = ≠ ∈ ∉ ? :", true),
               "PLUS MINUS TIMES SLASH AND OR XOR SHL SHR UP LT LE GT GE EQ NE IN NOTIN QUESTION COLON");

@@ -67,7 +67,7 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     library_entry_check(a, d, &out->header, d->files.len ? d->files.data[0] : "");
     out->config = config_resolve(a, d, &out->header, sel, feature_table, feature_count);
     out->config.has_backend = backend_find(out->config.machine, NULL) != NULL;
-    const Profile *p = out->config.machine;
+    const Machine *p = out->config.machine;
     TokenVec prog = splice(a, out->tokens, out->header.body, &out->config);
     out->program = prog;
     check_strings(d, prog, &out->config);

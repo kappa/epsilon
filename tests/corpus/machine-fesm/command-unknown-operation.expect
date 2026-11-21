@@ -1,4 +1,4 @@
 source: docs/machines.md
 args: check
 exit: 1
-stderr: P_MACHINE_COMMAND
+stderr: M_COMMAND

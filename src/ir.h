@@ -15,15 +15,15 @@
 
 typedef struct { bool is_cell; uint64_t v; } IxAtom;              /* literal, or static address whose cell is read */
 typedef struct { IxAtom a, b; char op; } Index;                   /* op: 0 (a only), '+', '-' */
-typedef enum { OPD_NONE, OPD_IMM, OPD_CELL, OPD_FIELD, OPD_ELEM, OPD_WCELL, OPD_WFIELD } OpdKind;
+typedef enum { OPD_NONE, OPD_IMM, OPD_CELL, OPD_SYLLABLE, OPD_ELEM, OPD_WCELL, OPD_WSYLLABLE } OpdKind;
 typedef struct {
     OpdKind  kind;
-    uint64_t v;        /* IMM: value. Others: static address of the scalar, word or list header */
-    uint32_t layout;   /* FIELD, WFIELD: index into layouts. ELEM: element width in bits */
-    Index    ix;       /* FIELD: field number. ELEM, WCELL, WFIELD: element number */
-    Index    ix2;      /* WFIELD: field number */
+    uint64_t v;        /* IMM: value. Others: static address of the scalar, word or vector head */
+    uint32_t layout;   /* SYLLABLE, WSYLLABLE: index into layouts. ELEM: element width in bits */
+    Index    ix;       /* SYLLABLE: syllable number. ELEM, WCELL, WSYLLABLE: element number */
+    Index    ix2;      /* WSYLLABLE: syllable number */
 } Operand;
-typedef struct { unsigned nfields; uint8_t shift[48], width[48]; } Layout;   /* shift: bit position of the field's lowest bit */
+typedef struct { unsigned nsyllables; uint8_t shift[48], width[48]; } Layout;   /* shift: bit position of the syllable's lowest bit */
 typedef struct { unsigned nbits; uint64_t mask, lo, hi; } IrCodeSet;
 typedef enum { I_MOVE, I_BIN, I_SHL, I_SHR, I_ADDR, I_JUMP, I_BR, I_BR_IN,
                I_ALLOC, I_CALL, I_RET, I_STOP, I_TRAP, I_CMD } IrOp;
@@ -40,7 +40,7 @@ typedef struct {
 typedef struct { const char *name; uint64_t addr; bool hidden; } IrSym;   /* hidden: a private name of a needed file */
 typedef struct { uint32_t entry, end; } IrProc;   /* closed procedure body: first instruction, index of its I_RET */
 typedef struct {
-    const char *profile_id; unsigned word_bits, arith_bits;
+    const char *machine_id; unsigned word_bits, arith_bits;
     const char **features; size_t nfeatures;   /* "name-version", in Config order */
     Instr *instrs; size_t ninstrs;
     Layout *layouts; size_t nlayouts;

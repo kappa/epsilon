@@ -1,4 +1,0 @@
-source: KR72 p. 20
-args: run
-exit: 2
-stderr: runtime failure[R_FIELD_OVERFLOW]

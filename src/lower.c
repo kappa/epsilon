@@ -7,8 +7,8 @@ typedef struct { const char *key; uint32_t at; } Mark;      /* label or closed-p
 typedef struct { const char *key; uint32_t instr; } Fixup;  /* instruction whose target is key */
 
 typedef struct {
-    Arena *a; Diag *d; const Sema *s; const Profile *machine;
-    uint32_t *layout_of;              /* by storage ordinal: layout index of a word or word list */
+    Arena *a; Diag *d; const Sema *s; const Machine *machine;
+    uint32_t *layout_of;              /* by storage ordinal: layout index of a word or vector of words */
     uint64_t temp_base;               /* address of the first call temporary */
     size_t ntemps;
     uint64_t *text_at;                /* by string index: address of its stored text */
@@ -56,15 +56,15 @@ static Operand operand(const Lowerer *l, const Primary *x) {
     if (x->nidx == 0) return o;
     o.ix = index_of(l, &x->idx[0]);
     if (s->kind == SY_WORD) {
-        o.kind = OPD_FIELD;
+        o.kind = OPD_SYLLABLE;
         o.layout = l->layout_of[s->storage];
-    } else if (s->kind == SY_LIST) {
+    } else if (s->kind == SY_VECTOR) {
         o.kind = OPD_ELEM;
         o.layout = s->widths[0];
     } else if (x->nidx == 1) {
         o.kind = OPD_WCELL;
     } else {
-        o.kind = OPD_WFIELD;
+        o.kind = OPD_WSYLLABLE;
         o.layout = l->layout_of[s->storage];
         o.ix2 = index_of(l, &x->idx[1]);
     }
@@ -152,7 +152,7 @@ static void lower_call(Lowerer *l, const Stmt *s) {
 
 static void lower_command(Lowerer *l, const Stmt *s) {
     if (s->nargs != 3)
-        diag_fail(l->d, P_MACHINE_COMMAND, s->loc, "raw machine commands cannot be executed by this backend");
+        diag_fail(l->d, M_COMMAND, s->loc, "raw machine commands cannot be executed by this backend");
     const Command *c = command_find(l->machine, (unsigned)s->value);
     push(l, (Instr){ .op = I_CMD, .loc = s->loc, .aux = (uint32_t)s->value,
                      .a = c->a1 ? operand(l, &s->args[0]) : imm(0),
@@ -160,7 +160,7 @@ static void lower_command(Lowerer *l, const Stmt *s) {
                      .dst = c->a3 ? operand(l, &s->args[2]) : (Operand){ .kind = OPD_NONE } });
 }
 
-static void lower_list(Lowerer *l, const StmtVec *v);
+static void lower_stmts(Lowerer *l, const StmtVec *v);
 
 static void lower_stmt(Lowerer *l, const Stmt *s) {
     uint32_t jump;
@@ -183,16 +183,16 @@ static void lower_stmt(Lowerer *l, const Stmt *s) {
     case ST_STOP:
         push(l, (Instr){ .op = I_STOP, .loc = s->loc });
         break;
-    case ST_LIST: case ST_WORDLIST:
+    case ST_VECTOR: case ST_WORDVECTOR:
         push(l, (Instr){ .op = I_ALLOC, .loc = s->loc, .dst = cell(addr(sym(l, s->name))),
-                         .a = atom_operand(l, &s->length), .aux = s->kind == ST_LIST ? s->widths[0] : 0 });
+                         .a = atom_operand(l, &s->length), .aux = s->kind == ST_VECTOR ? s->widths[0] : 0 });
         break;
     case ST_PROC:
         jump = push(l, (Instr){ .op = I_JUMP, .loc = s->loc });
         mark(l, s->name, jump + 1);
         proc = l->procs.len;
         VEC_PUSH(l->a, l->procs, (IrProc){ jump + 1, 0 });
-        lower_list(l, &s->body);
+        lower_stmts(l, &s->body);
         l->procs.data[proc].end = push(l, (Instr){ .op = I_RET, .loc = s->loc });
         l->code.data[jump].target = (uint32_t)l->code.len;
         break;
@@ -202,7 +202,7 @@ static void lower_stmt(Lowerer *l, const Stmt *s) {
     }
 }
 
-static void lower_list(Lowerer *l, const StmtVec *v) {
+static void lower_stmts(Lowerer *l, const StmtVec *v) {
     for (size_t i = 0; i < v->len; i++) {
         const Stmt *s = &v->data[i];
         if (s->label) mark(l, s->label, (uint32_t)l->code.len);
@@ -255,9 +255,9 @@ static void lay_out_texts(Lowerer *l, IrProgram *p, const Program *prog) {
     }
 }
 
-static bool has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_LIST || k == SY_WORDLIST; }
+static bool has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_VECTOR || k == SY_WORDVECTOR; }
 
-/* Named storage in address order, and one layout per word or word list in declaration order. */
+/* Named storage in address order, and one layout per word or vector of words in declaration order. */
 static void lower_storage(Lowerer *l, IrProgram *p, unsigned word_bits) {
     const Sema *s = l->s;
     p->syms = arena_alloc(l->a, (s->nstorage ? s->nstorage : 1) * sizeof *p->syms);
@@ -269,10 +269,10 @@ static void lower_storage(Lowerer *l, IrProgram *p, unsigned word_bits) {
         if (!has_storage(y->kind)) continue;
         size_t shown = name_shown_len(y->key);
         p->syms[y->storage] = (IrSym){ arena_strndup(l->a, y->key, shown), addr(y), y->key[shown] != '\0' };
-        if (y->kind != SY_WORD && y->kind != SY_WORDLIST) continue;
+        if (y->kind != SY_WORD && y->kind != SY_WORDVECTOR) continue;
         Layout *lay = &p->layouts[p->nlayouts];
         unsigned sum = 0;
-        lay->nfields = y->nwidths;
+        lay->nsyllables = y->nwidths;
         for (unsigned j = 0; j < y->nwidths; j++) {
             sum += y->widths[j];
             lay->shift[j] = (uint8_t)(word_bits - sum);
@@ -298,12 +298,12 @@ static void copy_tables(Arena *a, const Diag *d, const Sema *s, IrProgram *p) {
 }
 
 IrProgram *lower(Arena *a, Diag *d, const Config *c, const Program *prog, const Sema *s) {
-    const Profile *pr = c->machine;
+    const Machine *pr = c->machine;
     if (!c->has_backend)
-        diag_fail(d, P_NO_BACKEND, (SrcLoc){ 1, 1, 0, 0 },
+        diag_fail(d, M_NO_BACKEND, (SrcLoc){ 1, 1, 0, 0 },
                   "machine '%s' is check-only; it has no backend to run the program", pr->id);
     IrProgram *p = arena_alloc(a, sizeof *p);
-    p->profile_id = pr->id;
+    p->machine_id = pr->id;
     p->word_bits = pr->word_bits;
     p->arith_bits = pr->arith_bits;
     p->nfeatures = c->nfeatures;
@@ -316,7 +316,7 @@ IrProgram *lower(Arena *a, Diag *d, const Config *c, const Program *prog, const 
     l.ntemps = temps_needed(&prog->stmts);
     p->static_cells = s->nstorage + l.ntemps;
     lay_out_texts(&l, p, prog);
-    lower_list(&l, &prog->stmts);
+    lower_stmts(&l, &prog->stmts);
     push(&l, (Instr){ .op = I_TRAP, .loc = prog->end_loc, .aux = R_FELL_OFF_END });
     resolve(&l);
     p->instrs = l.code.data;

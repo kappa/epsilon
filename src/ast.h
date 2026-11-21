@@ -7,7 +7,7 @@
 
 #include "util.h"
 #include "diag.h"
-#include "profile.h"
+#include "machine.h"
 #include "token.h"
 
 /* Every name is a name_key result; compare with strcmp. Locations are copied
@@ -21,7 +21,7 @@ typedef enum { EX_PRIM, EX_BIN, EX_SHIFT, EX_ADDR } ExprKind;
 typedef struct { ExprKind kind; TokKind op; Primary a, b; uint64_t count; } Expr;  /* EX_BIN: a op b; EX_SHIFT: a op count; EX_ADDR: a */
 typedef struct { unsigned nbits; uint64_t mask, lo, hi; bool simple; } CodeSet;    /* mask: 1 = compared bit; lo, hi already masked */
 typedef enum { ST_EMPTY, ST_ASSIGN, ST_GOTO, ST_COND, ST_STOP, ST_CONST, ST_CODE,
-               ST_WORD, ST_LIST, ST_WORDLIST, ST_PROC, ST_CALL, ST_MACHINE } StmtKind;
+               ST_WORD, ST_VECTOR, ST_WORDVECTOR, ST_PROC, ST_CALL, ST_MACHINE } StmtKind;
 typedef struct Stmt Stmt;
 typedef struct { Stmt *data; size_t len, cap; } StmtVec;
 struct Stmt {
@@ -31,8 +31,8 @@ struct Stmt {
     Primary lhs, rhs; TokKind relop;         /* ST_COND; for T_IN/T_NOTIN rhs.kind == PR_CODE */
     uint64_t value;                          /* ST_CONST; ST_MACHINE (defined set): operation code */
     CodeSet code;                            /* ST_CODE */
-    unsigned nwidths, widths[48];            /* ST_WORD, ST_WORDLIST fields; ST_LIST: widths[0] = element width */
-    Atom length;                             /* ST_LIST, ST_WORDLIST */
+    unsigned nwidths, widths[48];            /* ST_WORD, ST_WORDVECTOR syllables; ST_VECTOR: widths[0] = element width */
+    Atom length;                             /* ST_VECTOR, ST_WORDVECTOR */
     Atom *formals; size_t nformals; StmtVec body;   /* ST_PROC (closed only) */
     Primary *args; size_t nargs;             /* ST_CALL; ST_MACHINE (defined set): a1, a2, a3 */
     TokenVec raw;                            /* ST_MACHINE (no defined set): tokens between the parentheses, no T_EOF */
@@ -43,6 +43,6 @@ typedef struct {
 } Program;
 
 /* LS App. A. Fails through diag_fail; strict rejects `*` as `×`. */
-Program *parse(Arena *, Diag *, const Profile *, TokenVec, bool strict);
+Program *parse(Arena *, Diag *, const Machine *, TokenVec, bool strict);
 
 #endif

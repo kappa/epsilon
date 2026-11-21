@@ -92,7 +92,7 @@ expect unknown-machine       1 check --machine pdp11 "$sum" &&
 expect unknown-need          1 check --need Котунь "$sum" &&
     has unknown-need err 'command line: error[E_FEATURE_UNKNOWN]'
 expect machine-flag          1 run --machine М220 "$sum" &&
-    has machine-flag err P_NO_BACKEND
+    has machine-flag err M_NO_BACKEND
 
 expect print-config 0 --print-config &&
     stdout_is print-config 'language: Эпсилон-1972
@@ -108,7 +108,7 @@ expect old-version 1 check --machine ФЭСМ-1 "$sum" &&
 printf 'машина М220; начало стоп конец*\n' > "$tmp/m220.eps"
 m220=$tmp/m220.eps
 expect header-machine-no-backend 1 run "$m220" &&
-    has header-machine-no-backend err P_NO_BACKEND
+    has header-machine-no-backend err M_NO_BACKEND
 expect backend-wrong-machine 64 run --backend vm "$m220"
 expect backend-unknown       64 run --backend js "$sum"
 expect ir-backend-wrong-machine 64 ir --backend vm "$m220"

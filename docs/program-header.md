@@ -4,13 +4,13 @@
 extension `строки` (`docs/strings.md`); any other name is looked for as a
 file, and the one library that comes with the translator is `Катунь`
 (`docs/katun.md`, `lib/Катунь.eps`). Nothing here is a claim about
-historical EPSILON. "LS" is `EPSILON-Language-Specification-v0.1.md` and "PE"
-is `EPSILON-Profiles-and-Extensions-v0.1.md`.
+historical EPSILON. "LS" and "PE" are the upstream documents named in
+`docs/upstream.md`.
 
 The program header is how one source file states which language and machine
 it is written for, and which extensions, services and libraries it needs.
-PE §6 refers to this document for the mechanism. Command-line options remain
-and are described in [Command line](#command-line).
+It takes the place of the manifest that PE §6 proposes. Command-line options
+remain and are described in [Command line](#command-line).
 
 ```
 описание "сумма чисел от 1 до 10";
@@ -291,7 +291,7 @@ ignored, and so is a directory that cannot be opened.
 ### What happens to a needed file
 
 Its statements are placed at the start of the program that needs it, before
-the program's own first statement. So its procedure descriptions become
+the program's own first statement. So its procedure declarations become
 available, and its other statements run first, as initialisation.
 
 - Files needed by a needed file are placed before it. A file is included
@@ -362,11 +362,11 @@ Here that is one rule:
   keeps them apart; diagnostics show the name as written.
 - Every other name is global. A file's author writes what it offers to others
   as ordinary names and everything else with `ь`.
-- An open procedure described in one file and expanded in another still
+- An open procedure declared in one file and expanded in another still
   refers to the private names of the file it was written in.
 - The scope is the file, not the procedure: two procedures in one file share
   their `ь` names, as in 1972.
-- The rule covers every kind of name: scalars, words, lists, labels, closed
+- The rule covers every kind of name: scalars, words, vectors, labels, closed
   and open procedures, formals and code names. `'ьк'` in one file and `'ьк'`
   in another are two codes. An open procedure whose name begins with `ь` can
   be called only from its own file; from another, the call is to an

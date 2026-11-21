@@ -2,8 +2,8 @@
 
 **Status: 0.1, implemented.** This document defines what a machine
 is and how backends relate to machines. Where it describes the present
-translator it says so. "LS" is `EPSILON-Language-Specification-v0.1.md` and
-"PE" is `EPSILON-Profiles-and-Extensions-v0.1.md`.
+translator it says so. "LS" and "PE" are the upstream
+documents named in `docs/upstream.md`.
 
 ## What a machine is
 
@@ -37,9 +37,9 @@ meaning does not depend on anything the two machines answer differently
 
 | Part | Answers | Present state |
 |---|---|---|
-| **Rules** | Word size; arithmetic range; how many characters of a name are significant; which language forms are restricted | One row per machine in `src/profile.c` |
-| **Command set** | Which raw machine commands (LS §7.11) exist and what they do | None, opaque or defined, in the machine's row in `src/profile.c`; `ФЭСМ-2` defines one command |
-| **Memory representation** | How cells are addressed; how fields and list elements are packed into words | The same for every machine, fixed in the translator |
+| **Rules** | Word size; arithmetic range; how many characters of a name are significant; which language forms are restricted | One row per machine in `src/machine.c` |
+| **Command set** | Which raw machine commands (LS §7.11) exist and what they do | None, opaque or defined, in the machine's row in `src/machine.c`; `ФЭСМ-2` defines one command |
+| **Memory representation** | How cells are addressed; how syllables and vector elements are packed into words | The same for every machine, fixed in the translator |
 | **Execution policy** | What happens in every case the language leaves undefined: overflow, a negative result, an uninitialised read, a bad address, exhausted memory | Fixed in the VM; documented in `docs/fesm.md` |
 
 A machine's document states all four. `docs/fesm.md` is that document
@@ -47,7 +47,7 @@ for ФЭСМ.
 
 ### Rules
 
-| | Word bits | Arithmetic bits | Significant characters | Subscript sums | Formals of any kind | Word lists |
+| | Word bits | Arithmetic bits | Significant characters | Subscript sums | Formals of any kind | Vectors of words |
 |---|---|---|---|---|---|---|
 | `ФЭСМ` | 45 | 36 | whole name | yes | yes | yes |
 | `М220` | 45 | 36 | 5 | no | no | no |
@@ -67,7 +67,7 @@ A machine's command set is in one of three states.
 In a defined set, each command is specified by:
 
 - **Form.** The operation code and the fields, in order. For each field: what
-  may be written there (a number, a value name, a list element, …) and
+  may be written there (a number, a value name, a vector element, …) and
   whether it is an **input**, read before the command acts, or an **output**,
   written when it completes. For machines defined in this project the form is
   fixed; see [The four-field form](#the-four-field-form).
@@ -90,7 +90,7 @@ Rules that hold for every defined set on a machine defined in this project:
 - **Adding, removing or changing a command makes a new version of the
   machine.**
 
-A command outside the selected machine's set is `P_MACHINE_COMMAND`.
+A command outside the selected machine's set is `M_COMMAND`.
 
 An opaque set checks no shape, not even the four-field M-220 form that
 LS §7.11 documents. This is deliberate and low priority. It is to be revisited
@@ -129,8 +129,8 @@ list anywhere in the translator.
 Today every machine uses the representation built into the translator:
 
 - memory is an array of words addressed by cell number, from 1;
-- fields and packed list elements are laid out from the high end of the word;
-- a list header holds the cell number of the list's first cell.
+- syllables and packed vector elements are laid out from the high end of the word;
+- a vector head holds the cell number of the vector's first cell.
 
 Whether this becomes a per-machine choice is an
 [open question](#open-questions).
@@ -163,12 +163,12 @@ A **backend** executes or translates programs for one machine.
   backend for another machine is an error. Without the option, the machine's
   default backend is used.
 
-Running a program for a machine with no backend is `P_NO_BACKEND`.
+Running a program for a machine with no backend is `M_NO_BACKEND`.
 
 ## The IR
 
 The IR (`docs/ir.md`) stays one representation shared by all machines. It
-expresses the language: cells, fields, list elements, assignments, branches,
+expresses the language: cells, syllables, vector elements, assignments, branches,
 closed calls.
 
 **Machine commands pass through the IR generically.** There is one
@@ -191,7 +191,7 @@ Two consequences:
   machine's document for the command set and the execution policy. The ФЭСМ
   contract is "What a ФЭСМ backend must provide" in `docs/fesm.md`.
 - **The IR is shared only among machines with the same memory
-  representation.** Lowering computes field shifts and element positions, so
+  representation.** Lowering computes syllable shifts and element positions, so
   the representation is already built into the instructions' operands.
 
 ## Machines today
@@ -241,7 +241,7 @@ arguments.
 | Aspect | Outcome |
 |---|---|
 | Selecting it in the header | Fits: `машина Линукс;` |
-| One command with profile-defined fields | Fits (LS §7.11) |
+| One command with machine-defined fields | Fits (LS §7.11) |
 | One generic IR instruction | Fits |
 | Results | Requires output fields. Now part of the model |
 | Memory | Does not fit. A system call takes host addresses of bytes; cell numbers and high-end packing mean nothing to the host. The machine would need its own memory representation |
@@ -252,7 +252,7 @@ arguments.
 
 All of it is implemented:
 
-- `src/profile.c`: the `machine_commands` flag became a command set (none,
+- `src/machine.c`: the `machine_commands` flag became a command set (none,
   opaque, or a table); the `executable` flag is gone.
 - `src/backend.[ch]`: a backend records its machine and version; lookup is by
   machine and name.
@@ -267,5 +267,4 @@ All of it is implemented:
 
 1. **Memory representation per machine.** Should addressing and packing be
    part of a machine's definition, with the IR and lowering parameterised by
-   them? Not needed until a second machine with a backend exists. Also
-   recorded in PE §9.
+   them? Not needed until a second machine with a backend exists.

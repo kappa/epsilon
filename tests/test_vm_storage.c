@@ -6,15 +6,15 @@
 #define RS(body) "нужно строки; начало " body " конец*"
 
 static uint64_t v[8];
-TEST(word_fields) {                                             /* KR72 p. 12 */
+TEST(word_syllables) {                                             /* KR72 p. 12 */
     CHECK(t_run(P("слово A[3:6:13:20]; A:=0; A[4]:=1; x:=A; A[1]:=5; y:=A; z:=A[1]; i:=4; w:=A[i]; стоп"), "x,y,z,w", v) == E_OK);
     CHECK_U64(v[0], 8); CHECK_U64(v[1], 21990232555528); CHECK(v[2] == 5 && v[3] == 1);
 }
-TEST(field_overflow_is_not_truncation) {                        /* KR72 p. 20 */
-    CHECK(t_run(P("слово A[3:6:13:2]; A:=0; A[4]:=6; стоп"), "", v) == R_FIELD_OVERFLOW);
-    CHECK(t_run(P("слово A[3:6]; A:=0; i:=3; x:=A[i]; стоп"), "", v) == R_FIELD_INDEX);
+TEST(syllable_overflow_is_not_truncation) {                        /* KR72 p. 20 */
+    CHECK(t_run(P("слово A[3:6:13:2]; A:=0; A[4]:=6; стоп"), "", v) == R_WIDTH_OVERFLOW);
+    CHECK(t_run(P("слово A[3:6]; A:=0; i:=3; x:=A[i]; стоп"), "", v) == R_SYLLABLE_INDEX);
 }
-TEST(list_packing) {                                            /* 9-bit elements: 5 per word; Ф reads raw cells */
+TEST(vector_packing) {                                            /* 9-bit elements: 5 per word; Ф reads raw cells */
     CHECK(t_run(P("список T[100×9]; список Ф[0×45]; T[1]:=511; T[6]:=1; Ф:=T; a:=Ф[1]; b:=Ф[2]; c:=T[1]; стоп"), "a,b,c", v) == E_OK);
     CHECK_U64(v[0], 35115652612096); CHECK_U64(v[1], 68719476736); CHECK_U64(v[2], 511);
 }
@@ -30,7 +30,7 @@ TEST(fictitious_header_aliases) {                               /* KR72 pp. 29�
     CHECK(t_run(P("список A[4×7]; список Ф[0×7]; Ф:=A; A[2]:=9; x:=Ф[2]; Ф[3]:=4; y:=A[3]; стоп"), "x,y", v) == E_OK);
     CHECK(v[0] == 9 && v[1] == 4);
 }
-TEST(word_lists) {
+TEST(word_vectors) {
     CHECK(t_run(P("список слов L[3×5:40]; L[2]:=0; L[2,1]:=31; L[2,2]:=7; x:=L[2]; y:=L[2,1]; стоп"), "x,y", v) == E_OK);
     CHECK_U64(v[0], 34084860461063); CHECK_U64(v[1], 31);       /* 31·2^40 + 7 */
 }
@@ -67,19 +67,19 @@ TEST(strings_are_separate) {
 }
 TEST(strings_then_heap) {
     CHECK(t_run(RS("t:=\"абв\"; список L[2×45]; L[1]:=7; h:=L; d:=h−t; стоп"), "d", v) == E_OK);
-    CHECK(v[0] == 4);                                              /* the list starts right after the 4-cell text */
+    CHECK(v[0] == 4);                                              /* the vector starts right after the 4-cell text */
     VmOpts o = VM_DEFAULTS; o.memory_words = 2;
     CHECK(t_run_with(RS("t:=\"абв\"; стоп"), o, "", v) == R_OUT_OF_MEMORY);
 }
 
 int main(void) {
-    RUN(word_fields);
-    RUN(field_overflow_is_not_truncation);
-    RUN(list_packing);
+    RUN(word_syllables);
+    RUN(syllable_overflow_is_not_truncation);
+    RUN(vector_packing);
     RUN(addresses);
     RUN(redeclaration_allocates_fresh);
     RUN(fictitious_header_aliases);
-    RUN(word_lists);
+    RUN(word_vectors);
     RUN(storage_failures);
     RUN(definedness_per_bit);
     RUN(failure_location);

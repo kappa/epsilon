@@ -9,8 +9,9 @@ from its reference manual. It checks source and runs it on a deterministic
 | Document | Use it for |
 |---|---|
 | `docs/README.md` | The list of all documents, with what each is and whether it is implemented |
-| `docs/EPSILON-Language-Specification-v0.1.md` ("LS") | The language. Binding authority for behaviour |
-| `docs/EPSILON-Profiles-and-Extensions-v0.1.md` ("PE") | Profiles, extensions, the roadmap (§8), conformance corpus layout |
+| `docs/upstream.md` | How to read LS and PE: they come from outside, are never edited, and our documents override them. Lists every difference |
+| `docs/EPSILON-Language-Specification-v0.3.md` ("LS") | The language. Binding authority for behaviour |
+| `docs/EPSILON-Profiles-and-Extensions-v0.2.md` ("PE") | Proposed architecture: profiles (our machines), extensions, services, libraries, conformance corpus layout |
 | `docs/program-header.md` | The header before `начало`: entries, ids, must-understand, needing a file, private `ь` names, clashes between files, the command line |
 | `docs/katun.md` | The library Katun: the contract `lib/Катунь.eps` implements |
 | `docs/machines.md` | What a machine is: command sets (none, opaque, defined), the four-field command form, backends belong to one machine |
@@ -53,7 +54,7 @@ clang-tidy has no such check, so remove a `NOLINT` when you touch its line.
 
 ## State
 
-Done (PE §8 steps 1–2, and the output half of step 3):
+Done:
 
 - The core 1972 language: lexer, open-procedure expansion, parser, semantic
   checks, IR, VM.
@@ -66,7 +67,7 @@ Done (PE §8 steps 1–2, and the output half of step 3):
   meaning.
 - Machines `М220-1`, `БЭСМ6-1`, `Минск22-1` (formerly `m220`, `besm6`,
   `minsk22`): check-only. They apply their historical restrictions and fail
-  lowering with `P_NO_BACKEND`. The old ids and the options `--profile` and
+  lowering with `M_NO_BACKEND`. The old ids and the options `--profile` and
   `--extension` are gone, with no aliases.
 - The program header (`docs/program-header.md`): `язык`, `машина`,
   `описание`/`описания`, `библиотека`, `нужно`; ids with an optional
@@ -110,6 +111,10 @@ Not started:
   Katun) and `--dump`.
 - Planned next, in no fixed order: `aoc-io`, `signed-integers`, a hash-map
   library, an allocator, floating point, further backends (JavaScript, LLVM).
+  LS §8 records the historical `input` and `output` procedures; they are
+  evidence to design input against, not a replacement for `aoc-io`. PE §5.2
+  suggests the allocator can be a library in EPSILON over vectors and their
+  heads, not an extension or a service.
 
 ## Layout
 
@@ -128,16 +133,16 @@ program tokens, `Config.machine`, and the file of each token's `loc`.
 
 | File | Role |
 |---|---|
-| `src/util.[ch]` | Arena allocator, `VEC_PUSH` vectors, UTF-8 helpers |
+| `src/util.[ch]` | Arena allocator, `VEC_PUSH` growable arrays, UTF-8 helpers |
 | `src/diag.[ch]` | `ErrCode` list, `SrcLoc`, `Diag`, `diag_fail` (longjmp), expansion notes |
-| `src/profile.[ch]` | Machine table (`Profile`): word bits, arithmetic bits, name significance, restrictions, command set; `command_find` |
+| `src/machine.[ch]` | Machine table (`Machine`): word bits, arithmetic bits, name significance, restrictions, command set; `command_find` |
 | `src/header.[ch]` | Header parser; `id_parse` |
 | `src/feature.[ch]` | `feature_table`; `config_resolve` merges header and command line into a `Config` and loads the needed files (`Needed`, in load order); `library_entry_check` |
 | `src/library.[ch]` | The one file with directory and `stat` calls: `libpath_build` (search order), `library_find` (exact name, case hint), `source_read`/`library_read`, `file_key` (device and inode) |
 | `src/token.h`, `src/lexer.c` | Tokens; Unicode operators and their ASCII aliases |
 | `src/expand.[ch]` | Open procedures, expanded as token text before parsing |
 | `src/ast.h`, `src/parser.c` | AST and recursive-descent parser |
-| `src/sema.[ch]` | Symbols, storage numbering, kind checks, profile restrictions |
+| `src/sema.[ch]` | Symbols, storage numbering, kind checks, machine restrictions |
 | `src/ir.[ch]` | IR types and `ir_print` |
 | `src/lower.[ch]` | AST + Sema → `IrProgram` |
 | `src/vm.[ch]` | The ФЭСМ virtual machine |
@@ -154,7 +159,7 @@ Tests:
 | `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
 | `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, exact case, directories named `.eps`) |
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
-| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs; `profile-portable-45` and `profile-m220` keep their old names |
+| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `machine-fesm` and `machine-m220` the machine-specific ones |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |
 
 A corpus `.expect` file:
@@ -176,10 +181,11 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
 - **Errors.** Translation stages do not return error codes: they call
   `diag_fail(d, CODE, loc, fmt, …)`, which longjmps to `translate()`. The VM
   returns an `ErrCode` instead and never longjmps.
-- **Error codes are API.** Tests and the corpus match on the code name, not
-  the message. Add a code to `ERR_CODES` in `src/diag.h`; its prefix selects
-  the class: `E_` translation error, `P_` profile error, `R_` runtime failure,
-  `W_` warning. Do not rename or reuse an existing code.
+- **Error codes.** Tests and the corpus match on the code name, not the
+  message. Add a code to `ERR_CODES` in `src/diag.h`; its prefix selects
+  the class: `E_` translation error, `M_` machine error, `R_` runtime failure,
+  `W_` warning. A code may be renamed, everywhere in one commit; never give
+  an old name a new meaning.
 - **Exit codes.** 0 success, 1 translation error, 2 runtime failure or write
   error, 64 usage error. A write error on standard output gives 2 even if the
   program saw it through the printer's result and reached `стоп`.
@@ -196,6 +202,14 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
   behaviour also gets a corpus program with its spec reference in `source:`.
 - **Comments.** Only where the code cannot say it: a spec reference, an
   invariant, a non-obvious order. No narration.
+- **LS and PE are upstream documents.** Never edit them; keep only the
+  latest version of each. A decision of ours goes into our own documents,
+  and a lasting difference gets a row in `docs/upstream.md`.
+- **Vocabulary.** English terms follow the authors' own (LS Appendix D):
+  `список` is a *vector*, its cell a *vector head*, `список слов` a *vector
+  of words*, `слог` a *syllable*, `описание` a *declaration*. Not "list",
+  "field" or "description". Two exceptions: the positions of a machine
+  command are *fields*, and this program is a *translator*, not a compiler.
 - **Source text.** EPSILON source is UTF-8 with Cyrillic keywords (`начало`,
   `конец`, `стоп`, `на`, `да`, …). Latin and Cyrillic look-alikes are distinct
   names; mixing them draws `W_CONFUSABLE`.
@@ -211,9 +225,9 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
   comparisons use the full word. Subscript sums are exempt. The limit is one
   field in the machine table.
 - **There are no negative numbers.** `a − b` with `a < b` is `R_NEGATIVE`.
-- **Lists are heap-allocated when their declaration executes**, each time it
-  executes, and never freed. A list header is a plain cell holding an address;
-  there is no per-list bounds check.
+- **Vectors are heap-allocated when their declaration executes**, each time it
+  executes, and never freed. A vector head is a plain cell holding an address;
+  there is no per-vector bounds check.
 - **Definedness is per bit.** A partial read needs all its bits written; a
   whole-word read needs at least one, and sees the rest as zero.
 - **Closed-procedure formals are static cells.** No data stack; recursion
@@ -223,15 +237,12 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
   pops return frames using the body ranges in `IrProgram.procs`. Any new
   backend must do the same.
 - **Limits.** Source 16 MB, each needed file too; open-procedure nesting
-  256; closed-procedure description nesting 256 (`E_NESTING`); a chain of
+  256; closed-procedure declaration nesting 256 (`E_NESTING`); a chain of
   needed files 256 deep (`E_FEATURE_DEPENDENCY`); 4M tokens copied during
   expansion (`E_OPEN_SIZE`); call depth 1024; memory 1,048,576 words by
   default.
 - **Historical machines do not enforce their alphabets**, only the
   restrictions listed in `docs/fesm.md`.
-- **Machines are still `Profile` in the code.** `src/profile.c`,
-  `profile_find`, `P_` codes and the message `profile error` keep the old
-  word; documents say "machine".
 - **The printer transmits on a line break.** The VM flushes the stream after
   code point 10; other characters wait in the stdio buffer until a line
   break, a full buffer or the end of the run. A printer failure therefore
@@ -246,7 +257,7 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
   open procedure that copies a string makes a new one at each place it
   lands. `"я" = "я"` compares two different addresses.
 - **Stored texts are writable memory.** They are ordinary defined cells, so
-  a program may change them through a list; executing the statement again
+  a program may change them through a vector; executing the statement again
   does not restore or recreate the text. `--memory` must hold them as well as
   the static cells, else `R_OUT_OF_MEMORY` before the first instruction.
 - **Nothing in a header is skipped.** An unknown entry, name or version is a
@@ -263,7 +274,7 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
   FILE` shows only the main file; `tokens --expanded` shows the spliced
   program, a needed file's tokens as `PATH:LINE:COL`, the main file's as
   `LINE:COL`. Tokens copied by an open procedure keep the file of the
-  procedure's description, actuals the file of the call.
+  procedure's declaration, actuals the file of the call.
 - **Load order is not file numbering.** `Config.needed` is in load order,
   dependencies first, and that is the splice order. A file's number is given
   when its loading starts, before its own needs load: if А needs В, А is
@@ -290,7 +301,7 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
 
 Real, small, deliberately left:
 
-- A single 45-bit field is read as a whole word, so it needs only one defined
+- A single 45-bit syllable is read as a whole word, so it needs only one defined
   bit, not all of them.
 - A call to an open procedure with an empty body is accepted without a
   following separator (`m стоп`).
@@ -313,14 +324,14 @@ Real, small, deliberately left:
 
 - **A language check:** `sema.c` (or `parser.c` for syntax), a code in
   `diag.h` if none fits, a unit test, a corpus program.
-- **A machine:** a row in `src/profile.c`; restrictions are checked in
+- **A machine:** a row in `src/machine.c`; restrictions are checked in
   `sema.c`; document it in `docs/fesm.md`.
 - **A built-in feature** (extension or service): a row in
   `feature_table` (`src/feature.c`), then the behaviour it enables.
 - **An instruction or operand kind:** `ir.h`, `ir_print`, `lower.c`, `vm.c`,
   `docs/ir.md`, tests in `test_lower.c` and `test_vm*.c`.
 - **A machine command:** a row in the machine's command set
-  (`fesm_commands` in `src/profile.c`), a case for its operation code under
+  (`fesm_commands` in `src/machine.c`), a case for its operation code under
   `I_CMD` in `src/vm.c`, a row in the command table of `docs/fesm.md`.
   Adding, removing or changing a command makes a new version of the machine
   (`docs/machines.md`).

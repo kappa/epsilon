@@ -41,7 +41,7 @@ is a **reconstruction inspired by it**, not a reproduction.
 | `ТЕКСТ` takes a string or stored text | How text is stored; strings as a separate extension, `строки` |
 | `ЧИСЛО` has three parameters: storage form, output format, the number | The values of the first two |
 | `РАЗМЕТКА` has six numeric parameters | `КАНАЛ` having one |
-| Output accumulates in a list `КЛ` and is printed by `СТРОКА` | The size of `КЛ` |
+| Output accumulates in a vector `КЛ` and is printed by `СТРОКА` | The size of `КЛ` |
 | Scalars beginning `СВ` connect the standard procedures | A single status scalar `СВ` and its values |
 | The library is written in EPSILON | |
 
@@ -173,7 +173,7 @@ A stored text occupies consecutive cells:
 | next *n* | one character each, as a Unicode code point |
 
 `ТЕКСТ` takes the address of the first cell. A program can build a text in a
-list of full words and pass the list's header:
+vector of full words and pass the vector's head:
 
 ```
 список T[4×45]; T[1]:=3; T[2]:=1076; T[3]:=1072; T[4]:=33;
@@ -228,7 +228,7 @@ Selecting Katun takes these names in the program's single global namespace:
 | `КЛ` | The line. A program must not use it |
 | names beginning `ь` | Katun's internals. Private to `Катунь.eps`: they cannot clash with a program's names, even its own `ь` names (`docs/program-header.md`) |
 
-A program that declares any of the first seven again, as a word, list,
+A program that declares any of the first seven again, as a word, vector,
 label or procedure, or uses a procedure as a scalar or a value, gets
 `E_DUP_NAME` at its own line, citing the name's place in `Катунь.eps`
 (`docs/program-header.md`, "Names shared between files"). Reading `СВ`, or

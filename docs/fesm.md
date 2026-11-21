@@ -1,9 +1,7 @@
 # The ФЭСМ-2 machine
 
 Choices of the machine `ФЭСМ-2`, the default machine of the translator. None
-of this is a claim about historical EPSILON. ФЭСМ was called `portable-45`
-(`portable-45@0.1`) before the program header existed; PE still uses that
-name.
+of this is a claim about historical EPSILON. ФЭСМ is the machine PE calls `portable-45`.
 
 Version 2 is version 1 with one machine command, the printer
 ([Machine commands](#machine-commands)). It replaces version 1: the
@@ -13,8 +11,7 @@ this project follows, are in `docs/machines.md`.
 
 This document is the resource and behaviour disclosure that LS §9.4 asks of an
 implementation. It fills the "TBD" rows of PE §2 for the `epsilon` translator.
-"LS" is `EPSILON-Language-Specification-v0.1.md`, "PE" is
-`EPSILON-Profiles-and-Extensions-v0.1.md`, both in `docs/`.
+"LS" and "PE" are the upstream documents named in `docs/upstream.md`.
 
 `epsilon --print-config` reports the resolved configuration (PE §6):
 
@@ -43,24 +40,24 @@ file").
 | `/` by zero | Failure; otherwise integer part of the quotient | `R_DIV_ZERO` |
 | `& ∨ ⊕`, comparisons | Full 45-bit unsigned | |
 | `← →` | Literal count 0…45 (larger is a translation error `E_SHIFT_COUNT`); bits leaving the word are dropped, zeros enter | |
-| Value too wide for a field / list element | Failure | `R_FIELD_OVERFLOW` |
-| Memory | Word-addressed. Address 0 is never valid. Cells 1…S are static: one per scalar, word and list header, in textual order of first appearance (destination before right-hand side), then call temporaries. The stored texts of strings (`строки`, `docs/strings.md`) follow in T cells S+1…S+T, defined from the start and writable. Heap starts at S+T+1, bump-allocated, never freed. Default limit 1 048 576 words (`--memory`) | `R_OUT_OF_MEMORY` |
-| List declaration | Allocates ⌈len / ⌊45/width⌋⌉ fresh cells each execution. Zero cells needed ⇒ header := 0 | |
-| Element / field access | Element number 0 fails; the computed cell must lie in 1…heap top. No per-list bounds check (headers are freely reassignable, LS §2.6) | `R_INDEX_ZERO`, `R_BAD_ADDRESS`, `R_FIELD_INDEX` |
-| Uninitialised storage | Per-bit "defined" mask. A whole-cell write defines all 45 bits; a field or element write defines only its bits. A read narrower than the word (a field, or a list element narrower than 45 bits) fails unless all its bits are defined. A whole-word read (a scalar, word, header, word-list element or 45-bit list element) fails unless at least one bit is defined, and sees undefined bits as zero | `R_UNINIT` |
+| Value too wide for a syllable / vector element | Failure | `R_WIDTH_OVERFLOW` |
+| Memory | Word-addressed. Address 0 is never valid. Cells 1…S are static: one per scalar, word and vector head, in textual order of first appearance (destination before right-hand side), then call temporaries. The stored texts of strings (`строки`, `docs/strings.md`) follow in T cells S+1…S+T, defined from the start and writable. Heap starts at S+T+1, bump-allocated, never freed. Default limit 1 048 576 words (`--memory`) | `R_OUT_OF_MEMORY` |
+| Vector declaration | Allocates ⌈len / ⌊45/width⌋⌉ fresh cells each execution. Zero cells needed ⇒ head := 0 | |
+| Element / syllable access | Element number 0 fails; the computed cell must lie in 1…heap top. No per-vector bounds check (heads are freely reassignable, LS §2.6) | `R_INDEX_ZERO`, `R_BAD_ADDRESS`, `R_SYLLABLE_INDEX` |
+| Uninitialised storage | Per-bit "defined" mask. A whole-cell write defines all 45 bits; a syllable or element write defines only its bits. A read narrower than the word (a syllable, or a vector element narrower than 45 bits) fails unless all its bits are defined. A whole-word read (a scalar, word, vector head, element of a vector of words or 45-bit vector element) fails unless at least one bit is defined, and sees undefined bits as zero | `R_UNINIT` |
 | `∈` on pattern of n bits | True iff value < 2ⁿ and `lo ≤ (value & mask) ≤ hi` | |
 | Evaluation order | Right-hand side operands left to right, then destination subscripts | |
 | Closed call | All actuals evaluated first, then assigned to formals left to right. Return stack depth 1024. Recursion runs mechanically on the shared global formals; no reentrancy is promised. A taken `на` or conditional jump whose target lies outside the body of the procedure on top of the return stack abandons that call (LS §7.8), repeatedly, until the target is inside the top call's body or the stack is empty | `R_CALL_DEPTH`, `R_RETURN_WITHOUT_CALL` |
 | Reaching `конец*` | Failure | `R_FELL_OFF_END` |
 | Step limit | `--max-steps N`, default unlimited | `R_STEP_LIMIT` |
-| Machine commands | Only those of [Machine commands](#machine-commands); any other is rejected at translation | `P_MACHINE_COMMAND` |
-| Labels as data | Rejected at translation, including a label on a machine command | `P_LABEL_AS_DATA` |
+| Machine commands | Only those of [Machine commands](#machine-commands); any other is rejected at translation | `M_COMMAND` |
+| Labels as data | Rejected at translation, including a label on a machine command | `M_LABEL_AS_DATA` |
 | Printer character | The value sent must be a Unicode scalar value: 0…0xD7FF or 0xE000…0x10FFFF | `R_BAD_CHARACTER` |
 | Significant name length | Whole name | |
 | Names beginning `ь` or `Ь` | Private to the file they are written in (`docs/program-header.md`, "Private names"), in the main file too. Under `--strict-1972` a value, program or code name beginning so is rejected at its declaration or first use (LS §3.5) | `E_RESERVED_NAME` |
 | A name used in two files | One name. Declaring it again, of any kind, or using another file's procedure or label as a value, is a clash, reported in the file loaded later and citing the other (`docs/program-header.md`, "Names shared between files") | `E_DUP_NAME` |
-| `список слов` | Supported (LS §4.5 documents it for Minsk-22; enabling it here is a choice of this machine) | |
-| Limits | Source ≤ 16 MiB (each needed file too); open-procedure nesting ≤ 256; closed-procedure description nesting ≤ 256; expanded program ≤ 4 000 000 tokens; files needing files ≤ 256 deep | `E_SOURCE_TOO_BIG` (`E_LIBRARY` for a needed file), `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE`, `E_FEATURE_DEPENDENCY` |
+| `список слов` | Supported. LS §4.5 leaves it to each machine, and PE §2 recommends it for the portable one | |
+| Limits | Source ≤ 16 MiB (each needed file too); open-procedure nesting ≤ 256; closed-procedure declaration nesting ≤ 256; expanded program ≤ 4 000 000 tokens; files needing files ≤ 256 deep | `E_SOURCE_TOO_BIG` (`E_LIBRARY` for a needed file), `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE`, `E_FEATURE_DEPENDENCY` |
 
 Further facts of this implementation:
 
@@ -69,8 +66,8 @@ Further facts of this implementation:
   `R_OUT_OF_MEMORY`, not a crash.
 - `--max-steps N` fails on the instruction after the N-th; `--max-steps 0`
   means unlimited, the default.
-- Field number 0 is `R_FIELD_INDEX`, like a field number above the word's
-  field count.
+- Syllable number 0 is `R_SYLLABLE_INDEX`, like a syllable number above the
+  word's syllable count.
 - Subscript sums and differences (`A[i+j]`, `A[i−j]`) are not subject to the
   36-bit arithmetic range. Only `R_NEGATIVE` (for a difference below zero) and
   the address check (`R_BAD_ADDRESS`) apply.
@@ -95,13 +92,13 @@ form of the M-220 (LS §7.11, `docs/machines.md`):
 | Field | Role |
 |---|---|
 | `op` | The operation code, written in octal |
-| `a1`, `a2` | Inputs, read in this order before the command acts. A used input may be anything that can stand as an operand on the right of an assignment: a number, a value name, a list element; not an expression such as `x+71`, `↑x` or `x←3` |
+| `a1`, `a2` | Inputs, read in this order before the command acts. A used input may be anything that can stand as an operand on the right of an assignment: a number, a value name, a vector element; not an expression such as `x+71`, `↑x` or `x←3` |
 | `a3` | Output, written when the command completes. A used output may be anything that can stand on the left of an assignment |
 
-An unused field is written `0`; anything else there is `P_MACHINE_COMMAND`.
-An operation code the machine does not have is `P_MACHINE_COMMAND`. A used
+An unused field is written `0`; anything else there is `M_COMMAND`.
+An operation code the machine does not have is `M_COMMAND`. A used
 output that is not storage is `E_KIND`. A label on a command is a jump target
-only; using it as data is `P_LABEL_AS_DATA`.
+only; using it as data is `M_LABEL_AS_DATA`.
 
 ФЭСМ-2 has one command.
 
@@ -129,7 +126,7 @@ The printer is standard output, and it works by lines:
   a pipe.
 
 The character is sent before the output is written. A command whose output
-fails to be located or written, for instance `R_FIELD_INDEX`, has already
+fails to be located or written, for instance `R_SYLLABLE_INDEX`, has already
 printed its character. `--dump` lines come after everything the program
 printed, on standard output.
 
@@ -154,7 +151,7 @@ LS §3.2–3.3 leave the source encoding implementation-defined. Source files ar
 
 - Whitespace (space, tab, CR, LF) separates tokens and never occurs inside a name or number. A leading UTF-8 BOM is skipped.
 - Letters: Latin `A–Z a–z`, Cyrillic U+0410–U+044F plus `Ё ё`, Greek U+0391–U+03A9 and U+03B1–U+03C9.
-- Reserved words (exact lowercase spelling): `начало конец стоп на да слово список константа код процедура замкнутая открытая слов`, plus plural describers `слова списки константы коды`, which lex to the same token kind as their singular.
+- Reserved words (exact lowercase spelling): `начало конец стоп на да слово список константа код процедура замкнутая открытая слов`, plus plural declarators `слова списки константы коды`, which lex to the same token kind as their singular.
 - The header words `язык машина описание описания библиотека нужно` are not reserved: after `начало` they are ordinary names.
 - Invalid UTF-8 anywhere in the source, including inside quoted code names and
   annotations, is `E_BAD_UTF8`.
@@ -164,7 +161,7 @@ LS §3.2–3.3 leave the source encoding implementation-defined. Source files ar
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Alias | `-` | `*` | `\|` | `^` | `<<` | `>>` | `@` | `<=` | `>=` | `!=` | `~` | `!~` |
 
-`*` always lexes as `T_STAR`; the parser accepts it as `×` in expressions and list declarations unless strict.
+`*` always lexes as `T_STAR`; the parser accepts it as `×` in expressions and vector declarations unless strict.
 
 No extension syntax is accepted unless a feature selects it: no comments, no
 nested expressions, no negative literals (LS §3.6, App. A item 5; PE §3). A
@@ -173,7 +170,7 @@ double-quoted string lexes as a token so that the header can use one; from
 
 ## Diagnostics and exit codes
 
-Every diagnostic carries a stable code: `E_…` core error, `P_…` profile error,
+Every diagnostic carries a stable code: `E_…` core error, `M_…` machine error,
 `R_…` runtime failure, `W_…` warning.
 
 ```
@@ -197,7 +194,7 @@ FILE itself is printed as given.
 | Exit | Meaning |
 |---|---|
 | 0 | `стоп` reached with no printer failure, or the check passed |
-| 1 | translation error (core or profile) |
+| 1 | translation error (core or machine) |
 | 2 | runtime failure, or a write error on standard output (`epsilon: write error on standard output` on stderr). A printer failure gives 2 even when the program handled it and reached `стоп` |
 | 64 | usage error: unknown subcommand, option, backend or dump name; bad option value; malformed id on the command line; `--need` with `--strict-1972`; unreadable file |
 
@@ -206,8 +203,8 @@ FILE itself is printed as given.
 The machines `М220`, `БЭСМ6` and `Минск22` (`--machine М220`, or `машина М220;`
 in the header) enforce the static restrictions below and the core-language
 checks with their own word size (which bounds number literals, constants, code
-patterns, field widths and shift counts). They do not execute: `run` and `ir`
-fail with `P_NO_BACKEND`, exit 1, and `--print-config` reports
+patterns, syllable widths and shift counts). They do not execute: `run` and `ir`
+fail with `M_NO_BACKEND`, exit 1, and `--print-config` reports
 `backend: (none)`. No historical instruction set, I/O or memory layout is
 emulated.
 
@@ -217,11 +214,11 @@ Cyrillic names although LS §2.1 lists uppercase Latin letters only for it.
 
 | Machine | Word / arithmetic bits | Significant name length | Subscript `i+j`, `i−j` | Closed-procedure formals | `список слов` | Raw machine commands |
 |---|---|---|---|---|---|---|
-| `М220-1` | 45 / 36 | first 5 code points | rejected, `P_INDEX_FORM` | must be new names, `P_FORMAL` | rejected, `P_WORD_LIST` | accepted; their labels may be used as data |
-| `БЭСМ6-1` | 48 / 40 | first 6 code points | allowed | any kind | rejected, `P_WORD_LIST` | accepted; their labels may be used as data |
+| `М220-1` | 45 / 36 | first 5 code points | rejected, `M_INDEX_FORM` | must be new names, `M_FORMAL` | rejected, `M_WORD_VECTOR` | accepted; their labels may be used as data |
+| `БЭСМ6-1` | 48 / 40 | first 6 code points | allowed | any kind | rejected, `M_WORD_VECTOR` | accepted; their labels may be used as data |
 | `Минск22-1` | 36 / 36 | first 6 code points | allowed | any kind | allowed | accepted; their labels may be used as data |
 
-Using any other label as data is `P_LABEL_AS_DATA` on every machine.
+Using any other label as data is `M_LABEL_AS_DATA` on every machine.
 
 ## What a ФЭСМ backend must provide
 

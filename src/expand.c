@@ -15,7 +15,7 @@ typedef struct {
 typedef struct { const Token *data; size_t len; } Slice;
 
 typedef struct {
-    Arena *a; Diag *d; const Profile *p;
+    Arena *a; Diag *d; const Machine *p;
     TokenVec out;
     struct { Macro *data; size_t len, cap; } macros;
     size_t *slots, nslots;                 /* open addressing: macro index + 1, 0 = empty */
@@ -25,7 +25,7 @@ typedef struct {
 static bool is_name(const Token *t) { return t->kind == T_NAME || t->kind == T_PNAME; }
 
 /* Bytes of the significant prefix of a name (see name_key). */
-static size_t key_len(const Profile *p, const Token *t) {
+static size_t key_len(const Machine *p, const Token *t) {
     if (p->sig_chars == 0) return t->len;
     const char *s = t->text, *end = t->text + t->len;
     for (unsigned n = 0; s < end && n < p->sig_chars; n++) {
@@ -39,7 +39,7 @@ static size_t key_len(const Profile *p, const Token *t) {
 /* The file a name is private to, or 0 for a name of the main file or a global name (see name_key). */
 static uint32_t scope(const Token *t) { return name_private(t->text) ? t->loc.file : 0; }
 
-static bool same_key(const Profile *p, const Token *a, const Token *b) {
+static bool same_key(const Machine *p, const Token *a, const Token *b) {
     size_t n = key_len(p, a);
     return n == key_len(p, b) && memcmp(a->text, b->text, n) == 0 && scope(a) == scope(b);
 }
@@ -95,7 +95,7 @@ static SrcLoc loc_at(const Token *s, size_t n, size_t j, const Token *fallback) 
     return j < n ? s[j].loc : fallback->loc;
 }
 
-/* Nested descriptions must not mention a formal of the enclosing one. */
+/* Nested declarations must not mention a formal of the enclosing one. */
 static void check_inner(Expander *x, const Macro *m) {
     bool inside = false;
     unsigned depth = 0;
@@ -106,7 +106,7 @@ static void check_inner(Expander *x, const Macro *m) {
         else if (t->kind == T_END && depth && --depth == 0) inside = false;
         else if (m->formal_of[i] >= 0)
             diag_fail(x->d, E_OPEN_FORMAL_IN_INNER, t->loc,
-                      "formal '%s' of open procedure '%s' is used inside a nested open procedure description",
+                      "formal '%s' of open procedure '%s' is used inside a nested open procedure declaration",
                       t->text, m->name->text);
     }
 }
@@ -136,12 +136,12 @@ static const int32_t *map_formals(Expander *x, const Token *formals, size_t nfor
     return formal_of;
 }
 
-/* s[i] is T_OPEN. Records the description and returns the index after its конец. */
+/* s[i] is T_OPEN. Records the declaration and returns the index after its конец. */
 static size_t define(Expander *x, const Token *s, size_t n, size_t i) {
     const Token *open = &s[i];
     size_t j = i + 1;
     if (!call_position(x))
-        diag_fail(x->d, E_OPEN_SYNTAX, open->loc, "an open procedure description must start a statement");
+        diag_fail(x->d, E_OPEN_SYNTAX, open->loc, "an open procedure declaration must start a statement");
     if (j >= n || s[j].kind != T_PROC)
         diag_fail(x->d, E_OPEN_SYNTAX, loc_at(s, n, j, open), "expected 'процедура' after 'открытая'");
     if (++j >= n || !is_name(&s[j]))
@@ -171,10 +171,10 @@ static size_t define(Expander *x, const Token *s, size_t n, size_t i) {
         else if (s[j].kind == T_END && --depth == 0) break;
     }
     if (j + 1 < n && s[j + 1].kind != T_SEMI && s[j + 1].kind != T_END)
-        diag_fail(x->d, E_OPEN_SYNTAX, s[j + 1].loc, "expected ';' or 'конец' after the open procedure description");
+        diag_fail(x->d, E_OPEN_SYNTAX, s[j + 1].loc, "expected ';' or 'конец' after the open procedure declaration");
 
     if (find(x, m.name))
-        diag_fail(x->d, E_DUP_NAME, m.name->loc, "open procedure '%s' is already described", m.name->text);
+        diag_fail(x->d, E_DUP_NAME, m.name->loc, "open procedure '%s' is already declared", m.name->text);
     m.id = (MacroName){ name_key(x->a, x->p, m.name->text, m.name->len, m.name->loc.file), m.name->loc };
     m.keylen = key_len(x->p, m.name);
     m.scope = scope(m.name);
@@ -253,7 +253,7 @@ static void scan(Expander *x, const Token *s, size_t n, unsigned depth) {
     }
 }
 
-Expanded expand_open(Arena *a, Diag *d, const Profile *p, TokenVec in) {
+Expanded expand_open(Arena *a, Diag *d, const Machine *p, TokenVec in) {
     Expander x = { .a = a, .d = d, .p = p };
     if (d->exps.len == 0) VEC_PUSH(a, d->exps, (Expansion){ { 0, 0, 0, 0 }, NULL });
     scan(&x, in.data, in.len - 1, 0);                      /* in.data[in.len - 1] is T_EOF */
