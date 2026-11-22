@@ -14,8 +14,9 @@ from its reference manual. It checks source and runs it on a deterministic
 | `docs/EPSILON-Profiles-and-Extensions-v0.2.md` ("PE") | Proposed architecture: profiles (our machines), extensions, services, libraries, conformance corpus layout |
 | `docs/program-header.md` | The header before `начало`: entries, ids, must-understand, needing a file, private `ь` names, clashes between files, the command line |
 | `docs/katun.md` | The library Katun: the contract `lib/Катунь.eps` implements |
+| `docs/vvodvyvod.md` | The library ВводВывод: `input`, `output`, the cell format, `СВВ` |
 | `docs/machines.md` | What a machine is: command sets (none, opaque, defined), the four-field command form, backends belong to one machine |
-| `docs/fesm.md` | The machine ФЭСМ-2: every choice this implementation made where LS leaves a gap, with failure codes; its machine commands; what a ФЭСМ backend must provide |
+| `docs/fesm.md` | The machine ФЭСМ-3: every choice this implementation made where LS leaves a gap, with failure codes; its machine commands; what a ФЭСМ backend must provide |
 | `docs/ir.md` | The IR and the instructions a backend must implement |
 | `README.md` | CLI usage |
 
@@ -58,9 +59,12 @@ Done:
 
 - The core 1972 language: lexer, open-procedure expansion, parser, semantic
   checks, IR, VM.
-- Machine `ФЭСМ-2` (formerly `portable-45@0.1`), executable, the default. It
-  replaced `ФЭСМ-1`, which is no longer accepted. Its defined command set has
-  one command, the printer `(1, x, 0, r)`: it sends code point `x` to
+- Machine `ФЭСМ-3` (formerly `portable-45@0.1`), executable, the default. It
+  replaced `ФЭСМ-2` and `ФЭСМ-1`, which are no longer accepted. Its defined
+  command set has two commands. The reader `(2, 0, 0, r)` puts the next
+  character of standard input into `r`, or 1114112 at the end of input,
+  1114113 for a byte that is not valid UTF-8, 1114114 on a device failure; it
+  never fails. The printer `(1, x, 0, r)`: it sends code point `x` to
   standard output as UTF-8 and stores 1 in `r` if output has failed, else 0;
   a value that is not a Unicode scalar value is `R_BAD_CHARACTER`. A command
   lowers to the generic IR instruction `cmd`, which only the VM gives a
@@ -91,6 +95,10 @@ Done:
   `--strict-1972` keeps `E_RESERVED_NAME`. Any other name is one name across
   files, and a clash between files is `E_DUP_NAME` in the file loaded later,
   citing the other.
+- The library `ВводВывод-1` (`docs/vvodvyvod.md`): `lib/ВводВывод.eps`, in
+  EPSILON on the reader and the printer. `input(p, n)` and `output(p, n)`
+  move `n` cells from address `p`, a cell as a line of 15 octal digits;
+  status in `СВВ`.
 - The library `Катунь-1` (`docs/katun.md`): `lib/Катунь.eps`, written in
   EPSILON on the printer command. No C code knows its name.
 - Data words (`docs/fesm.md`, "Data words"): on ФЭСМ a label that is read,
@@ -106,19 +114,21 @@ Done:
   (`ndata` cells), placed after the call temporaries and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (113 programs), docs.
+- CLI, conformance corpus (125 programs), docs.
 
 Not started:
 
 - Any other extension, any service, any other library. A `нужно` or
   `--need` name that is neither `строки` nor a file found in the library
   directories fails with `E_FEATURE_UNKNOWN`.
-- Input. A program's output is the printer command (directly or through
-  Katun) and `--dump`.
+- Reading text: lines and numbers. The reader command is enough to write
+  it in EPSILON.
+- A machine whose whole program is in memory and can modify itself
+  (`docs/machines.md`, "Program representation").
 - Planned next, in no fixed order: `aoc-io`, `signed-integers`, a hash-map
   library, an allocator, floating point, further backends (JavaScript, LLVM).
-  LS §8 records the historical `input` and `output` procedures; they are
-  evidence to design input against, not a replacement for `aoc-io`. PE §5.2
+  `ВводВывод` gives the historical `input` and `output`; it is not `aoc-io`,
+  which still stands for text input. PE §5.2
   suggests the allocator can be a library in EPSILON over vectors and their
   heads, not an extension or a service.
 
@@ -154,7 +164,7 @@ program tokens, `Config.machine`, and the file of each token's `loc`.
 | `src/ir.[ch]` | IR types and `ir_print` |
 | `src/lower.[ch]` | AST + Sema → `IrProgram` |
 | `src/vm.[ch]` | The ФЭСМ virtual machine |
-| `src/backend.[ch]` | Backend registry, each backend naming one machine and version (`vm` for `ФЭСМ-2` only); `backend_find(machine, name)`; `--dump` output |
+| `src/backend.[ch]` | Backend registry, each backend naming one machine and version (`vm` for `ФЭСМ-3` only); `backend_find(machine, name)`; `--dump` output |
 | `src/main.c` | CLI |
 | `lib/Катунь.eps` | The library Katun, in EPSILON. `lib/` is the default library directory of a build |
 
@@ -167,7 +177,7 @@ Tests:
 | `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
 | `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, exact case, directories named `.eps`) |
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
-| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
+| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `lib-vvodvyvod` the ВводВывод programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |
 
 A corpus `.expect` file:
@@ -180,6 +190,8 @@ stdout: s=55
 ```
 
 For a failing program use `stderr: E_CODE` (the code must appear in stderr).
+A file `NAME.in` beside the program is fed to it as standard input; without
+one the input is empty.
 
 ## Conventions
 

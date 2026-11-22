@@ -26,7 +26,7 @@ about, and what it needs. Written out in full, the same header is:
 
 ```
 язык Эпсилон-1972;
-машина ФЭСМ-2;
+машина ФЭСМ-3;
 описание "сумма чисел от 1 до 10";
 нужно Катунь-1, строки;
 начало
@@ -112,7 +112,7 @@ id       = part { "-" part }
 part     = word | number
 ```
 
-written without spaces: `Эпсилон-1972`, `Катунь-1`, `строки`, `ФЭСМ-2`.
+written without spaces: `Эпсилон-1972`, `Катунь-1`, `строки`, `ФЭСМ-3`.
 
 - **A trailing number part is the version.** `Катунь-1` is version 1 of
   `Катунь`. Everything before it is the name.
@@ -324,7 +324,7 @@ available, and its other statements run first, as initialisation.
 ```
 библиотека Катунь-1;
 описание "Катунь: печать текста и чисел";
-машина ФЭСМ-2;
+машина ФЭСМ-3;
 начало
     …
 конец*
@@ -352,7 +352,7 @@ offered.
 
 `машина` and `язык` are compared by name and, where the needed file gives
 one, by version: `машина ФЭСМ;` in a needed file agrees with a program on
-`ФЭСМ-2`.
+`ФЭСМ-3`.
 
 ### Private names
 
@@ -438,7 +438,7 @@ file that needed it first. For the program `dia.eps`, `нужно А, Б;`, wher
 ```
 $ ./build/epsilon --print-config --library-path tests/lib/c dia.eps
 language: Эпсилон-1972
-machine: ФЭСМ-2 (default)
+machine: ФЭСМ-3 (default)
 extensions: (none)
 services: (none)
 libraries: В-3 (tests/lib/c/В.eps; needed by А), А (tests/lib/c/А.eps), Б-1 (tests/lib/c/Б.eps)
@@ -496,7 +496,7 @@ the `PATH:LINE:COL` prefix shows the path as given.
 Valid:
 
 ```
-машина ФЭСМ-2; нужно Катунь-1, строки;
+машина ФЭСМ-3; нужно Катунь-1, строки;
 начало стоп конец*
 ```
 

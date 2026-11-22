@@ -56,7 +56,7 @@ separately.
 | | |
 |---|---|
 | Feature id | `Катунь-1`, a library |
-| Machine | `ФЭСМ-2`, for its printer command `(1, x, 0, r)` (`docs/machines.md`) |
+| Machine | `ФЭСМ-3`, for its printer command `(1, x, 0, r)` (`docs/machines.md`) |
 | Other features | None. A program that wants to write `ТЕКСТ("…")` selects `строки` itself |
 
 Its header:
@@ -64,7 +64,7 @@ Its header:
 ```
 библиотека Катунь-1;
 описание "Катунь: печать текста и чисел";
-машина ФЭСМ-2;
+машина ФЭСМ-3;
 ```
 
 Katun is written in EPSILON. It reaches the outside world only through the

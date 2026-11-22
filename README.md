@@ -61,7 +61,7 @@ result, handled it and reached `стоп`.
 ## Printing
 
 EPSILON has no `print` statement. A program prints with the machine command
-`(1, x, 0, r)` of ФЭСМ-2, which sends the character whose code point is `x`
+`(1, x, 0, r)` of ФЭСМ-3, which sends the character whose code point is `x`
 to standard output and sets `r` to 0, or to 1 once output has failed
 ([docs/fesm.md](docs/fesm.md#machine-commands)). Save this as `digits.eps`:
 
@@ -84,6 +84,15 @@ $ ./build/epsilon run digits.eps
 Output is sent a line at a time, on each line break (code point 10), and at
 the end of the run; it may also be sent earlier, when the output buffer fills. A value that is not a Unicode scalar value is
 `R_BAD_CHARACTER`.
+
+## Reading
+
+The machine command `(2, 0, 0, r)` puts the next character of standard input
+into `r`: its code point, or 1114112 at the end of input
+([docs/fesm.md](docs/fesm.md#machine-commands)). The library ВводВывод
+([docs/vvodvyvod.md](docs/vvodvyvod.md)) provides `input(p, n)` and
+`output(p, n)`, the standard procedures of the authors' 1973 programs: they
+move `n` memory cells from address `p`, each as a line of 15 octal digits.
 
 ## Usage
 
@@ -144,7 +153,7 @@ optional. An id is a bare name with an optional version, `М220` or `М220-1`;
 ```sh
 $ ./build/epsilon --print-config digits.eps
 language: Эпсилон-1972
-machine: ФЭСМ-2
+machine: ФЭСМ-3
 extensions: (none)
 services: (none)
 libraries: (none)
@@ -218,7 +227,7 @@ file once ([docs/program-header.md](docs/program-header.md#needing-a-file)).
 ```sh
 $ ./build/epsilon --print-config --library-path lib sum.eps
 language: Эпсилон-1972
-machine: ФЭСМ-2 (default)
+machine: ФЭСМ-3 (default)
 extensions: строки-1
 services: (none)
 libraries: Катунь-1 (lib/Катунь.eps)
@@ -283,7 +292,7 @@ All documents are listed in [docs/README.md](docs/README.md). The main ones:
   `начало`
 - [Machines](docs/machines.md): what a machine is, command sets, and how
   backends relate to machines
-- [The ФЭСМ-2 machine](docs/fesm.md): word size, arithmetic range, memory,
+- [The ФЭСМ-3 machine](docs/fesm.md): word size, arithmetic range, memory,
   machine commands, failure codes and source encoding of this implementation,
   and what a ФЭСМ backend must provide
 - [Strings](docs/strings.md): the `строки` extension and stored texts

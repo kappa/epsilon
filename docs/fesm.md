@@ -1,6 +1,6 @@
-# The ФЭСМ-2 machine
+# The ФЭСМ-3 machine
 
-Choices of the machine `ФЭСМ-2`, the default machine of the translator. None
+Choices of the machine `ФЭСМ-3`, the default machine of the translator. None
 of this is a claim about historical EPSILON. ФЭСМ is the machine PE calls `portable-45`.
 
 Version 2 is version 1 with one machine command, the printer
@@ -17,7 +17,7 @@ implementation. It fills the "TBD" rows of PE §2 for the `epsilon` translator.
 
 ```
 language: Эпсилон-1972
-machine: ФЭСМ-2 (default)
+machine: ФЭСМ-3 (default)
 extensions: (none)
 services: (none)
 libraries: (none)
@@ -102,11 +102,24 @@ output that is not storage is `E_KIND`. A label on a command is a jump target
 only. A label that is used as data makes its statement a data word, not a
 command; see [Data words](#data-words).
 
-ФЭСМ-2 has one command.
+ФЭСМ-3 has two commands.
 
 | Command | Fields | Meaning | Result | Failure |
 |---|---|---|---|---|
 | `(1, x, 0, r)` | `a1` = `x`. `a2` unused. `a3` = `r` | Sends the character whose Unicode code point is the value of `x` to the printer, encoded as UTF-8 | `r` is 0, or 1 if the printer is known to have failed | `x` is not a Unicode scalar value: `R_BAD_CHARACTER` |
+| `(2, 0, 0, r)` | `a1`, `a2` unused. `a3` = `r` | Takes the next character from standard input, decoded from UTF-8 | `r` is its code point, or 1 114 112 at the end of input, 1 114 113 for a byte that is not part of valid UTF-8, 1 114 114 if the input device failed | None: every condition is reported in `r` |
+
+The reader reports the outside world and never ends the program:
+
+| `r` | When |
+|---|---|
+| 0 … 1 114 111 | A character |
+| 1 114 112 | End of input. Every later command gives the same |
+| 1 114 113 | A byte that is not part of valid UTF-8 (overlong forms, surrogates and values above U+10FFFF included). One such value per byte; reading continues after it |
+| 1 114 114 | The input device failed. Every later command gives the same |
+
+Before it waits for input, the printer transmits what it holds, so that a
+prompt without a line break is seen.
 
 The printer is standard output, and it works by lines:
 
@@ -409,7 +422,7 @@ Using any other label as data is `M_LABEL_AS_DATA` on every machine.
 
 ## What a ФЭСМ backend must provide
 
-A backend for ФЭСМ-2 runs the IR of `docs/ir.md` and gives the results and
+A backend for ФЭСМ-3 runs the IR of `docs/ir.md` and gives the results and
 failures of this document. It must provide:
 
 - Word memory addressed from 1, with `static_cells` cells present at start,
@@ -423,7 +436,11 @@ failures of this document. It must provide:
 - The printer: `cmd 1 A #0 -> D` reads `A`, fails with `R_BAD_CHARACTER` if
   it is not a Unicode scalar value, writes it to the output stream as UTF-8,
   transmits at least at code point 10, and writes 1 to `D` if the stream has
-  failed, else 0. A `cmd` with any other operation code is malformed IR.
+  failed, else 0.
+- The reader: `cmd 2 #0 #0 -> D` writes to `D` the next character of the
+  input stream decoded from UTF-8, or one of the three values of [Machine
+  commands](#machine-commands), exactly as given there, after transmitting
+  what the printer holds. A `cmd` with any other operation code is malformed IR.
 - Lookup of a `--dump` name in `syms`, printing the cell as `NAME=decimal`, or
   `NAME=<undefined>` if no bit of it was written, after everything printed.
 - Failure reports at the instruction's `loc`.

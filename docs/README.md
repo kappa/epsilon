@@ -23,8 +23,8 @@ code), *record* (kept for history; not maintained).
 | Document | What it is | Status |
 |---|---|---|
 | [program-header.md](program-header.md) | The header before `начало`: `язык`, `машина`, `описание`, `библиотека`, `нужно`. Ids and versions, must-understand, needing a file, private `ь` names | implemented |
-| [machines.md](machines.md) | What a machine is (rules, command set, memory representation, execution policy), how backends relate to machines, the four-field command form, and ФЭСМ-2 with its printer command | implemented |
-| [fesm.md](fesm.md) | The machine the translator implements, `ФЭСМ-2` (formerly `portable-45@0.1`), and the check-only historical machines: every choice made where the language leaves a gap, with failure codes and limits; machine commands and the printer; what a ФЭСМ backend must provide | implemented |
+| [machines.md](machines.md) | What a machine is (rules, command set, memory representation, execution policy), how backends relate to machines, the four-field command form, and ФЭСМ-3 with its printer command | implemented |
+| [fesm.md](fesm.md) | The machine the translator implements, `ФЭСМ-3` (formerly `portable-45@0.1`), and the check-only historical machines: every choice made where the language leaves a gap, with failure codes and limits; machine commands and the printer; what a ФЭСМ backend must provide | implemented |
 | [strings.md](strings.md) | The `строки` extension: double-quoted strings, stored texts, where a string may stand | implemented |
 | [katun.md](katun.md) | The Катунь output library: `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, the status scalar `СВ`, limits, and what is reconstructed against what is ours. Implemented by `lib/Катунь.eps` | implemented |
 | [vvodvyvod.md](vvodvyvod.md) | The ВводВывод library: `input(p, n)` and `output(p, n)` after the authors' 1973 programs, cells as lines of 15 octal digits, the status scalar `СВВ`. Implemented by `lib/ВводВывод.eps` | implemented |
