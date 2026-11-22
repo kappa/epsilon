@@ -117,8 +117,9 @@ static void load(Loader *L, const Id *id, const char *path, FileKey key, const c
     size_t last = toks.len - 1;   /* T_EOF, after t[h.body] */
     if (last < 3 || t[last - 1].kind != T_STAR || t[last - 2].kind != T_END)
         diag_fail(d, E_SYNTAX, t[last - 1].loc, "a needed file must end with 'конец*'");
-    n.body = t + h.body + 1;
-    n.nbody = last - 2 - (h.body + 1);
+    TokenVec body = join_spaced(a, d, t + h.body + 1, last - 2 - (h.body + 1));
+    n.body = body.data;
+    n.nbody = body.len;
     n.end = t[last - 2].loc;
 
     library_entry_check(a, d, &h, path);

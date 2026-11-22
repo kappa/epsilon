@@ -23,4 +23,10 @@ const char *tok_name(TokKind);                 /* enum spelling without "T_": "B
    first `начало` on. */
 TokenVec lex(Arena *, Diag *, const char *src, size_t n, bool strict, uint32_t file);
 
+/* Names and numbers written with spaces inside (docs/fesm.md, "Source text"):
+   a name absorbs the names and numbers directly after it, and adjacent numbers
+   are one number. t: n tokens of one file's program text. Records each
+   joined name's location in Diag.joins; warns W_JOINED_NUMBER. */
+TokenVec join_spaced(Arena *, Diag *, const Token *t, size_t n);
+
 #endif

@@ -8,6 +8,26 @@
 #define P(body) "начало " body " конец*"
 
 #define SEL "открытая процедура выборка(P,Q); начало i:=P; Q; S:=A[i] конец; "
+TEST(joining) {                                        /* docs/fesm.md, "Source text"; ALGOL 60 §2.3 */
+    uint64_t v[1];
+    CHECK_STR(t_expanded("начало id list := 50 000; стоп конец*"), "начало idlist := 50000 ; стоп конец *");
+    CHECK_STR(t_expanded("начало q 9 a := 001 010; стоп конец*"), "начало q9a := 001010 ; стоп конец *");
+    CHECK_STR(t_expanded("начало S\nлев := 1; стоп конец*"), "начало Sлев := 1 ; стоп конец *");
+    CHECK_STR(t_expanded("начало открытая процедура new temp(a b); начало a b := 1 конец; new temp(x y); стоп конец*"),
+              "начало ; xy := 1 ; стоп конец *");
+    CHECK(t_err("начало x := 2 y; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_SYNTAX);          /* a number does not absorb a name */
+    CHECK(t_err("начало x := '1' '1'; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_SYNTAX);      /* quoted constants do not join */
+    CHECK(t_err("начало id list := 1; x := id lisp; стоп конец*", "М220", STAGE_SEMA) == E_OK && t_warn() == E_OK);   /* idlis */
+    CHECK(t_err_strict("начало S лев := 50 000; стоп конец*", STAGE_SEMA) == E_OK);
+    CHECK(t_run("начало S лев := 50 000; x := Sлев; стоп конец*", "x", v) == E_OK && v[0] == 50000);
+}
+TEST(joined_number_warning) {
+    CHECK(t_err("начало x := 50 000; y := 10 001 000; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == E_OK);
+    CHECK(t_err("начало x := 210 026 222; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == E_OK);
+    CHECK(t_err("начало x := 1 2; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == W_JOINED_NUMBER && t_warn_loc().col == 13);
+    CHECK(t_err("начало x := 12 34; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == W_JOINED_NUMBER);
+    CHECK(t_err("начало x := 1234 567; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == W_JOINED_NUMBER);
+}
 TEST(book_example) {                                   /* KR72 p. 34 */
     CHECK_STR(t_expanded(P(SEL "выборка(i−1, i<1? да Г); стоп")),
               "начало ; i := i − 1 ; i < 1 ? да Г ; S := A [ i ] ; стоп конец *");
@@ -121,6 +141,8 @@ int main(void) {
     RUN(no_params_and_position);
     RUN(nested_call_in_actual);
     RUN(inner_declaration_defined_on_expansion);
+    RUN(joining);
+    RUN(joined_number_warning);
     RUN(errors);
     RUN(expansion_locations);
     RUN(declaration_needs_separators);

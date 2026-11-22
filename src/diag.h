@@ -32,7 +32,7 @@ enum { NAME_MARK = 0xFF };
     X(R_ARITH_RANGE) X(R_NEGATIVE) X(R_DIV_ZERO) X(R_WIDTH_OVERFLOW) X(R_UNINIT) X(R_BAD_ADDRESS) \
     X(R_INDEX_ZERO) X(R_SYLLABLE_INDEX) X(R_OUT_OF_MEMORY) X(R_CALL_DEPTH) X(R_RETURN_WITHOUT_CALL) \
     X(R_FELL_OFF_END) X(R_STEP_LIMIT) X(R_BAD_CHARACTER) \
-    X(W_CONFUSABLE)
+    X(W_CONFUSABLE) X(W_JOINED_NAME) X(W_JOINED_NUMBER)
 
 #define ERR_ENUM_ITEM(name) name,
 typedef enum { ERR_CODES(ERR_ENUM_ITEM) } ErrCode;
@@ -43,7 +43,8 @@ typedef struct {
     ErrCode code; SrcLoc loc; char msg[512];
     struct { Expansion *data; size_t len, cap; } exps;       /* index 0 is unused */
     struct { const char **data; size_t len, cap; } files;    /* files.data[0] is the main file's name */
-    int warnings;
+    struct { SrcLoc *data; size_t len, cap; } joins;         /* where each name written with spaces starts */
+    int warnings; ErrCode warn_code; SrcLoc warn_loc;        /* the last warning */
 } Diag;
 
 uint32_t diag_add_file(Diag *, Arena *, const char *path); /* returns its index; path is not copied */

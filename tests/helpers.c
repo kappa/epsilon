@@ -117,6 +117,8 @@ ErrCode t_run_out(const char *src, const char *names, uint64_t *vals, char *out,
     return code;
 }
 
+ErrCode t_warn(void) { return last.warnings ? last.warn_code : E_OK; }
+SrcLoc t_warn_loc(void) { return last.warn_loc; }
 SrcLoc t_loc(void) { return last.loc; }
 
 const char *t_msg(void) { return last.msg; }

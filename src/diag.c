@@ -104,6 +104,8 @@ void diag_set(Diag *d, ErrCode code, SrcLoc loc, const char *fmt, ...) {
 
 void diag_warn(Diag *d, ErrCode code, SrcLoc loc, const char *fmt, ...) {
     d->warnings++;
+    d->warn_code = code;
+    d->warn_loc = loc;
     if (!d->warn_out) return;
     char msg[sizeof d->msg];
     va_list ap;

@@ -4,10 +4,9 @@
 
 #include <string.h>
 
-/* The tokens from body on, with each needed file's body and a ';' inserted after the
-   начало at body, in the order of c->needed (docs/program-header.md, "What happens to a needed file"). */
-static TokenVec splice(Arena *a, TokenVec all, size_t body, const Config *c) {
-    TokenVec prog = { all.data + body, all.len - body, all.len - body };
+/* prog, with each needed file's body and a ';' inserted after its
+   начало, in the order of c->needed (docs/program-header.md, "What happens to a needed file"). */
+static TokenVec splice(Arena *a, TokenVec prog, const Config *c) {
     if (!c->nneeded || prog.data[0].kind != T_BEGIN) return prog;   /* an empty file has no начало */
     size_t len = prog.len;
     for (size_t i = 0; i < c->nneeded; i++) len += c->needed[i].nbody + 1;
@@ -15,7 +14,7 @@ static TokenVec splice(Arena *a, TokenVec all, size_t body, const Config *c) {
     v.data[v.len++] = prog.data[0];
     for (size_t i = 0; i < c->nneeded; i++) {
         const Needed *n = &c->needed[i];
-        memcpy(v.data + v.len, n->body, n->nbody * sizeof *n->body);
+        if (n->nbody) memcpy(v.data + v.len, n->body, n->nbody * sizeof *n->body);
         v.len += n->nbody;
         v.data[v.len++] = (Token){ T_SEMI, ";", 1, n->end };
     }
@@ -68,7 +67,7 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     out->config = config_resolve(a, d, &out->header, sel, feature_table, feature_count);
     out->config.has_backend = backend_find(out->config.machine, NULL) != NULL;
     const Machine *p = out->config.machine;
-    TokenVec prog = splice(a, out->tokens, out->header.body, &out->config);
+    TokenVec prog = splice(a, join_spaced(a, d, toks + out->header.body, out->tokens.len - out->header.body), &out->config);
     out->program = prog;
     check_strings(d, prog, &out->config);
     if (upto == STAGE_HEADER) return true;

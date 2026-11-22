@@ -24,6 +24,10 @@ TEST(failures) {
     CHECK(t_err("нужно Чужое; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_LIBRARY && t_loc().file != 0);
     CHECK(t_err("нужно Плохая; начало стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX && t_loc().file != 0 && t_loc().line == 1);
 }
+TEST(spaced_names_in_a_needed_file) {
+    CHECK(t_run("нужно Проб; начало ь сч:=1; дайсчёт; мой:=ьсч; стоп конец*", "счёт,мой", v) == E_OK);
+    CHECK(v[0] == 7 && v[1] == 1);                                   /* ь сч is private in each file */
+}
 TEST(stop_in_a_needed_file) {
     CHECK(t_run("нужно Стоп; начало после:=1; стоп конец*", "было,после", v) == E_OK);
     CHECK(v[0] == 1 && v[1] == UINT64_MAX);
@@ -127,6 +131,7 @@ int main(void) {
     RUN(procedures_and_order);
     RUN(versions);
     RUN(failures);
+    RUN(spaced_names_in_a_needed_file);
     RUN(stop_in_a_needed_file);
     RUN(error_in_program_keeps_its_line);
     RUN(strings_per_file);

@@ -24,6 +24,8 @@ ErrCode     t_run_with(const char *src, VmOpts, const char *names, uint64_t *val
 /* As t_run, with the printer's output, as far as the run got, copied to out
    (at most n − 1 bytes, NUL-terminated). */
 ErrCode     t_run_out(const char *src, const char *names, uint64_t *vals, char *out, size_t n);
+ErrCode     t_warn(void);                            /* code of the last warning of the last translation, E_OK if none */
+SrcLoc      t_warn_loc(void);
 SrcLoc      t_loc(void);                             /* location of the last failure */
 const char *t_msg(void);                             /* message of the last failure */
 

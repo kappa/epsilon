@@ -175,6 +175,14 @@ expect private-dump 0 run --library-path tests/lib/c --dump ьн "$tmp/private.e
 expect private-tokens 0 tokens --library-path tests/lib/c "$tmp/private.eps" &&
     line_is private-tokens 5 '1:22 NAME ьн' && line_is private-tokens 11 '1:39 STAR *' && line_is private-tokens 12 ''
 
+printf 'начало id list := 5;\nстоп конец*\n' > "$tmp/spaced.eps"
+expect spaced-dump 0 run --dump "id list" "$tmp/spaced.eps" && stdout_is spaced-dump 'idlist=5'
+expect spaced-dump-joined 0 run --dump idlist "$tmp/spaced.eps" && stdout_is spaced-dump-joined 'idlist=5'
+expect spaced-tokens 0 tokens "$tmp/spaced.eps" &&
+    line_is spaced-tokens 2 '1:8 NAME id' && line_is spaced-tokens 3 '1:11 NAME list'
+expect spaced-tokens-expanded 0 tokens --expanded "$tmp/spaced.eps" &&
+    line_is spaced-tokens-expanded 2 '1:8 NAME idlist' && line_is spaced-tokens-expanded 3 '1:16 ASSIGN :='
+
 expect katun-checks-alone 0 check lib/Катунь.eps
 expect katun-runs-alone 2 run lib/Катунь.eps &&
     has katun-runs-alone err R_FELL_OFF_END

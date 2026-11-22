@@ -106,7 +106,7 @@ static int make_selection(Arena *arena, const Args *a, Selection *sel) {
     return 0;
 }
 
-/* Splits "A,B,C" into arena strings; an empty name is a usage error. */
+/* Splits "A,B,C" into arena strings, without the spaces inside names; an empty name is a usage error. */
 static int split_dump(Arena *arena, const char *list, RunOpts *ro) {
     size_t n = 1;
     for (const char *s = list; *s; s++) n += *s == ',';
@@ -115,7 +115,12 @@ static int split_dump(Arena *arena, const char *list, RunOpts *ro) {
     for (size_t i = 0; i < n; i++) {
         size_t len = strcspn(s, ",");
         if (len == 0) return usage("--dump: empty storage name in '%s'", list);
-        names[i] = arena_strndup(arena, s, len);
+        char *name = arena_strndup(arena, s, len), *w = name;
+        for (const char *r = name; *r; r++)
+            if (*r != ' ') *w++ = *r;                    /* spaces inside a name mean nothing */
+        *w = '\0';
+        if (w == name) return usage("--dump: empty storage name in '%s'", list);
+        names[i] = name;
         s += len + 1;
     }
     ro->dump = names;

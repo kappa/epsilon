@@ -185,3 +185,31 @@ TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict, uint32_t
     push(&lx, T_EOF, "", 0, lx.loc);
     return lx.toks;
 }
+
+static bool is_name_part(TokKind k) { return k == T_NAME || k == T_PNAME; }
+
+TokenVec join_spaced(Arena *a, Diag *d, const Token *t, size_t n) {
+    TokenVec v = { 0 };
+    for (size_t i = 0, j; i < n; i = j) {
+        Token tok = t[i];
+        bool name = is_name_part(tok.kind), threes = tok.len <= 3;
+        j = i + 1;
+        if (name)
+            while (j < n && (is_name_part(t[j].kind) || t[j].kind == T_NUMBER)) j++;
+        else if (tok.kind == T_NUMBER)
+            for (; j < n && t[j].kind == T_NUMBER; j++) threes = threes && t[j].len == 3;
+        if (j > i + 1) {
+            size_t len = 0;
+            for (size_t k = i; k < j; k++) len += t[k].len;
+            char *text = arena_alloc(a, len + 1);
+            for (size_t k = i, at = 0; k < j; at += t[k++].len) memcpy(text + at, t[k].text, t[k].len);
+            tok.text = text;
+            tok.len = (uint32_t)len;
+            if (name) VEC_PUSH(a, d->joins, tok.loc);
+            else if (!threes)
+                diag_warn(d, W_JOINED_NUMBER, tok.loc, "the digit groups '%s %s…' are read as one number, %s", t[i].text, t[i + 1].text, text);
+        }
+        VEC_PUSH(a, v, tok);
+    }
+    return v;
+}
