@@ -52,9 +52,12 @@ English-keywords design.)*
 - Two spellings are the same name when they are equal with the spaces
   removed. A machine's significant-character limit counts the name without
   spaces: on `М220`, `id list` is `idlis`.
-- Messages, `--dump` output and `epsilon tokens` show a name as written,
-  with one space between its parts. `--dump "id list"` and `--dump idlist`
-  both find it.
+- Messages and `--dump` output show a name joined, without its spaces
+  (`idlist`). `--dump "id list"` and `--dump idlist` both find it. *(Alex,
+  2026-11-21, after planning showed that keeping the written form means
+  carrying a second spelling through every symbol and message.)*
+- `epsilon tokens FILE` shows the lexer's tokens, before joining;
+  `tokens --expanded` shows them joined.
 
 ### Warnings
 
@@ -106,4 +109,4 @@ Joining is always done; two cases also warn.
 
 ## Left to the builder
 
-- Whether a joined token stores its display text, its key, or both.
+- Nothing of substance; the joined token's text is the joined name.
