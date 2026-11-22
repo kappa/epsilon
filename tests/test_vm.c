@@ -113,7 +113,10 @@ TEST(english_programs) {
     CHECK(t_run("begin vector of words id list[4*3:6]; id list[1,2] := 9; x := idlist[1,2]; stop end*", "x", v) == E_OK && v[0] == 9);
     CHECK(t_run("begin of := 1; words := 2; x := of + words; stop end*", "x", v) == E_OK && v[0] == 3);   /* not reserved */
     CHECK(t_run("begin vector of[4*9]; of[1] := 1; x := of[1]; stop end*", "x", v) == E_OK && v[0] == 1);
-    CHECK(t_run("начало список of words L[4×3:6]; L[1,1] := 2; x := L[1,1]; стоп конец*", "x", v) == E_OK && v[0] == 2);
+    CHECK(t_run("начало список of words[4×9]; ofwords[1] := 2; x := of words[1]; стоп конец*", "x", v) == E_OK && v[0] == 2);   /* only after `vector` */
+    CHECK(t_err("начало список of words L[4×3:6]; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_SYNTAX);
+    CHECK(t_err_strict("начало список of words[4×9]; стоп конец*", STAGE_SEMA) == E_OK);
+    CHECK(t_err_strict("начало замкнутая процедура П(a); we begin here начало r := a конец; П(1); стоп конец*", STAGE_SEMA) == E_OK);
     CHECK(t_run("begin proc := 4; x := proc; stop end*", "x", v) == E_OK && v[0] == 4);
     /* LS §3.6: the free text after a closed-procedure header ends at begin or начало */
     CHECK(t_run("begin closed procedure P(a); adds one to a begin r := a + 1 end; P(1); stop end*", "r", v) == E_OK && v[0] == 2);

@@ -24,6 +24,8 @@ TEST(joining) {                                        /* docs/fesm.md, "Source 
 TEST(joined_number_warning) {
     CHECK(t_err("начало x := 50 000; y := 10 001 000; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == E_OK);
     CHECK(t_err("начало x := 210 026 222; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == E_OK);
+    CHECK(t_err("начало константа k = 1010 1100; код 'a' = 0001 0010, 'b' = 01 10; x := k; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == E_OK);   /* LS §3.4: bit groups */
+    CHECK(t_err("начало константа k = 1010 1100; x := 1 2; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == W_JOINED_NUMBER && t_warn_loc().col == 38);
     CHECK(t_err("начало x := 1 2; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == W_JOINED_NUMBER && t_warn_loc().col == 13);
     CHECK(t_err("начало x := 12 34; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == W_JOINED_NUMBER);
     CHECK(t_err("начало x := 1234 567; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == W_JOINED_NUMBER);

@@ -135,6 +135,7 @@ static void lex_operator(Lexer *lx, uint32_t cp) {
    Stops in front of that run, which is then lexed normally. */
 static void skip_annotation(Lexer *lx) {
     static const char begin[] = "начало";
+    bool english = !lx->strict;
     SrcLoc from = lx->loc;
     while (lx->p < lx->end) {
         int len; uint32_t cp = peek(lx, &len);
@@ -142,7 +143,7 @@ static void skip_annotation(Lexer *lx) {
         const char *start = lx->p; SrcLoc at = lx->loc;
         scan_run(lx);
         size_t run = (size_t)(lx->p - start);
-        if ((run == sizeof begin - 1 && memcmp(start, begin, run) == 0) || (run == 5 && memcmp(start, "begin", 5) == 0)) {
+        if ((run == sizeof begin - 1 && memcmp(start, begin, run) == 0) || (english && run == 5 && memcmp(start, "begin", 5) == 0)) {
             lx->p = start; lx->loc = at;
             return;
         }
@@ -199,11 +200,14 @@ static bool is_word(const Token *t, const char *word) { return t->kind == T_NAME
 
 TokenVec join_spaced(Arena *a, Diag *d, const Token *t, size_t n) {
     TokenVec v = { 0 };
+    bool bits = false;                /* inside a constant or code declaration: bit groups, LS §3.4 */
     for (size_t i = 0, j; i < n; i = j) {
         Token tok = t[i];
         bool name = is_name_part(tok.kind), threes = tok.len <= 3;
         j = i + 1;
-        if (v.len && v.data[v.len - 1].kind == T_VECTOR && is_word(&tok, "of") && j < n && is_word(&t[j], "words")) {
+        if (tok.kind == T_CONST || tok.kind == T_CODE) bits = true;
+        else if (tok.kind == T_SEMI) bits = false;
+        if (v.len && v.data[v.len - 1].kind == T_VECTOR && !(v.data[v.len - 1].text[0] & 0x80) && is_word(&tok, "of") && j < n && is_word(&t[j], "words")) {
             VEC_PUSH(a, v, (Token){ T_WORDS_OF, "of words", 8, tok.loc });
             j++;
             continue;
@@ -220,7 +224,7 @@ TokenVec join_spaced(Arena *a, Diag *d, const Token *t, size_t n) {
             tok.text = text;
             tok.len = (uint32_t)len;
             if (name) VEC_PUSH(a, d->joins, tok.loc);
-            else if (!threes)
+            else if (!threes && !bits)
                 diag_warn(d, W_JOINED_NUMBER, tok.loc, "the digit groups '%s %s…' are read as one number, %s", t[i].text, t[i + 1].text, text);
         }
         VEC_PUSH(a, v, tok);

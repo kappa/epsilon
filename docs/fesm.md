@@ -252,16 +252,18 @@ accepted anywhere.
 - The English words of the table are reserved in every program, like the
   Russian ones. There are no English plurals, and `proc`, which PR74 prints
   once, is a name.
-- `of` and `words` are not reserved. Directly after `vector` (or `список`)
+- `of` and `words` are not reserved. Directly after the English `vector`
   the two words `of words` are the keyword phrase; anywhere else they are
-  names, so no vector can have a name beginning `of words`.
+  names. So the first vector declared after `vector` cannot have a name
+  beginning `of words`; after `список`, or after a comma, it can.
 - A file that mixes the two languages translates, with the warning
   `W_MIXED_KEYWORDS`: once per file, at the first keyword or header word in
   the other language than the file's first. Each needed file is judged on its
   own. Operators do not count.
 - The program still ends with `*` after the final `end`.
 - The free text after a closed-procedure header ends at the first `начало` or
-  `begin`.
+  `begin`, so that prose cannot contain the word `begin` on its own. Under
+  `--strict-1972` only `начало` ends it.
 - `--strict-1972` rejects an English keyword with `E_ALIAS_IN_STRICT`.
 - Messages name the Russian spelling (`expected 'начало'`).
 - Names of machines, features and libraries have one spelling: `ФЭСМ`,
@@ -323,8 +325,22 @@ slips:
 | `x := t 4;` where `t4` exists | no |
 
 `50 000`, `10 001 000` and `210 026 222 141 120` are silent; `1 2`, `12 34`
-and `1234 567` give `W_JOINED_NUMBER`. Not caught: `t 4` typed for `t + 4`
+and `1234 567` give `W_JOINED_NUMBER`. Inside a `константа` or `код`
+declaration the digits are bits (LS §3.4) and any grouping is silent:
+`константа k = 1010 1100`. "New" and "first use" for `W_JOINED_NAME` mean
+in the order of the text, so a spaced name read in a procedure body that
+is assigned further down warns. Not caught: `t 4` typed for `t + 4`
 when `t4` exists, `a b := 1`, and `A[1 234]`.
+
+Joining happens before open procedures are expanded, which has three
+consequences:
+
+- A call of an open procedure without parameters must be followed by a
+  separator: `m x := 2` is the name `mx`, not a call of `m`.
+- Two formals side by side in a body are one name: with formals `f` and `g`,
+  `f g := 7` assigns to `fg`, and neither is replaced. In a body `f 1` is the
+  name `f1`.
+- Tokens that become neighbours only through expansion are not joined.
 
 The letter `x` is a name, never `×`; the ASCII spelling of `×` is `*`.
 
