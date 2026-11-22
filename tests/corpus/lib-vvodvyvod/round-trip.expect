@@ -1,0 +1,6 @@
+source: docs/vvodvyvod.md
+args: run
+exit: 0
+stdout: 000000000000003
+stdout: 123456701234567
+stdout: 000000000000001

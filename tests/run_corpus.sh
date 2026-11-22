@@ -5,6 +5,7 @@
 #   stdout: TEXT      (any)  together, the exact stdout, one line each
 #   stderr: SUBSTRING (any)  each must occur in stderr
 #   source: REF       (any)  page or section reference; not checked
+# A file NAME.in beside the program is its standard input; without one the input is empty.
 # Usage: sh tests/run_corpus.sh BIN
 
 if [ $# -ne 1 ]; then echo "usage: $0 BIN" >&2; exit 64; fi
@@ -41,8 +42,10 @@ for eps in "$corpus"/*/*.eps; do
     [ "$nexit" -eq 1 ] || bad=${bad:-"needs exactly one 'exit: ' line"}
     if [ -n "$bad" ]; then fail "$name.expect: $bad"; continue; fi
 
+    input=/dev/null
+    [ -f "$base.in" ] && input=$base.in
     # shellcheck disable=SC2086  # args are split into words on purpose
-    "$bin" $args "$eps" > "$tmp/out" 2> "$tmp/err"
+    "$bin" $args "$eps" < "$input" > "$tmp/out" 2> "$tmp/err"
     status=$?
 
     reason=

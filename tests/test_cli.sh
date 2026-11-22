@@ -303,6 +303,16 @@ EOF
         failed=$((failed + 1))
     fi
 
+    printf 'нужно ВводВывод; начало список A[1×45]; A[1]:=1; output(A, 1); СВВ=3? да Д; стоп; Д: z:=0; y:=1/z конец*\n' > "$tmp/vv.eps"
+    "$bin" run "$tmp/vv.eps" > /dev/full 2> "$tmp/err"
+    status=$?
+    if [ "$status" = 2 ] && grep -q R_DIV_ZERO "$tmp/err"; then
+        passed=$((passed + 1))
+    else
+        echo "FAIL output-printer-fails: exit $status, want 2 and R_DIV_ZERO: $(cat "$tmp/err")"
+        failed=$((failed + 1))
+    fi
+
     # After a failed СТРОКА the line is empty: 256 digits fit, and the next СТРОКА fails too.
     cat > "$tmp/katun-empties.eps" <<'EOF'
 нужно Катунь;

@@ -1,0 +1,4 @@
+source: docs/vvodvyvod.md
+args: run --dump СВВ
+exit: 0
+stdout: СВВ=2

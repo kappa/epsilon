@@ -27,6 +27,7 @@ code), *record* (kept for history; not maintained).
 | [fesm.md](fesm.md) | The machine the translator implements, `ФЭСМ-2` (formerly `portable-45@0.1`), and the check-only historical machines: every choice made where the language leaves a gap, with failure codes and limits; machine commands and the printer; what a ФЭСМ backend must provide | implemented |
 | [strings.md](strings.md) | The `строки` extension: double-quoted strings, stored texts, where a string may stand | implemented |
 | [katun.md](katun.md) | The Катунь output library: `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, the status scalar `СВ`, limits, and what is reconstructed against what is ours. Implemented by `lib/Катунь.eps` | implemented |
+| [vvodvyvod.md](vvodvyvod.md) | The ВводВывод library: `input(p, n)` and `output(p, n)` after the authors' 1973 programs, cells as lines of 15 octal digits, the status scalar `СВВ`. Implemented by `lib/ВводВывод.eps` | implemented |
 
 ## Inside the translator
 
@@ -39,6 +40,10 @@ code), *record* (kept for history; not maintained).
 | [superpowers/plans/2026-11-11-strings-extension.md](superpowers/plans/2026-11-11-strings-extension.md) | Plan for step 3: the `строки` extension and stored texts in the IR, in three tasks. Carried out | record |
 | [superpowers/plans/2026-11-11-needed-files-katun.md](superpowers/plans/2026-11-11-needed-files-katun.md) | Plan for step 4: finding and splicing needed files, per-file rules, private `ь` names, name clashes, and `lib/Катунь.eps`, in eight tasks. Carried out | record |
 | [superpowers/plans/2026-11-11-epsilon-translator-core.md](superpowers/plans/2026-11-11-epsilon-translator-core.md) | The plan from which the present translator was built. Its file paths predate later moves | record |
+| [superpowers/specs/2026-11-21-spaces-in-names-and-numbers-design.md](superpowers/specs/2026-11-21-spaces-in-names-and-numbers-design.md) and [its plan](superpowers/plans/2026-11-21-spaces-in-names-and-numbers.md) | Design and plan for spaces inside names and numbers, ALGOL-60 style. Carried out | record |
+| [superpowers/specs/2026-11-21-english-keywords-design.md](superpowers/specs/2026-11-21-english-keywords-design.md) and [its plan](superpowers/plans/2026-11-21-english-keywords.md) | Design and plan for English keywords and header words. Carried out | record |
+| [superpowers/specs/2026-11-21-data-words-design.md](superpowers/specs/2026-11-21-data-words-design.md) and [its plan](superpowers/plans/2026-11-21-data-words.md) | Design and plan for data words on ФЭСМ and program representation as a property of a machine. Carried out | record |
+| [superpowers/specs/2026-11-21-input-design.md](superpowers/specs/2026-11-21-input-design.md) and [its plan](superpowers/plans/2026-11-21-input.md) | Design and plan for the reader command of ФЭСМ-3 and the library ВводВывод. Carried out | record |
 
 ## Libraries
 
@@ -47,6 +52,7 @@ Libraries are EPSILON source, not documents; each has its contract above.
 | File | What it is |
 |---|---|
 | [../lib/Катунь.eps](../lib/Катунь.eps) | `Катунь-1`, the output library of [katun.md](katun.md). `lib/` is the translator's default library directory |
+| [../lib/ВводВывод.eps](../lib/ВводВывод.eps) | `ВводВывод-1`, the `input` and `output` library of [vvodvyvod.md](vvodvyvod.md) |
 
 ## Elsewhere
 

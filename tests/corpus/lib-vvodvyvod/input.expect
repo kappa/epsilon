@@ -1,0 +1,6 @@
+source: docs/vvodvyvod.md
+args: run --dump x,y,СВВ
+exit: 0
+stdout: x=10
+stdout: y=30786325577728
+stdout: СВВ=0
