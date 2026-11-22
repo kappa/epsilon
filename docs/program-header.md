@@ -71,7 +71,10 @@ ends at that token, which also begins the program. Consequently:
 ## Lexical rules
 
 The header is read under the same source encoding (UTF-8, LS §3.1) and
-whitespace rules (LS §3.2) as the program. Its tokens are:
+whitespace rules (LS §3.2) as the program, with one difference: spaces
+inside names and numbers are not joined in the header (`docs/fesm.md`,
+"Spaces inside names and numbers"), so a name in the header cannot contain
+a space. Its tokens are:
 
 | Token | Example | Rule |
 |---|---|---|

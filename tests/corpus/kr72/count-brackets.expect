@@ -1,0 +1,5 @@
+source: KR72 p. 31
+args: run --dump Sлев,Sправ
+exit: 0
+stdout: Sлев=2
+stdout: Sправ=1

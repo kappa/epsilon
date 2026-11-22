@@ -1,0 +1,4 @@
+source: KR72 p. 22
+args: run --dump x
+exit: 0
+stdout: x=1

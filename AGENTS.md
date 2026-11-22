@@ -100,7 +100,7 @@ Done:
   (`ndata` cells), placed after the call temporaries and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (101 programs), docs.
+- CLI, conformance corpus (104 programs), docs.
 
 Not started:
 
@@ -121,12 +121,14 @@ Not started:
 Pipeline, one stage per file, driven by `translate()` in `src/translate.c`:
 
 ```
-lexer.c → header.c → feature.c → expand.c → parser.c → sema.c → lower.c → backend.c → vm.c
+lexer.c → header.c → feature.c → (join) → expand.c → parser.c → sema.c → lower.c → backend.c → vm.c
 tokens    Header     Config      tokens     AST        Sema     IrProgram
                      └ library.c: find and read each needed file, which is lexed and its header read in turn
 ```
 
-The header stage splits the tokens at the first `начало`. `config_resolve`
+The header stage splits the tokens at the first `начало`. `join_spaced`
+(`src/lexer.c`) then joins names and numbers written with spaces, in each
+file's program text and never in a header. `config_resolve`
 loads the needed files into `Config.needed`, and `translate()` splices their
 bodies in after the program's `начало`. Later stages see only the spliced
 program tokens, `Config.machine`, and the file of each token's `loc`.
@@ -216,6 +218,12 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
 
 ## Things that will surprise you
 
+- **Two adjacent names are one name.** `id list` is `idlist` and `50 000` is
+  50000 (`docs/fesm.md`, "Spaces inside names and numbers"). A missing
+  operator between two names is therefore not a syntax error; `W_JOINED_NAME`
+  and `W_JOINED_NUMBER` catch the likely slips. A joined token's text has no
+  spaces, so every comparison and message uses the joined form. `Diag.joins`
+  holds where such names start.
 - **Open procedures are macros.** They are substituted on tokens before the
   parser runs, so the parser, sema and IR never see them. Tokens produced by
   an expansion carry `loc.exp`, an index into `Diag.exps`, which drives the

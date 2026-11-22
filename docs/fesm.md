@@ -149,7 +149,7 @@ Ar=0
 
 LS §3.2–3.3 leave the source encoding implementation-defined. Source files are UTF-8.
 
-- Whitespace (space, tab, CR, LF) separates tokens and never occurs inside a name or number. A leading UTF-8 BOM is skipped.
+- Whitespace (space, tab, CR, LF) separates tokens. Inside a name or a number it means nothing; see [Spaces inside names and numbers](#spaces-inside-names-and-numbers). A leading UTF-8 BOM is skipped.
 - Letters: Latin `A–Z a–z`, Cyrillic U+0410–U+044F plus `Ё ё`, Greek U+0391–U+03A9 and U+03B1–U+03C9.
 - Reserved words (exact lowercase spelling): `начало конец стоп на да слово список константа код процедура замкнутая открытая слов`, plus plural declarators `слова списки константы коды`, which lex to the same token kind as their singular.
 - The header words `язык машина описание описания библиотека нужно` are not reserved: after `начало` they are ordinary names.
@@ -162,6 +162,56 @@ LS §3.2–3.3 leave the source encoding implementation-defined. Source files ar
 | Alias | `-` | `*` | `\|` | `^` | `<<` | `>>` | `@` | `<=` | `>=` | `!=` | `~` | `!~` |
 
 `*` always lexes as `T_STAR`; the parser accepts it as `×` in expressions and vector declarations unless strict.
+
+### Spaces inside names and numbers
+
+Both historical sources write `S лев`, `id list`, `50 000`. As in ALGOL 60
+(Revised Report §2.3), spaces and line breaks inside a name or a number have
+no significance. LS §3.2 leaves this to the implementation.
+
+- In the program text, from `начало` on, a name absorbs every name and number
+  written directly after it: `id list` is `idlist`, `t 4` is `t4`, `q 9 a` is
+  `q9a`.
+- Adjacent numbers are one number, their digits written together: `50 000` is
+  50000, and `001 010` keeps its leading zeros.
+- A number followed by a name stays two tokens, an error as before.
+- Quoted codes and strings are not joined.
+- **The header is exempt.** `нужно строки` is two words, and a name in the
+  header cannot contain spaces.
+- Two spellings are one name when they are equal without their spaces. A
+  machine's limit on significant characters counts the joined name: on `М220`
+  `id list` is `idlis`.
+- Messages and `--dump` show the joined name (`idlist`). `--dump "id list"`
+  finds it too. `epsilon tokens FILE` shows the tokens before joining;
+  `tokens --expanded` shows them joined.
+- Allowed under `--strict-1972`: the 1972 manual prints such names.
+
+**A name cannot contain a keyword.** In print the keywords were bold; in plain
+text they are reserved words. `код символа`, `длина слова` and `конец строки`
+are not names. A syntax error at a keyword directly after a name says so.
+
+**What joining costs.** A missing operator between two names is no longer a
+syntax error: `x := a b;` reads the name `ab`. Two warnings cover the likely
+slips:
+
+| Code | Fires when |
+|---|---|
+| `W_JOINED_NAME` | A name written with spaces comes into existence by being read: it is not declared, not a label, and its first use is not the left side of an assignment |
+| `W_JOINED_NUMBER` | The digits are not grouped in threes: a group after the first is not exactly three digits, or the first is longer than three |
+
+| Source | `W_JOINED_NAME`? |
+|---|---|
+| `con 1 : …` and `да con 1` | no: a label |
+| `список id 1 […]`, a formal, a procedure name | no: declared |
+| `t 4 := 5;`, `S лев := 0;` | no: an assignment |
+| `x := t 4;` or `x := a b;` with no such name yet | yes |
+| `x := t 4;` where `t4` exists | no |
+
+`50 000`, `10 001 000` and `210 026 222 141 120` are silent; `1 2`, `12 34`
+and `1234 567` give `W_JOINED_NUMBER`. Not caught: `t 4` typed for `t + 4`
+when `t4` exists, `a b := 1`, and `A[1 234]`.
+
+The letter `x` is a name, never `×`; the ASCII spelling of `×` is `*`.
 
 No extension syntax is accepted unless a feature selects it: no comments, no
 nested expressions, no negative literals (LS §3.6, App. A item 5; PE §3). A
