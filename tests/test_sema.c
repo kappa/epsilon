@@ -65,7 +65,7 @@ TEST(machine_command_checks) {
     CHECK(S("x:=65; (1, x, 0, r); y:=r", PO) == E_OK);
     CHECK(S("(1, 65, 0, r)", PO) == E_OK);
     CHECK(S("список A[4×9]; A[1]:=65; (1, A[1], 0, A[2])", PO) == E_OK);
-    CHECK(S("(2, 65, 0, r)", PO) == M_COMMAND && t_loc().col == 9);
+    CHECK(S("(3, 65, 0, r)", PO) == M_COMMAND && t_loc().col == 9);
     CHECK(S("(50, 2500, 0, 0)", PO) == M_COMMAND);
     CHECK(S("(1, 65, 5, r)", PO) == M_COMMAND);
     CHECK(S("(1, 65, x, r)", PO) == M_COMMAND);
@@ -161,6 +161,16 @@ TEST(data_words) {                             /* docs/fesm.md, "Data words"; KR
     CHECK(s && s->nwords == 2 && s->words[0].first && !s->words[1].first && s->words[1].value == 7);
     CHECK(s && s->words[0].value == (055ULL << 36 | 0450ULL << 24 | 04405ULL << 12 | 06057ULL));
 }
+TEST(reader_command_checks) {
+    CHECK(S("(2, 0, 0, r)", PO) == E_OK);
+    CHECK(S("(2, 1, 0, r)", PO) == M_COMMAND);
+    CHECK(S("(2, 0, 1, r)", PO) == M_COMMAND);
+    CHECK(S("(2, 0, 0, 5)", PO) == E_KIND);
+    CHECK(S("(3, 0, 0, r)", PO) == M_COMMAND);
+    CHECK(t_err("машина ФЭСМ-3; начало стоп конец*", NULL, STAGE_SEMA) == E_OK);
+    CHECK(t_err("машина ФЭСМ-2; начало стоп конец*", NULL, STAGE_SEMA) == t_err("машина ФЭСМ-1; начало стоп конец*", NULL, STAGE_SEMA));
+    CHECK(t_err("машина ФЭСМ-2; начало стоп конец*", NULL, STAGE_SEMA) != E_OK);
+}
 int main(void) {
     RUN(names);
     RUN(declared_before_use);
@@ -172,6 +182,7 @@ int main(void) {
     RUN(machine_command_checks);
     RUN(opaque_commands_unchanged);
     RUN(expanded_duplicate_cites_call);
+    RUN(reader_command_checks);
     RUN(data_words);
     RUN(joined_name_warning);
     RUN(confusable_warning);

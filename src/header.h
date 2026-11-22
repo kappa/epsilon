@@ -17,7 +17,7 @@ typedef struct { HeaderEntry *entries; size_t nentries; size_t body; } Header;
 /* all: the lexed file, ending with T_EOF. body is the index of the first
    T_BEGIN, or 0 with no entries if the file has none. Fails through diag_fail. */
 Header header_parse(Arena *, Diag *, TokenVec all, bool strict);
-/* "ФЭСМ-2" → name "ФЭСМ", version 2. false if text is not an id. loc is left zero. */
+/* "ФЭСМ-3" → name "ФЭСМ", version 2. false if text is not an id. loc is left zero. */
 bool   id_parse(Arena *, const char *text, Id *out);
 
 #endif

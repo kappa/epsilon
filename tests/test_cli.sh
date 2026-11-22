@@ -96,7 +96,7 @@ expect machine-flag          1 run --machine М220 "$sum" &&
 
 expect print-config 0 --print-config &&
     stdout_is print-config 'language: Эпсилон-1972
-machine: ФЭСМ-2 (default)
+machine: ФЭСМ-3 (default)
 extensions: (none)
 services: (none)
 libraries: (none)
@@ -104,6 +104,21 @@ backend: vm'
 
 expect old-version 1 check --machine ФЭСМ-1 "$sum" &&
     has old-version err E_FEATURE_UNKNOWN
+expect replaced-version 1 check --machine ФЭСМ-2 "$sum" &&
+    has replaced-version err E_FEATURE_UNKNOWN
+
+printf 'начало (1,63,0,r); (2,0,0,c); (1,c,0,r); (1,10,0,r); (2,0,0,e); стоп конец*\n' > "$tmp/reader.eps"
+if printf 'Q' | "$bin" run --dump e "$tmp/reader.eps" > "$tmp/out" 2> "$tmp/err"; then
+    passed=$((passed + 1)); line_is reader 1 '?Q' && line_is reader 2 'e=1114112'
+else
+    echo "FAIL reader: exit $?"; failed=$((failed + 1))
+fi
+printf 'начало (2,0,0,e); стоп конец*\n' > "$tmp/reader0.eps"
+if "$bin" run --dump e "$tmp/reader0.eps" < /dev/null > "$tmp/out" 2> "$tmp/err"; then
+    passed=$((passed + 1)); line_is reader-empty 1 'e=1114112'
+else
+    echo "FAIL reader-empty: exit $?"; failed=$((failed + 1))
+fi
 
 printf 'машина М220; начало стоп конец*\n' > "$tmp/m220.eps"
 m220=$tmp/m220.eps

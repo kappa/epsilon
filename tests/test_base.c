@@ -36,10 +36,10 @@ TEST(machines) {
     CHECK(machine_find("БЭСМ6")->word_bits == 48 && machine_find("Минск22")->word_bits == 36);
     CHECK(machine_find("pdp11") == NULL);
     CHECK(machine_find("portable-45") == NULL && machine_find("фэсм") == NULL);
-    CHECK_STR(machine_find("ФЭСМ")->id, "ФЭСМ-2");
+    CHECK_STR(machine_find("ФЭСМ")->id, "ФЭСМ-3");
     CHECK(machine_find("БЭСМ6")->version == 1 && machine_count == 4);
-    CHECK(machine_find("ФЭСМ")->version == 2 && machine_find("ФЭСМ")->commands.kind == CS_DEFINED);
-    CHECK(command_find(machine_find("ФЭСМ"), 1) && !command_find(machine_find("ФЭСМ"), 2));
+    CHECK(machine_find("ФЭСМ")->version == 3 && machine_find("ФЭСМ")->commands.kind == CS_DEFINED);
+    CHECK(command_find(machine_find("ФЭСМ"), 1) && command_find(machine_find("ФЭСМ"), 2) && !command_find(machine_find("ФЭСМ"), 3));
     CHECK(machine_find("М220")->commands.kind == CS_OPAQUE && !command_find(machine_find("М220"), 1));
     CHECK(backend_find(machine_find("ФЭСМ"), NULL) && backend_find(machine_find("ФЭСМ"), "vm"));
     CHECK(!backend_find(machine_find("М220"), NULL) && !backend_find(machine_find("ФЭСМ"), "js"));

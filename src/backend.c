@@ -18,6 +18,7 @@ static int vm_backend_run(const IrProgram *p, const RunOpts *o, FILE *out, Diag 
 
     VmOpts vo = o->vm;
     vo.out = out;
+    vo.in = stdin;
     Vm *vm = vm_new(p, vo);
     int status = 0;
     if (vm_run(vm, d) != E_OK) {
@@ -36,7 +37,7 @@ static int vm_backend_run(const IrProgram *p, const RunOpts *o, FILE *out, Diag 
 }
 
 static const Backend backends[] = {
-    { "vm", "ФЭСМ", 2, vm_backend_run },
+    { "vm", "ФЭСМ", 3, vm_backend_run },
 };
 
 const Backend *backend_find(const Machine *machine, const char *name) {

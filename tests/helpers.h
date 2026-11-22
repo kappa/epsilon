@@ -28,6 +28,9 @@ ErrCode     t_run_out(const char *src, const char *names, uint64_t *vals, char *
 ErrCode     t_warn(void);                            /* code of the last warning of the last translation, E_OK if none */
 SrcLoc      t_warn_loc(void);
 int         t_warns(void);                           /* how many warnings the last translation gave */
+/* As t_run_out, with the n_in bytes at input as the program's standard input. */
+ErrCode     t_run_io(const char *src, const char *input, size_t n_in,
+                     const char *names, uint64_t *vals, char *out, size_t n);
 SrcLoc      t_loc(void);                             /* location of the last failure */
 const char *t_msg(void);                             /* message of the last failure */
 

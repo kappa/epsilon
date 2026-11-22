@@ -22,6 +22,8 @@ struct Vm {
     uint64_t word_mask, arith_max;
     Diag *d;
     const Instr *in;       /* the executing instruction, for failure locations */
+    uint64_t in_final;     /* the reader: 0 while input lasts, else what every later read gives */
+    unsigned in_bad;       /* the reader: bytes of a broken sequence still to be reported */
 };
 
 static uint64_t low_bits(unsigned n) { return n >= 64 ? UINT64_MAX : ((uint64_t)1 << n) - 1; }
@@ -298,7 +300,7 @@ static ErrCode allocate(Vm *vm, const Instr *in) {
     return write_opd(vm, &in->dst, first);
 }
 
-/* ФЭСМ-2 (1, x, 0, r), docs/machines.md: the printer transmits at least at
+/* ФЭСМ (1, x, 0, r), docs/machines.md: the printer transmits at least at
    each line break, and its error flag, never cleared, is the result. */
 static ErrCode print_char(Vm *vm, const Instr *in) {
     uint64_t c = 0;
@@ -313,6 +315,41 @@ static ErrCode print_char(Vm *vm, const Instr *in) {
     fwrite(bytes, 1, (size_t)n, f);
     if (c == 10) fflush(f);
     return write_opd(vm, &in->dst, ferror(f) ? 1 : 0);
+}
+
+enum { IN_END = 0x110000, IN_BAD_BYTE, IN_FAILED };
+
+/* The next byte, or -1 with vm->in_final set once the input has ended or failed. */
+static int in_byte(Vm *vm) {
+    int b = vm->o.in ? getc(vm->o.in) : EOF;
+    if (b == EOF) vm->in_final = vm->o.in && ferror(vm->o.in) ? IN_FAILED : IN_END;
+    return b;
+}
+
+/* ФЭСМ (2, 0, 0, r), docs/machines.md: the next character of the input, decoded from
+   UTF-8, or IN_END, or IN_BAD_BYTE once for each byte that is not part of valid UTF-8,
+   or IN_FAILED. The printer transmits what it holds first, so that a prompt is seen. */
+static ErrCode read_char(Vm *vm, const Instr *in) {
+    if (vm->in_bad) { vm->in_bad--; return write_opd(vm, &in->dst, IN_BAD_BYTE); }
+    if (vm->in_final) return write_opd(vm, &in->dst, vm->in_final);
+    if (vm->o.out) fflush(vm->o.out);
+    int b = in_byte(vm);
+    if (b < 0) return write_opd(vm, &in->dst, vm->in_final);
+    if (b < 0x80) return write_opd(vm, &in->dst, (uint64_t)b);
+    /* Unicode Table 3-7: the range of the second byte depends on the first. */
+    int more = b >= 0xC2 && b <= 0xDF ? 1 : b >= 0xE0 && b <= 0xEF ? 2 : b >= 0xF0 && b <= 0xF4 ? 3 : 0;
+    int lo = b == 0xE0 ? 0xA0 : b == 0xF0 ? 0x90 : 0x80, hi = b == 0xED ? 0x9F : b == 0xF4 ? 0x8F : 0xBF;
+    uint32_t cp = (uint32_t)b & (more == 1 ? 0x1F : more == 2 ? 0x0F : 0x07);
+    for (int k = 0; k < more; k++, lo = 0x80, hi = 0xBF) {
+        int c = in_byte(vm);
+        if (c < lo || c > hi) {                       /* the bytes taken so far are each reported */
+            if (c >= 0) ungetc(c, vm->o.in);
+            vm->in_bad = (unsigned)k;
+            return write_opd(vm, &in->dst, IN_BAD_BYTE);
+        }
+        cp = cp << 6 | ((uint32_t)c & 0x3F);
+    }
+    return write_opd(vm, &in->dst, more ? cp : IN_BAD_BYTE);
 }
 
 static const char *arith_sign(const Vm *vm, char op) {
@@ -467,6 +504,7 @@ static int step(Vm *vm, uint32_t *pc) {
     case I_CMD:
         switch (in->aux) {
         case 1: return print_char(vm, in);
+        case 2: return read_char(vm, in);
         default: bad_ir(vm, "unknown machine command");
         }
     }

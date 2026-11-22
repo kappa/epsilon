@@ -123,6 +123,19 @@ ErrCode t_run_out(const char *src, const char *names, uint64_t *vals, char *out,
     return code;
 }
 
+ErrCode t_run_io(const char *src, const char *input, size_t n_in, const char *names, uint64_t *vals, char *out, size_t n) {
+    VmOpts o = VM_DEFAULTS;
+    if (!(o.out = tmpfile()) || !(o.in = tmpfile())) { perror("helpers: tmpfile"); abort(); }
+    fwrite(input, 1, n_in, o.in);
+    rewind(o.in);
+    ErrCode code = t_run_with(src, o, names, vals);
+    rewind(o.out);
+    if (n > 0) out[fread(out, 1, n - 1, o.out)] = '\0';
+    fclose(o.out);
+    fclose(o.in);
+    return code;
+}
+
 ErrCode t_warn(void) { return last.warnings ? last.warn_code : E_OK; }
 SrcLoc t_warn_loc(void) { return last.warn_loc; }
 int t_warns(void) { return last.warnings; }
