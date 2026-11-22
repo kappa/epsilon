@@ -12,6 +12,8 @@ typedef struct {
     uint64_t temp_base;               /* address of the first call temporary */
     size_t ntemps;
     uint64_t *text_at;                /* by string index: address of its stored text */
+    uint64_t word_base;               /* address of the first data word */
+    size_t next_word;                 /* the next of Sema.words to be met */
     struct { Instr *data; size_t len, cap; } code;
     struct { Mark *data; size_t len, cap; } marks;
     struct { Fixup *data; size_t len, cap; } fixups;
@@ -22,6 +24,9 @@ static uint64_t addr(const Symbol *s) { return 1 + (uint64_t)s->storage; }
 
 static const Symbol *sym(const Lowerer *l, const char *key) { return sema_lookup(l->s, key); }
 
+/* The cell of a value name: named storage, or the data word a label stands on. */
+static uint64_t cell_of(const Lowerer *l, const Symbol *s) { return s->kind == SY_LABEL ? l->word_base + s->data - 1 : addr(s); }
+
 static Operand imm(uint64_t v) { return (Operand){ .kind = OPD_IMM, .v = v }; }
 static Operand cell(uint64_t a) { return (Operand){ .kind = OPD_CELL, .v = a }; }
 
@@ -29,7 +34,7 @@ static IxAtom ix_atom(const Lowerer *l, const Atom *x) {
     if (x->is_num) return (IxAtom){ false, x->num };
     const Symbol *s = sym(l, x->name);
     if (s->kind == SY_CONST) return (IxAtom){ false, s->value };
-    return (IxAtom){ true, addr(s) };
+    return (IxAtom){ true, cell_of(l, s) };
 }
 
 static Index index_of(const Lowerer *l, const IndexExpr *x) {
@@ -52,7 +57,7 @@ static Operand operand(const Lowerer *l, const Primary *x) {
     if (x->kind == PR_CODE) return imm(sema_code(l->s, x->name)->set.lo);   /* simple: lo is the value */
     const Symbol *s = sym(l, x->name);
     if (s->kind == SY_CONST) return imm(s->value);
-    Operand o = cell(addr(s));
+    Operand o = cell(cell_of(l, s));
     if (x->nidx == 0) return o;
     o.ix = index_of(l, &x->idx[0]);
     if (s->kind == SY_WORD) {
@@ -169,7 +174,11 @@ static void lower_stmt(Lowerer *l, const Stmt *s) {
     case ST_EMPTY: case ST_CONST: case ST_CODE: case ST_WORD:
         break;
     case ST_MACHINE:
-        lower_command(l, s);
+        if (l->next_word < l->s->nwords && l->s->words[l->next_word].stmt == s) {
+            if (l->s->words[l->next_word++].first) push(l, (Instr){ .op = I_TRAP, .loc = s->loc, .aux = R_DATA_EXECUTED });
+        } else {
+            lower_command(l, s);
+        }
         break;
     case ST_ASSIGN:
         lower_assign(l, s);
@@ -235,14 +244,16 @@ static size_t temps_needed(const StmtVec *v) {
     return n;
 }
 
-/* Each string's stored text, in string order from cell static_cells+1: its
-   length in code points, then the code points. */
-static void lay_out_texts(Lowerer *l, IrProgram *p, const Program *prog) {
+/* The data area, from cell static_cells+1: each string's stored text in string order
+   (its length in code points, then the code points), then the data words in source order. */
+static void lay_out_data(Lowerer *l, IrProgram *p, const Program *prog) {
     size_t n = prog->strings.len;
     l->text_at = arena_alloc(l->a, (n ? n : 1) * sizeof *l->text_at);
     p->ndata = 0;
     for (size_t i = 0; i < n; i++)
         p->ndata += 1 + utf8_count(prog->strings.data[i], strlen(prog->strings.data[i]));
+    l->word_base = p->static_cells + 1 + p->ndata;
+    p->ndata += l->s->nwords;
     p->data = arena_alloc(l->a, (p->ndata ? p->ndata : 1) * sizeof *p->data);
     uint64_t *w = p->data;
     for (size_t i = 0; i < n; i++) {
@@ -253,6 +264,7 @@ static void lay_out_texts(Lowerer *l, IrProgram *p, const Program *prog) {
         for (int k; (k = utf8_decode(c, end, &cp)) > 0; c += k) *w++ = cp;
         *len = (uint64_t)(w - len - 1);
     }
+    for (size_t i = 0; i < l->s->nwords; i++) *w++ = l->s->words[i].value;
 }
 
 static bool has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_VECTOR || k == SY_WORDVECTOR; }
@@ -315,7 +327,7 @@ IrProgram *lower(Arena *a, Diag *d, const Config *c, const Program *prog, const 
     lower_storage(&l, p, pr->word_bits);
     l.ntemps = temps_needed(&prog->stmts);
     p->static_cells = s->nstorage + l.ntemps;
-    lay_out_texts(&l, p, prog);
+    lay_out_data(&l, p, prog);
     lower_stmts(&l, &prog->stmts);
     push(&l, (Instr){ .op = I_TRAP, .loc = prog->end_loc, .aux = R_FELL_OFF_END });
     resolve(&l);

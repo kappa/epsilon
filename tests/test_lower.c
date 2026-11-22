@@ -67,6 +67,13 @@ TEST(machine_command) {
     fclose(f);
     CHECK_STR(buf[1], "0001 cmd 1 @1 #0 -> @2\n");
 }
+TEST(data_words) {                                    /* docs/fesm.md, "Data words" */
+    IrProgram *p = L("на M; T:(7); (10); M: x:=T; a:=↑T; стоп");
+    CHECK(p->instrs[1].op == I_TRAP && p->instrs[1].aux == R_DATA_EXECUTED);          /* one trap for the block */
+    CHECK(p->instrs[2].op == I_MOVE && p->instrs[2].a.kind == OPD_CELL && p->instrs[2].a.v == p->static_cells + 1);
+    CHECK(p->instrs[3].op == I_ADDR && p->instrs[3].a.v == p->static_cells + 1);
+    CHECK(p->ndata == 2 && p->data[0] == 7 && p->data[1] == 8);
+}
 TEST(opaque_command_not_lowered) {
     CHECK(t_err(P("(50,2500,0,0); стоп"), "М220", STAGE_LOWER) == M_NO_BACKEND);
 }
@@ -132,6 +139,7 @@ int main(void) {
     RUN(procedures);
     RUN(codes_and_print);
     RUN(machine_command);
+    RUN(data_words);
     RUN(opaque_command_not_lowered);
     RUN(raw_command_not_lowered);
     RUN(features_from_config);

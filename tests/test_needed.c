@@ -131,6 +131,10 @@ TEST(each_file_has_its_own_spelling) {
     CHECK(t_err("нужно Смесь; начало x := 1 конец*", "ФЭСМ", STAGE_SEMA) == E_OK);
     CHECK(t_warn() == W_MIXED_KEYWORDS && t_warn_loc().file != 0 && t_warn_loc().line == 2 && t_warn_loc().col == 19);
 }
+TEST(data_words_in_a_needed_file) {
+    CHECK(t_run("нужно Табл; начало ьтабл := 1; x := Табл; ДайЛичное; y := ьтабл; стоп конец*", "x,личное,y", v) == E_OK);
+    CHECK(v[0] == 5 && v[1] == 6 && v[2] == 1);                      /* the library's ьтабл is its own data word */
+}
 int main(void) {
     t_libs(dirs, 1);
     RUN(procedures_and_order);
@@ -138,6 +142,7 @@ int main(void) {
     RUN(failures);
     RUN(spaced_names_in_a_needed_file);
     RUN(each_file_has_its_own_spelling);
+    RUN(data_words_in_a_needed_file);
     RUN(stop_in_a_needed_file);
     RUN(error_in_program_keeps_its_line);
     RUN(strings_per_file);

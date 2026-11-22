@@ -456,6 +456,8 @@ static int step(Vm *vm, uint32_t *pc) {
     case I_TRAP:
         if (in->aux == R_FELL_OFF_END)
             return fail(vm, R_FELL_OFF_END, "execution reached the end of the program without 'стоп'");
+        if (in->aux == R_DATA_EXECUTED)
+            return fail(vm, R_DATA_EXECUTED, "execution reached a data word; jump over a data block");
         return fail(vm, (ErrCode)in->aux, "trap %s", err_name((ErrCode)in->aux));
     case I_ADDR:
         if ((e = address_of(vm, &in->a, &a))) return e;
@@ -482,7 +484,7 @@ ErrCode vm_run(Vm *vm, Diag *d) {
     vm->in = p->instrs;
     vm->top = 0;
     ErrCode e = extend(vm, p->static_cells, "the program's static storage");
-    if (!e) e = extend(vm, p->ndata, "the block of stored texts");
+    if (!e) e = extend(vm, p->ndata, "the stored texts and data words");
     if (e) return e;
     for (size_t i = 0; i < p->ndata; i++) {
         vm->mem[p->static_cells + 1 + i] = p->data[i];

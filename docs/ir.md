@@ -72,7 +72,7 @@ Memory is an array of words addressed from 1. Address 0 is never valid.
 |---|---|
 | 1 … N | Named storage, one cell per scalar, word, vector head and closed-procedure formal, in textual order of first appearance (destination before right-hand side). N = `nsyms` |
 | N+1 … `static_cells` | Call temporaries, as many as the largest number of actuals in any closed call with two or more actuals |
-| `static_cells`+1 … `static_cells`+`ndata` | Stored texts, the contents of `data`, defined before the first instruction and writable |
+| `static_cells`+1 … `static_cells`+`ndata` | Stored texts, then data words: the contents of `data`, defined before the first instruction and writable |
 | `static_cells`+`ndata`+1 … | Heap. Bump-allocated by `alloc`, never freed |
 
 A vector head is an ordinary cell holding the address of the vector's first
@@ -98,10 +98,10 @@ Each cell also carries a mask of the bits that have been written; see
 | `syms`, `nsyms` | Named storage in address order: `syms[i].addr == i+1`. `name` is the name as written, cut to the machine's significant characters. `hidden` is true for a private name (beginning `ь` or `Ь`) of a needed file: `--dump` skips such entries, so it names only the main file's private names and the global ones |
 | `procs`, `nprocs` | Body range of each closed procedure, in ascending `entry` order |
 | `static_cells` | Number of static cells (named storage plus call temporaries) |
-| `data`, `ndata` | The stored texts of all strings, laid out from cell `static_cells`+1, in the order the strings occur in the program after splicing and expansion, so the texts of needed files come first. Empty without strings |
+| `data`, `ndata` | The stored texts of all strings, laid out from cell `static_cells`+1, in the order the strings occur in the program after splicing and expansion, so the texts of needed files come first; then the data words (`docs/fesm.md`, "Data words"), one cell each, in source order. Empty without strings and data words |
 | `exps`, `nexps` | Open-procedure expansion table, indexed by `loc.exp`, for "expanded from" notes on runtime failures. The VM backend currently takes these from the `Diag` instead |
 
-`epsilon ir` prints only `instrs`. Layouts, code sets, stored texts, symbols
+`epsilon ir` prints only `instrs`. Layouts, code sets, stored texts, data words, symbols
 and procedure ranges are not shown.
 
 ### Layout
@@ -272,8 +272,11 @@ Details:
   `b`, then `dst`; what the command does between reading and writing is the
   machine's. A machine's commands and their failures are in the machine's
   document, for ФЭСМ `docs/fesm.md`.
-- **`trap`.** Lowering emits exactly one, `trap R_FELL_OFF_END`, as the last
-  instruction, so that reaching `конец` without `стоп` is a failure.
+- **`trap`.** Lowering emits `trap R_FELL_OFF_END` as the last instruction,
+  so that reaching `конец` without `стоп` is a failure, and one
+  `trap R_DATA_EXECUTED` where each data block stands, so that running into
+  data is a failure. The words of a block produce no other instruction; a
+  data label as an operand is the cell `@N` of its word.
 
 Each executed instruction is one step for `--max-steps` (`R_STEP_LIMIT`).
 

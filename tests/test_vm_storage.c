@@ -72,6 +72,29 @@ TEST(strings_then_heap) {
     CHECK(t_run_with(RS("t:=\"абв\"; стоп"), o, "", v) == R_OUT_OF_MEMORY);
 }
 
+TEST(data_words) {                                              /* docs/fesm.md, "Data words" */
+    CHECK(t_run(P("на M; T:(055,0450,4405,6057); (7); M: x:=T; a:=↑T; стоп"), "x,a", v) == E_OK
+          && v[0] == (055ULL << 36 | 0450ULL << 24 | 04405ULL << 12 | 06057ULL));
+    /* a vector over a block: 9-bit elements, five to a word, from the high end (PR74 p. 426) */
+    CHECK(t_run(P("на M; T:(210026222141120); (121025034036117); M: список О[1×9]; О:=↑T; a:=О[1]; b:=О[5]; c:=О[6]; стоп"), "a,b,c", v) == E_OK
+          && v[0] == 0210 && v[1] == 0120 && v[2] == 0121);
+    /* writable, through the label and through a vector */
+    CHECK(t_run(P("на M; T:(7); M: T:=T+1; список О[1×45]; О:=↑T; О[1]:=О[1]+1; x:=T; стоп"), "x", v) == E_OK && v[0] == 9);
+    /* two blocks are consecutive cells in source order */
+    CHECK(t_run(P("на M; T:(1); M: на N; U:(2); N: a:=↑T; b:=↑U; x:=U; стоп"), "a,b,x", v) == E_OK && v[1] == v[0] + 1 && v[2] == 2);
+    /* texts first, then data words */
+    CHECK(t_run(RS("на M; T:(1); M: s:=\"аб\"; a:=↑T; стоп"), "s,a", v) == E_OK && v[1] == v[0] + 3);
+    /* a data word as a vector length and as a command's input */
+    CHECK(t_run(P("на M; T:(3); M: список A[T×45]; A[3]:=4; x:=A[3]; стоп"), "x", v) == E_OK && v[0] == 4);
+    /* executing data */
+    CHECK(t_run(P("T:(7); x:=T; стоп"), "", v) == R_DATA_EXECUTED);
+    CHECK(t_run(P("x:=T; T:(7)"), "", v) == R_DATA_EXECUTED);                       /* not R_FELL_OFF_END */
+    /* inside a closed procedure */
+    CHECK(t_run(P("замкнутая процедура П; начало на M; T:(5); M: x:=T конец; П; стоп"), "x", v) == E_OK && v[0] == 5);
+    /* the data area must fit in memory */
+    VmOpts o = VM_DEFAULTS; o.memory_words = 2;
+    CHECK(t_run_with(P("на M; T:(1); (2); (3); M: x:=T; стоп"), o, "", v) == R_OUT_OF_MEMORY);
+}
 int main(void) {
     RUN(word_syllables);
     RUN(syllable_overflow_is_not_truncation);
@@ -80,6 +103,7 @@ int main(void) {
     RUN(redeclaration_allocates_fresh);
     RUN(fictitious_header_aliases);
     RUN(word_vectors);
+    RUN(data_words);
     RUN(storage_failures);
     RUN(definedness_per_bit);
     RUN(failure_location);
