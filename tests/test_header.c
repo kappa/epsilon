@@ -175,6 +175,23 @@ TEST(error_location_counts_header_lines) {
     CHECK(t_err("описание \"а\";\nначало\n x:=; стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX && t_loc().line == 3);
 }
 
+TEST(english_header_words) {
+    CHECK(t_err("language Эпсилон-1972; machine ФЭСМ; description \"a\"; needs строки; begin x := \"я\"; stop end*", NULL, STAGE_SEMA) == E_OK && t_warn() == E_OK);
+    CHECK(t_err("descriptions \"a\", \"b\"; begin stop end*", NULL, STAGE_SEMA) == E_OK);
+    CHECK(t_err("begin language := 1; needs := 2; library := 3; stop end*", NULL, STAGE_SEMA) == E_OK);   /* unreserved in the text */
+    CHECK(t_err("machine М220; begin stop end*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_CONFLICT);
+    CHECK(t_err("need строки; begin stop end*", NULL, STAGE_SEMA) == E_HEADER_UNKNOWN);
+}
+TEST(mixed_spellings_warn) {
+    CHECK(t_err("начало x := 1; stop конец*", NULL, STAGE_SEMA) == E_OK && t_warn() == W_MIXED_KEYWORDS && t_warn_loc().col == 16);
+    CHECK(t_err("begin x := 1; стоп end*", NULL, STAGE_SEMA) == E_OK && t_warn() == W_MIXED_KEYWORDS && t_warn_loc().col == 15);
+    CHECK(t_err("машина ФЭСМ; begin stop end*", NULL, STAGE_SEMA) == E_OK && t_warn() == W_MIXED_KEYWORDS && t_warn_loc().col == 14);
+    CHECK(t_err("machine ФЭСМ; начало стоп конец*", NULL, STAGE_SEMA) == E_OK && t_warn() == W_MIXED_KEYWORDS && t_warn_loc().col == 15);
+    CHECK(t_err("начало x := 1; на m; stop; m: стоп конец*", NULL, STAGE_SEMA) == E_OK && t_warn() == W_MIXED_KEYWORDS && t_warn_loc().col == 22);
+    CHECK(t_warns() == 1);                                                                        /* once per file */
+    CHECK(t_err("begin x := 1; stop end*", NULL, STAGE_SEMA) == E_OK && t_warn() == E_OK);
+    CHECK(t_err("начало y := 3; x := y - 1; x <= 2 ? да m; m: стоп конец*", NULL, STAGE_SEMA) == E_OK && t_warn() == E_OK);   /* operators do not count */
+}
 int main(void) {
     RUN(entries);
     RUN(no_header);
@@ -187,6 +204,8 @@ int main(void) {
     RUN(unknown);
     RUN(hint);
     RUN(conflicts);
+    RUN(english_header_words);
+    RUN(mixed_spellings_warn);
     RUN(through_translate);
     RUN(strings_feature);
     RUN(no_begin_no_header);

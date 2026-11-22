@@ -8,7 +8,31 @@ static const struct { const char *text; HeaderWord word; } words[] = {
     { "язык", HE_LANGUAGE }, { "машина", HE_MACHINE },
     { "описание", HE_DESCRIPTION }, { "описания", HE_DESCRIPTION }, { "нужно", HE_NEED },
     { "библиотека", HE_LIBRARY },
+    { "language", HE_LANGUAGE }, { "machine", HE_MACHINE },
+    { "description", HE_DESCRIPTION }, { "descriptions", HE_DESCRIPTION }, { "needs", HE_NEED },
+    { "library", HE_LIBRARY },
 };
+
+static bool is_english(const Token *t) { return !(t->text[0] & 0x80); }
+
+/* A file should spell its header words and keywords in one language: warns once, at the
+   first word in the other language than the file's first. Operators do not count. */
+static void check_spellings(Diag *d, const Token *t, const HeaderEntry *es, size_t nes, size_t body) {
+    const Token *first = NULL;
+    size_t e = 0;
+    for (size_t i = 0; t[i].kind != T_EOF; i++) {
+        bool word = i < body ? e < nes && es[e].loc.line == t[i].loc.line && es[e].loc.col == t[i].loc.col
+                             : t[i].kind >= T_BEGIN && t[i].kind <= T_OPEN;
+        if (!word) continue;
+        if (i < body) e++;
+        if (!first) first = &t[i];
+        else if (is_english(&t[i]) != is_english(first)) {
+            diag_warn(d, W_MIXED_KEYWORDS, t[i].loc, "'%s' is %s, but this file began with the %s '%s'; use one language for keywords",
+                      t[i].text, is_english(&t[i]) ? "English" : "Russian", is_english(first) ? "English" : "Russian", first->text);
+            return;
+        }
+    }
+}
 
 static bool is_part(const Token *t) { return t->kind == T_NAME || t->kind == T_NUMBER; }
 static bool is_hyphen(const Token *t) { return t->kind == T_MINUS && strcmp(t->text, "-") == 0; }
@@ -111,6 +135,7 @@ Header header_parse(Arena *a, Diag *d, TokenVec all, bool strict) {
         VEC_PUSH(a, es, e);
     }
     h.entries = es.data; h.nentries = es.len;
+    check_spellings(d, t, es.data, es.len, body);
     return h;
 }
 
