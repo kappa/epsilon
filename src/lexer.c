@@ -22,6 +22,10 @@ static const struct { const char *word; TokKind kind; } keywords[] = {
     { "слов", T_WORDS_OF }, { "константа", T_CONST }, { "константы", T_CONST },
     { "код", T_CODE }, { "коды", T_CODE }, { "процедура", T_PROC },
     { "замкнутая", T_CLOSED }, { "открытая", T_OPEN },
+    /* LS Appendix E: the spellings of [PR74]. `vector of words` is folded by join_spaced. */
+    { "begin", T_BEGIN }, { "end", T_END }, { "stop", T_STOP }, { "goto", T_GOTO }, { "yes", T_YES },
+    { "word", T_WORD }, { "vector", T_VECTOR }, { "const", T_CONST }, { "code", T_CODE },
+    { "procedure", T_PROC }, { "closed", T_CLOSED }, { "open", T_OPEN },
 };
 
 /* Longest spellings first so prefix matching is maximal munch. `canonical`
@@ -127,7 +131,7 @@ static void lex_operator(Lexer *lx, uint32_t cp) {
     diag_fail(lx->d, E_BAD_CHAR, lx->loc, "character U+%04lX is not an EPSILON symbol", (unsigned long)cp);
 }
 
-/* LS §3.6: free text between a closed procedure header and its `начало`.
+/* LS §3.6: free text between a closed procedure header and its `начало` or `begin`.
    Stops in front of that run, which is then lexed normally. */
 static void skip_annotation(Lexer *lx) {
     static const char begin[] = "начало";
@@ -137,7 +141,8 @@ static void skip_annotation(Lexer *lx) {
         if (!is_letter(cp) && !is_digit(cp)) { advance(lx, cp, len); continue; }
         const char *start = lx->p; SrcLoc at = lx->loc;
         scan_run(lx);
-        if ((size_t)(lx->p - start) == sizeof begin - 1 && memcmp(start, begin, sizeof begin - 1) == 0) {
+        size_t run = (size_t)(lx->p - start);
+        if ((run == sizeof begin - 1 && memcmp(start, begin, run) == 0) || (run == 5 && memcmp(start, "begin", 5) == 0)) {
             lx->p = start; lx->loc = at;
             return;
         }
@@ -162,7 +167,10 @@ TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict, uint32_t
         if (is_letter(cp) || is_digit(cp)) {
             scan_run(&lx);
             size_t run = (size_t)(lx.p - start);
-            push(&lx, classify_run(start, run), start, run, at);
+            TokKind kind = classify_run(start, run);
+            if (strict && kind >= T_BEGIN && kind <= T_OPEN && !(*start & 0x80))
+                diag_fail(d, E_ALIAS_IN_STRICT, at, "the English keyword '%.*s' is not allowed under --strict-1972", (int)run, start);
+            push(&lx, kind, start, run, at);
         } else if (cp == '\'') {
             lex_quoted(&lx, '\'', T_QUOTED);
         } else if (cp == '"') {
@@ -187,6 +195,7 @@ TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict, uint32_t
 }
 
 static bool is_name_part(TokKind k) { return k == T_NAME || k == T_PNAME; }
+static bool is_word(const Token *t, const char *word) { return t->kind == T_NAME && strcmp(t->text, word) == 0; }
 
 TokenVec join_spaced(Arena *a, Diag *d, const Token *t, size_t n) {
     TokenVec v = { 0 };
@@ -194,6 +203,11 @@ TokenVec join_spaced(Arena *a, Diag *d, const Token *t, size_t n) {
         Token tok = t[i];
         bool name = is_name_part(tok.kind), threes = tok.len <= 3;
         j = i + 1;
+        if (v.len && v.data[v.len - 1].kind == T_VECTOR && is_word(&tok, "of") && j < n && is_word(&t[j], "words")) {
+            VEC_PUSH(a, v, (Token){ T_WORDS_OF, "of words", 8, tok.loc });
+            j++;
+            continue;
+        }
         if (name)
             while (j < n && (is_name_part(t[j].kind) || t[j].kind == T_NUMBER)) j++;
         else if (tok.kind == T_NUMBER)

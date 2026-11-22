@@ -105,6 +105,21 @@ TEST(command_reads_vector_element) {
     CHECK_STR(out, "H");
 }
 
+TEST(english_programs) {
+    CHECK(t_run("begin vector a[10*9]; i := 0; k: i := i+1; a[i] := i; i < 10 ? yes k; s := a[7]; stop end*", "s", v) == E_OK && v[0] == 7);
+    CHECK(t_run("begin word w[18:3:11]; const c = 101; code 'p' = 1010; w[2] := 5; x := w[2]; stop end*", "x", v) == E_OK && v[0] == 5);
+    CHECK(t_run("begin closed procedure P(a); begin r := a + 1 end; open procedure Q(b); begin b := 2 end; P(4); Q(y); goto m; m: stop end*", "r,y", v) == E_OK && v[0] == 5 && v[1] == 2);
+    CHECK(t_run("begin vector of words L[4*3:6]; L[2,1] := 3; x := L[2,1]; stop end*", "x", v) == E_OK && v[0] == 3);
+    CHECK(t_run("begin vector of words id list[4*3:6]; id list[1,2] := 9; x := idlist[1,2]; stop end*", "x", v) == E_OK && v[0] == 9);
+    CHECK(t_run("begin of := 1; words := 2; x := of + words; stop end*", "x", v) == E_OK && v[0] == 3);   /* not reserved */
+    CHECK(t_run("begin vector of[4*9]; of[1] := 1; x := of[1]; stop end*", "x", v) == E_OK && v[0] == 1);
+    CHECK(t_run("начало список of words L[4×3:6]; L[1,1] := 2; x := L[1,1]; стоп конец*", "x", v) == E_OK && v[0] == 2);
+    CHECK(t_run("begin proc := 4; x := proc; stop end*", "x", v) == E_OK && v[0] == 4);
+    /* LS §3.6: the free text after a closed-procedure header ends at begin or начало */
+    CHECK(t_run("begin closed procedure P(a); adds one to a begin r := a + 1 end; P(1); stop end*", "r", v) == E_OK && v[0] == 2);
+    CHECK(t_run("начало замкнутая процедура П(a); a note begin r := a + 1 конец; П(1); стоп конец*", "r", v) == E_OK && v[0] == 2);
+    CHECK(t_run("begin closed procedure P(a); прибавляет начало r := a + 1 end; P(1); stop end*", "r", v) == E_OK && v[0] == 2);
+}
 int main(void) {
     RUN(example_7_12);
     RUN(arithmetic);
@@ -121,6 +136,7 @@ int main(void) {
     RUN(run_out_with_no_room);
     RUN(printer_counts_one_step);
     RUN(command_as_jump_target);
+    RUN(english_programs);
     RUN(command_reads_vector_element);
     return t_summary();
 }

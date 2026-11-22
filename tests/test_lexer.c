@@ -49,6 +49,15 @@ TEST(nul_byte) {    /* cannot go through the C-string helpers */
     arena_free(a);
 }
 
+TEST(english_keywords) {                       /* LS Appendix E; PR74 pp. 426–434 */
+    CHECK_STR(t_kinds("begin x := 1; stop end*", false), "BEGIN NAME ASSIGN NUMBER SEMI STOP END STAR");
+    CHECK_STR(t_kinds("goto yes word vector const code procedure closed open", false),
+              "GOTO YES WORD VECTOR CONST CODE PROC CLOSED OPEN");
+    CHECK_STR(t_kinds("proc of words vectors", false), "NAME NAME NAME NAME");
+    CHECK(t_err_strict("begin x := 1; stop end*", STAGE_LEX) == E_ALIAS_IN_STRICT);
+    CHECK(t_err_strict("начало x := 1; stop конец*", STAGE_LEX) == E_ALIAS_IN_STRICT && t_loc().col == 16);
+    CHECK(t_err("начало end := 1; стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX);            /* reserved everywhere */
+}
 int main(void) {
     RUN(basic);
     RUN(names);
@@ -59,6 +68,7 @@ int main(void) {
     RUN(damaged_input);
     RUN(strings);
     RUN(strict_alias_only_after_begin);
+    RUN(english_keywords);
     RUN(nul_byte);
     return t_summary();
 }
