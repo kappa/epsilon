@@ -1,0 +1,5 @@
+source: KR72 p. 47
+args: run --dump d,K
+exit: 0
+stdout: d=6514
+stdout: K=7

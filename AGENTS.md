@@ -100,7 +100,7 @@ Done:
   (`ndata` cells), placed after the call temporaries and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (85 programs), docs.
+- CLI, conformance corpus (101 programs), docs.
 
 Not started:
 
@@ -159,7 +159,7 @@ Tests:
 | `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
 | `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, exact case, directories named `.eps`) |
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
-| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `machine-fesm` and `machine-m220` the machine-specific ones |
+| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `machine-fesm` and `machine-m220` the machine-specific ones, `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |
 
 A corpus `.expect` file:

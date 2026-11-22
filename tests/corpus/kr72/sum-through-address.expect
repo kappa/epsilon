@@ -1,0 +1,4 @@
+source: KR72 p. 30
+args: run --dump S
+exit: 0
+stdout: S=50

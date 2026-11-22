@@ -1,0 +1,5 @@
+source: KR72 pp. 28–29
+args: run --dump s,i
+exit: 0
+stdout: s=9
+stdout: i=5

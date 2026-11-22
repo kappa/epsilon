@@ -1,0 +1,6 @@
+source: KR72 p. 39
+args: run --dump x,y,i
+exit: 0
+stdout: x=8
+stdout: y=8
+stdout: i=120

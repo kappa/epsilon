@@ -56,7 +56,7 @@ file").
 | Significant name length | Whole name | |
 | Names beginning `ь` or `Ь` | Private to the file they are written in (`docs/program-header.md`, "Private names"), in the main file too. Under `--strict-1972` a value, program or code name beginning so is rejected at its declaration or first use (LS §3.5) | `E_RESERVED_NAME` |
 | A name used in two files | One name. Declaring it again, of any kind, or using another file's procedure or label as a value, is a clash, reported in the file loaded later and citing the other (`docs/program-header.md`, "Names shared between files") | `E_DUP_NAME` |
-| `список слов` | Supported. LS §4.5 leaves it to each machine, and PE §2 recommends it for the portable one | |
+| `список слов` | Supported, as on every machine here | |
 | Limits | Source ≤ 16 MiB (each needed file too); open-procedure nesting ≤ 256; closed-procedure declaration nesting ≤ 256; expanded program ≤ 4 000 000 tokens; files needing files ≤ 256 deep | `E_SOURCE_TOO_BIG` (`E_LIBRARY` for a needed file), `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE`, `E_FEATURE_DEPENDENCY` |
 
 Further facts of this implementation:
@@ -212,11 +212,17 @@ The historical machines do not enforce their source alphabets: every machine
 reads source through the source adapter above. For example `Минск22` accepts
 Cyrillic names although LS §2.1 lists uppercase Latin letters only for it.
 
-| Machine | Word / arithmetic bits | Significant name length | Subscript `i+j`, `i−j` | Closed-procedure formals | `список слов` | Raw machine commands |
-|---|---|---|---|---|---|---|
-| `М220-1` | 45 / 36 | first 5 code points | rejected, `M_INDEX_FORM` | must be new names, `M_FORMAL` | rejected, `M_WORD_VECTOR` | accepted; their labels may be used as data |
-| `БЭСМ6-1` | 48 / 40 | first 6 code points | allowed | any kind | rejected, `M_WORD_VECTOR` | accepted; their labels may be used as data |
-| `Минск22-1` | 36 / 36 | first 6 code points | allowed | any kind | allowed | accepted; their labels may be used as data |
+| Machine | Word / arithmetic bits | Significant name length | Closed-procedure formals | Raw machine commands |
+|---|---|---|---|---|
+| `М220-1` | 45 / 36 | first 5 code points | must be new names, `M_FORMAL` | accepted; their labels may be used as data |
+| `БЭСМ6-1` | 48 / 40 | first 6 code points | any kind | accepted; their labels may be used as data |
+| `Минск22-1` | 36 / 36 | first 6 code points | any kind | accepted; their labels may be used as data |
+
+These rules describe each machine's EPSILON translator of the time, not its
+hardware. Vectors of words and subscript sums are allowed on every machine.
+The 1972 manual lacks vectors of words on the M-220 and BESM-6 and subscript
+sums on the M-220 (KR72 p. 13); those translators had not implemented them
+yet, and the authors' own M-220 programs in [PR74] use both.
 
 Using any other label as data is `M_LABEL_AS_DATA` on every machine.
 

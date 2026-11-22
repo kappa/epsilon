@@ -39,7 +39,8 @@ Every other document says "LS" and "PE" and means these files.
 | Names beginning `ь` are reserved; user source must not create them (LS §3.5) | Private to the file they are written in. `--strict-1972` keeps the LS rule | [program-header.md](program-header.md) |
 | Катунь is a historical preprocessing and output-formatting system, to be kept apart from modern I/O (PE §5.5) | `Катунь-1` is our reconstruction of its output procedures as a library in EPSILON. It prints and does nothing else | [katun.md](katun.md) |
 | No string literals (LS §3) | The extension `строки` | [strings.md](strings.md) |
-| Corpus groups (PE §7) | The same layout under our names: `machine-fesm` and `machine-m220` for PE's `profile-…` groups, and our own groups `header`, `ext-strings`, `lib-katun` | `tests/corpus/` |
+| Corpus groups (PE §7) | The same layout under our names: `machine-fesm` and `machine-m220` for PE's `profile-…` groups, and our own groups `header`, `ext-strings`, `lib-katun`, `kr72` (examples from the 1972 manual) | `tests/corpus/` |
+| A vector of words is a facility each machine supports or rejects (LS §4.5); the M-220 restricts subscripts to one name or number | Every machine accepts vectors of words and subscript sums. The historical limits were what a translator had not implemented yet, not properties of the machine | [machines.md](machines.md), [fesm.md](fesm.md) |
 | LS body text says "list", "list header", "list of words" for `список` and "field" for `слог` | **Vector**, **vector head**, **vector of words**, **syllable**, as LS Appendix D gives them, after the authors' own English in [PR74]. The positions of a machine command stay *fields* | everywhere |
 
 Historical `input` and `output` (LS §8, PE §5.1) are not provided. Nothing
@@ -64,7 +65,8 @@ The versions add [PR74] as a source. No behaviour of the translator changed.
 - **Vector of words** (`список слов`) is now an optional facility of the core
   language that each machine supports or rejects (LS §4.5), not a Minsk-22
   peculiarity. The machines already behaved so: `ФЭСМ` and `Минск22` accept
-  it, `М220` and `БЭСМ6` reject it with `M_WORD_VECTOR`.
+  it, `М220` and `БЭСМ6` rejected it. Since then every machine accepts it;
+  see the table above.
 - **Vocabulary.** LS Appendix D gives the authors' English for the Russian
   terms. Our documents, messages and identifiers now follow it: *vector*,
   *vector head* and *vector of words* for `список`, *syllable* for `слог`,
@@ -74,6 +76,7 @@ The versions add [PR74] as a source. No behaviour of the translator changed.
   `E_FIELD_INDEX`, `R_FIELD_INDEX` and `R_FIELD_OVERFLOW` became
   `M_WORD_VECTOR`, `E_SYLLABLE_INDEX`, `R_SYLLABLE_INDEX` and
   `R_WIDTH_OVERFLOW` (the last also fires for a vector element).
+  `M_WORD_VECTOR` and `M_INDEX_FORM` were removed later with their rules.
 - **Profile → machine in the code too.** `src/profile.[ch]` is
   `src/machine.[ch]`, the type is `Machine`, the codes `P_…` are `M_…`
   (`P_MACHINE_COMMAND` is `M_COMMAND`) and their class prints as `machine

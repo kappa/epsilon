@@ -1,0 +1,5 @@
+source: KR72 p. 24
+args: run --dump x,y
+exit: 0
+stdout: x=218923008
+stdout: y=107458887680

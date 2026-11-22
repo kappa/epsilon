@@ -1,0 +1,3 @@
+source: PR74; docs/fesm.md
+args: check --machine М220
+exit: 0

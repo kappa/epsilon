@@ -47,12 +47,18 @@ for ФЭСМ.
 
 ### Rules
 
-| | Word bits | Arithmetic bits | Significant characters | Subscript sums | Formals of any kind | Vectors of words |
-|---|---|---|---|---|---|---|
-| `ФЭСМ` | 45 | 36 | whole name | yes | yes | yes |
-| `М220` | 45 | 36 | 5 | no | no | no |
-| `БЭСМ6` | 48 | 40 | 6 | yes | yes | no |
-| `Минск22` | 36 | 36 | 6 | yes | yes | yes |
+| | Word bits | Arithmetic bits | Significant characters | Formals of any kind |
+|---|---|---|---|---|
+| `ФЭСМ` | 45 | 36 | whole name | yes |
+| `М220` | 45 | 36 | 5 | no |
+| `БЭСМ6` | 48 | 40 | 6 | yes |
+| `Минск22` | 36 | 36 | 6 | yes |
+
+The rules of a historical machine describe the EPSILON translator that
+existed for it, not the hardware. They are kept for history and follow the
+best evidence we have; they change in place, with no new version. What a
+translator of the time merely had not implemented yet (vectors of words on
+the M-220 and BESM-6, subscript sums on the M-220) is not kept as a rule.
 
 ### Command set
 

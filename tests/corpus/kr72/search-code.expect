@@ -1,0 +1,4 @@
+source: KR72 pp. 39–40
+args: run --dump n
+exit: 0
+stdout: n=4

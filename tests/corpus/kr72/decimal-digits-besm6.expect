@@ -1,0 +1,3 @@
+source: KR72 p. 25
+args: check --machine БЭСМ6
+exit: 0

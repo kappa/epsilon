@@ -1,0 +1,6 @@
+source: KR72 p. 29
+args: run --dump s,a,K
+exit: 0
+stdout: s=11
+stdout: a=2
+stdout: K=6

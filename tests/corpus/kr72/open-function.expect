@@ -1,0 +1,6 @@
+source: KR72 pp. 33–34
+args: run --dump S,z,y
+exit: 0
+stdout: S=4
+stdout: z=7
+stdout: y=3

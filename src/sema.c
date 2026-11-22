@@ -210,8 +210,6 @@ static void check_ref(Checker *c, const Primary *x, bool dest) {
     int syl = s->kind == SY_WORD ? 0 : s->kind == SY_WORDVECTOR ? 1 : -1;
     for (int i = 0; i < x->nidx; i++) {
         const IndexExpr *ix = &x->idx[i];
-        if (ix->op != T_EOF && !c->p->index_sum)
-            diag_fail(c->d, M_INDEX_FORM, ix->a.loc, "this machine allows only a single number or name as a subscript");
         uint64_t v;
         bool known = check_atom(c, &ix->a, true, &v);
         if (ix->op != T_EOF) check_atom(c, &ix->b, true, &(uint64_t){0});
@@ -352,9 +350,6 @@ static void check_stmt(Checker *c, const Stmt *s) {
         check_widths(c, s, declare(c, s->name, s->name_loc, SY_WORD, false), true);
         break;
     case ST_WORDVECTOR:
-        if (!c->p->word_vectors)
-            diag_fail(c->d, M_WORD_VECTOR, s->loc, "'список слов' is not available on this machine");
-        /* fall through */
     case ST_VECTOR:
         sym = declare(c, s->name, s->name_loc, s->kind == ST_VECTOR ? SY_VECTOR : SY_WORDVECTOR, false);
         check_atom(c, &s->length, false, &v);

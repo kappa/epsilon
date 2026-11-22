@@ -1,0 +1,4 @@
+source: KR72 p. 40
+args: run --dump n
+exit: 0
+stdout: n=6
