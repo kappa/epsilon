@@ -127,6 +127,11 @@ TEST(closed_nesting_limit) {
     free(ok); free(deep);
 }
 
+TEST(keyword_inside_a_name) {
+    CHECK(t_err("начало длина слова := 5; стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX && strstr(t_msg(), "a name cannot contain the keyword 'слова'"));
+    CHECK(t_err("начало x := ; стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX && !strstr(t_msg(), "a name cannot contain"));
+    CHECK(t_err("начало x := 1 стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX && !strstr(t_msg(), "a name cannot contain"));
+}
 int main(void) {
     RUN(example_7_12);
     RUN(constants);
@@ -137,6 +142,7 @@ int main(void) {
     RUN(opaque_command);
     RUN(rejected_syntax);
     RUN(closed_formals_are_value_names);
+    RUN(keyword_inside_a_name);
     RUN(star_alias);
     RUN(closed_nesting_limit);
     RUN(strings);

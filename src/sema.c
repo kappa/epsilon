@@ -154,7 +154,10 @@ static Symbol *declare(Checker *c, const char *key, SrcLoc loc, SymKind kind, bo
     return add_sym(c, key, kind, loc, NULL);
 }
 
-static Symbol *new_scalar(Checker *c, const char *key, SrcLoc loc) {
+/* read: the scalar comes into existence by being read, not assigned or declared. */
+static Symbol *new_scalar(Checker *c, const char *key, SrcLoc loc, bool read) {
+    if (read && diag_joined(c->d, loc))
+        diag_warn(c->d, W_JOINED_NAME, loc, "'%s' was written with spaces and is a new name; is an operator missing?", key);
     const char *skel = skeleton(c->a, key);
     size_t i = map_get(&c->t->skeletons, skel);
     if (i) diag_warn(c->d, W_CONFUSABLE, loc, "new scalar '%s' looks like the existing name '%s'",
@@ -163,10 +166,10 @@ static Symbol *new_scalar(Checker *c, const char *key, SrcLoc loc) {
 }
 
 /* A name used as a value: created as a scalar if unknown. */
-static Symbol *value_name(Checker *c, const char *key, SrcLoc loc) {
+static Symbol *value_name(Checker *c, const char *key, SrcLoc loc, bool dest) {
     check_name(c, key, loc, false);
     Symbol *s = find(c, key);
-    if (!s) return new_scalar(c, key, loc);
+    if (!s) return new_scalar(c, key, loc, !dest);
     bool opaque = c->p->commands.kind == CS_OPAQUE;
     bool label_as_data = s->kind == SY_LABEL && !(opaque && s->decl->kind == ST_MACHINE);
     if (label_as_data || s->kind == SY_CLOSED || s->kind == SY_OPEN) clash(c, key, loc, SY_SCALAR, s);
@@ -188,7 +191,7 @@ static bool atom_kind_ok(const Symbol *s, bool subscript) {
 /* A subscript or vector-length atom. Returns true with *v set if its value is static. */
 static bool check_atom(Checker *c, const Atom *x, bool subscript, uint64_t *v) {
     if (x->is_num) { *v = x->num; return true; }
-    Symbol *s = value_name(c, x->name, x->loc);
+    Symbol *s = value_name(c, x->name, x->loc, false);
     if (!atom_kind_ok(s, subscript))
         diag_fail(c->d, E_KIND, x->loc, "%s '%s' cannot be a %s", kind_word(s->kind), x->name,
                   subscript ? "subscript" : "vector length");
@@ -199,7 +202,7 @@ static bool check_atom(Checker *c, const Atom *x, bool subscript, uint64_t *v) {
 static unsigned max_subscripts(SymKind k) { return k == SY_WORDVECTOR ? 2 : k == SY_WORD || k == SY_VECTOR ? 1 : 0; }
 
 static void check_ref(Checker *c, const Primary *x, bool dest) {
-    Symbol *s = value_name(c, x->name, x->loc);
+    Symbol *s = value_name(c, x->name, x->loc, dest);
     if (dest && s->kind == SY_CONST) diag_fail(c->d, E_KIND, x->loc, "constant '%s' cannot be assigned", x->name);
     unsigned most = max_subscripts(s->kind);
     if ((unsigned)x->nidx > most) {
@@ -281,7 +284,7 @@ static void check_formals(Checker *c, const Stmt *s) {
             if (strcmp(s->formals[j].name, f->name) == 0)
                 diag_fail(c->d, E_DUP_NAME, f->loc, "formal '%s' is repeated", f->name);
         Symbol *old = find(c, f->name);
-        if (!old) { new_scalar(c, f->name, f->loc); continue; }
+        if (!old) { new_scalar(c, f->name, f->loc, false); continue; }
         if (!c->p->formal_any_kind || !has_storage(old->kind)) clash(c, f->name, f->loc, SY_SCALAR, old);
         if (!c->p->formal_any_kind)
             diag_fail(c->d, M_FORMAL, f->loc, "formal '%s' must be a new name on this machine; it is a %s",

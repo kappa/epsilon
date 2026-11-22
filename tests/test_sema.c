@@ -83,6 +83,18 @@ TEST(expanded_duplicate_cites_call) {
     CHECK(t_err("начало открытая процедура ц; начало М: x:=1 конец;\nц;\nц; стоп конец*", PO, STAGE_SEMA) == E_DUP_NAME);
     CHECK(strstr(t_msg(), "by the expansion of 'ц' called at 2:1") != NULL);
 }
+TEST(joined_name_warning) {                    /* a name written with spaces that appears by being read */
+    CHECK(S("x := t 4; стоп", PO) == E_OK && t_warn() == W_JOINED_NAME && t_warn_loc().col == 13);
+    CHECK(S("a := 1; b := 2; x := a b; стоп", PO) == E_OK && t_warn() == W_JOINED_NAME);
+    CHECK(S("список A[4×9]; A[i 1] := 5; стоп", PO) == E_OK && t_warn() == W_JOINED_NAME);    /* a subscript is read */
+    CHECK(S("t 4 := 5; x := t 4; стоп", PO) == E_OK && t_warn() == E_OK);
+    CHECK(S("S лев := 0; S лев := S лев + 1; стоп", PO) == E_OK && t_warn() == E_OK);
+    CHECK(S("на con 1; con 1: стоп", PO) == E_OK && t_warn() == E_OK);
+    CHECK(S("список id 1[4×9]; id 1[1] := 2; стоп", PO) == E_OK && t_warn() == E_OK);
+    CHECK(S("замкнутая процедура П(a b); начало x := a b конец; П(1); стоп", PO) == E_OK && t_warn() == E_OK);
+    CHECK(S("t4 := 1; x := t 4; стоп", PO) == E_OK && t_warn() == E_OK);
+    CHECK(S("x := t4; стоп", PO) == E_OK && t_warn() == E_OK);                                  /* written without spaces */
+}
 TEST(confusable_warning) {
     Arena *a = arena_new(); Diag d = {0}; Translation t;
     const char *src = "начало список А[4×9]; A:=1 конец*";      /* Cyrillic А, then Latin A */
@@ -132,6 +144,7 @@ int main(void) {
     RUN(machine_command_checks);
     RUN(opaque_commands_unchanged);
     RUN(expanded_duplicate_cites_call);
+    RUN(joined_name_warning);
     RUN(confusable_warning);
     RUN(storage_order);
     RUN(command_storage_order);

@@ -116,6 +116,14 @@ void diag_warn(Diag *d, ErrCode code, SrcLoc loc, const char *fmt, ...) {
     print_record(d, d->warn_out, code, loc, msg);
 }
 
+bool diag_joined(const Diag *d, SrcLoc loc) {
+    for (size_t i = 0; i < d->joins.len; i++) {
+        const SrcLoc *j = &d->joins.data[i];
+        if (j->line == loc.line && j->col == loc.col && j->file == loc.file) return true;
+    }
+    return false;
+}
+
 void diag_print(const Diag *d, FILE *out) {
     if (d->code == E_OK) return;
     print_record(d, out, d->code, d->loc, d->msg);

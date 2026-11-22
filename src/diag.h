@@ -56,6 +56,7 @@ const char *err_name(ErrCode);                               /* "E_DUP_NAME" */
 _Noreturn void diag_fail(Diag *, ErrCode, SrcLoc, const char *fmt, ...);  /* records, then longjmp(jb, 1) */
 void diag_set (Diag *, ErrCode, SrcLoc, const char *fmt, ...);            /* records without jumping (VM) */
 void diag_warn(Diag *, ErrCode, SrcLoc, const char *fmt, ...);
+bool diag_joined(const Diag *, SrcLoc);                      /* a name written with spaces starts there; exp is ignored */
 void diag_print(const Diag *, FILE *);                       /* the recorded failure, in the Global Constraints format */
 
 #endif

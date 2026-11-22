@@ -33,6 +33,9 @@ static _Noreturn void syntax(Parser *p, const char *expected) {
     Token *t = cur(p);
     if (t->kind == T_EOF) diag_fail(p->d, E_SYNTAX, t->loc, "expected %s, found end of file", expected);
     if (t->kind == T_STRING) diag_fail(p->d, E_SYNTAX, t->loc, "expected %s, found \"%s\"", expected, t->text);
+    if (t->kind >= T_BEGIN && t->kind <= T_OPEN && p->i > 0 && p->toks.data[p->i - 1].kind == T_NAME)
+        diag_fail(p->d, E_SYNTAX, t->loc, "expected %s, found '%s'; if it was meant as part of the name '%s', a name cannot contain the keyword '%s'",
+                  expected, t->text, p->toks.data[p->i - 1].text, t->text);
     diag_fail(p->d, E_SYNTAX, t->loc, "expected %s, found '%s'", expected, t->text);
 }
 
