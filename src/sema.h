@@ -18,7 +18,7 @@ typedef struct {
     uint64_t value;                      /* SY_CONST */
     unsigned nwidths, widths[48];        /* WORD, WORDVECTOR syllables; VECTOR: widths[0] */
     const Stmt *decl;                    /* SY_CLOSED: its ST_PROC; SY_LABEL: the labelled statement */
-    bool as_data;                        /* SY_LABEL: read, assigned or under ↑ somewhere in the program */
+    bool as_data, jumped;                /* SY_LABEL: read, assigned or under ↑ somewhere in the program; a jump target somewhere */
     uint32_t data;                       /* SY_LABEL: 1 + its index in Sema.words; 0 if it labels no data word */
 } Symbol;
 typedef struct { const Stmt *stmt; uint64_t value; bool first; } DataWord;   /* first: begins a data block */

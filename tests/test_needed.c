@@ -28,6 +28,12 @@ TEST(spaced_names_in_a_needed_file) {
     CHECK(t_run("нужно Проб; начало ь сч:=1; дайсчёт; мой:=ьсч; стоп конец*", "счёт,мой", v) == E_OK);
     CHECK(v[0] == 7 && v[1] == 1);                                   /* ь сч is private in each file */
 }
+TEST(data_labels_between_files) {
+    /* a library's command label used as data by the program: the program's error */
+    CHECK(t_err("нужно Ком;\nначало Ком := 1; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME && t_loc().file == 0 && t_loc().line == 2);
+    /* a library's scalar and the program's data label of the same name do not merge */
+    CHECK(t_err("нужно Общая;\nначало на S; Общ: (5); S: x := Общ; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME && t_loc().file == 0 && t_loc().line == 2);
+}
 TEST(stop_in_a_needed_file) {
     CHECK(t_run("нужно Стоп; начало после:=1; стоп конец*", "было,после", v) == E_OK);
     CHECK(v[0] == 1 && v[1] == UINT64_MAX);
@@ -143,6 +149,7 @@ int main(void) {
     RUN(spaced_names_in_a_needed_file);
     RUN(each_file_has_its_own_spelling);
     RUN(data_words_in_a_needed_file);
+    RUN(data_labels_between_files);
     RUN(stop_in_a_needed_file);
     RUN(error_in_program_keeps_its_line);
     RUN(strings_per_file);

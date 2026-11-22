@@ -522,7 +522,7 @@ ErrCode vm_run(Vm *vm, Diag *d) {
     vm->in = p->instrs;
     vm->top = 0;
     ErrCode e = extend(vm, p->static_cells, "the program's static storage");
-    if (!e) e = extend(vm, p->ndata, "the stored texts and data words");
+    if (!e) e = extend(vm, p->ndata, "the data area (stored texts and data words)");
     if (e) return e;
     for (size_t i = 0; i < p->ndata; i++) {
         vm->mem[p->static_cells + 1 + i] = p->data[i];

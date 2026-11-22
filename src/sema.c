@@ -173,10 +173,14 @@ static Symbol *value_name(Checker *c, const char *key, SrcLoc loc, bool dest) {
     if (!s) return new_scalar(c, key, loc, !dest);
     bool opaque = c->p->commands.kind == CS_OPAQUE;
     bool label_as_data = s->kind == SY_LABEL && !(opaque && s->decl->kind == ST_MACHINE) && !s->data;
-    if (label_as_data || s->kind == SY_CLOSED || s->kind == SY_OPEN) clash(c, key, loc, SY_SCALAR, s);
+    /* A data label belongs to its file and the files loaded after it. */
+    bool foreign = s->kind == SY_LABEL && s->data && load_rank(c, loc.file) < load_rank(c, s->loc.file);
+    if (label_as_data || foreign || s->kind == SY_CLOSED || s->kind == SY_OPEN) clash(c, key, loc, SY_SCALAR, s);
     if (label_as_data)
         diag_fail(c->d, M_LABEL_AS_DATA, loc, "label '%s' is used as data; %s", key,
-                  opaque ? "only labels of machine commands may be" : "this machine allows no label as data");
+                  opaque ? "only labels of machine commands may be"
+                  : s->jumped ? "it is a jump target, and on this machine a word is either data or a command"
+                  : "on this machine only a label on a parenthesised word may be");
     if (s->kind == SY_CLOSED || s->kind == SY_OPEN)
         diag_fail(c->d, E_KIND, loc, "%s '%s' is used as a value", kind_word(s->kind), key);
     return s;
@@ -329,8 +333,9 @@ static uint64_t data_word(Checker *c, const Stmt *s) {
     bool shape = (n == 1 || n == 7);
     for (size_t i = 0; shape && i < n; i++) shape = t[i].kind == (i % 2 ? T_COMMA : T_NUMBER);
     if (!shape)
-        diag_fail(c->d, E_SYNTAX, s->loc, "this word is data, because a label of its block is used as data; "
-                  "a data word is '(n)' or '(op, a1, a2, a3)' with octal numbers only");
+        diag_fail(c->d, E_SYNTAX, s->loc, "this word is data: it belongs to a block whose label is used as data. "
+                  "A data word is '(n)' or '(op, a1, a2, a3)' with octal numbers only; "
+                  "a command after a table needs another statement between them");
     uint64_t word = 0;
     for (size_t f = 0; f < fields; f++) {
         const Token *num = &t[2 * f];
@@ -408,7 +413,8 @@ static void check_stmt(Checker *c, const Stmt *s) {
         if (c->next_word < c->words.len && c->words.data[c->next_word].stmt == s)
             c->words.data[c->next_word++].value = data_word(c, s);
         else if (c->p->commands.kind == CS_DEFINED && !s->nargs)
-            diag_fail(c->d, M_COMMAND, s->loc, "'(%s)' is not a command of machine %s, and no label makes it a data word", s->raw.data[0].text, c->p->id);
+            diag_fail(c->d, M_COMMAND, s->loc, "'(%s)' is not a command of machine %s, and %s", s->raw.data[0].text, c->p->id,
+                      s->label ? "its label is a jump target or is never used as data, so it is not a data word" : "no label makes it a data word");
         else if (c->p->commands.kind == CS_DEFINED) check_command(c, s);
         else if (c->p->commands.kind != CS_OPAQUE)
             diag_fail(c->d, M_COMMAND, s->loc, "raw machine commands are not available on this machine");
@@ -446,6 +452,11 @@ static void mark_primary(Checker *c, const Primary *x) {
     }
 }
 
+static void mark_jump(Checker *c, const Stmt *s) {
+    Symbol *t = find(c, s->name);
+    if (t && t->kind == SY_LABEL) t->jumped = true;
+}
+
 static void mark_uses(Checker *c, const StmtVec *v) {
     for (size_t i = 0; i < v->len; i++) {
         const Stmt *s = &v->data[i];
@@ -455,7 +466,8 @@ static void mark_uses(Checker *c, const StmtVec *v) {
             mark_primary(c, &s->expr.a);
             if (s->expr.kind == EX_BIN) mark_primary(c, &s->expr.b);
             break;
-        case ST_COND: mark_primary(c, &s->lhs); mark_primary(c, &s->rhs); break;
+        case ST_GOTO: mark_jump(c, s); break;
+        case ST_COND: mark_jump(c, s); mark_primary(c, &s->lhs); mark_primary(c, &s->rhs); break;
         case ST_VECTOR: case ST_WORDVECTOR: mark_atom(c, &s->length); break;
         case ST_CALL: case ST_MACHINE:
             for (size_t k = 0; k < s->nargs; k++) mark_primary(c, &s->args[k]);
@@ -475,7 +487,7 @@ static void find_blocks(Checker *c, const StmtVec *v) {
         if (s->kind == ST_PROC) find_blocks(c, &s->body);
         if (s->kind != ST_MACHINE) { in_block = false; continue; }
         Symbol *label = s->label ? find(c, s->label) : NULL;
-        bool first = !in_block && label && label->as_data;
+        bool first = !in_block && label && label->as_data && !label->jumped;   /* a jump target is a command */
         if (!in_block && !first) continue;
         in_block = true;
         VEC_PUSH(c->a, c->words, (DataWord){ s, 0, first });

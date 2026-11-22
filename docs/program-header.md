@@ -397,7 +397,8 @@ a program. Using another file's name as what it is is the point: a program
 calls a library's procedure, reads and assigns its scalars.
 
 Any other use is a clash: declaring the name again, of whatever kind; making
-it a label; using another file's procedure or label as a value; naming as a
+it a label; using another file's procedure or label as a value (except a
+data label of a file loaded earlier, `docs/fesm.md`, "Data words"); naming as a
 closed procedure's formal another file's label or procedure (on `М220`,
 any of its names). A clash between two files is `E_DUP_NAME`, reported in
 the file loaded later. The message cites the position in the other file, or

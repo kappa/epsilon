@@ -184,10 +184,13 @@ both. Which it is follows from how its label is used.
 
 - A label is *used as data* when it stands where a value name can: read,
   assigned, or under `↑`.
+- A label that is a jump target anywhere in the program stands on a command.
+  Using it as data as well is `M_LABEL_AS_DATA`, reported at that use.
 - A **data block** begins at a parenthesised statement whose label is used as
-  data and runs through the parenthesised statements directly after it,
+  data and is not a jump target, and runs through the parenthesised statements directly after it,
   labelled or not. It ends at the first statement of any other kind. A
-  command written directly after a table is therefore part of the table.
+  command written directly after a table is therefore part of the table;
+  put another statement between them, an empty one will do (`;;`).
 - Every word of a block is data. Every other parenthesised statement is a
   command.
 - A jump to a label inside a block is `M_LABEL_AS_DATA`: the case of a word
@@ -219,7 +222,13 @@ nothing, so `(210 026 222 141 120)` is one word.
 - Reaching a data block during execution is `R_DATA_EXECUTED`. A program
   jumps over its tables.
 - `--dump` does not accept a data label.
-- In a needed file the rules are the same, private `ь` labels included.
+- In a needed file the rules are the same, private `ь` labels included. A
+  public data label can be used by the file it is in and by the files loaded
+  after it; a file loaded earlier that uses the same name as a value clashes
+  with it (`E_DUP_NAME`, `docs/program-header.md`, "Names shared between
+  files").
+- A table whose label nothing reads is not data: its words are taken for
+  commands and rejected (`M_COMMAND`).
 
 ## Source adapter
 
