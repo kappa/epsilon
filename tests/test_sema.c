@@ -72,7 +72,8 @@ TEST(machine_command_checks) {
     CHECK(S("(1, 65, 0, 0)", PO) == E_KIND);
     CHECK(S("константа N=101; (1, 65, 0, N)", PO) == E_KIND);
     CHECK(S("замкнутая процедура П; начало конец; (1, П, 0, r)", PO) == E_KIND);
-    CHECK(S("М: (1, 65, 0, r); y:=М", PO) == M_LABEL_AS_DATA);
+    CHECK(S("М: (1, 65, 0, r); y:=М", PO) == E_SYNTAX);                        /* used as data, so a data word: no names in it */
+    CHECK(S("М: (1, 65, 0, r); y:=М; на М", PO) == E_SYNTAX);
     CHECK(S("М: (1, 65, 0, r); на М", PO) == E_OK);
 }
 TEST(opaque_commands_unchanged) {
@@ -133,6 +134,33 @@ TEST(command_storage_order) {
     arena_free(a);
 }
 
+TEST(data_words) {                             /* docs/fesm.md, "Data words"; KR72 pp. 56–61, PR74 p. 426 */
+    CHECK(S("на M; T:(7); (10); M: x:=T", PO) == E_OK);
+    CHECK(S("на M; T:(055,0450,4405,6057); M: x:=↑T", PO) == E_OK);
+    CHECK(S("на M; T:(7); M: T:=5", PO) == E_OK);                              /* assigned */
+    CHECK(S("на M; T:(210 026 222 141 120); M: x:=T", PO) == E_OK && t_warn() == E_OK);
+    CHECK(S("на M; T:(7); U:(10); M: x:=U", PO) == M_COMMAND && t_loc().col == 16);   /* T stands before the block: a command */
+    CHECK(S("на M; T:(7); U:(10); M: x:=T; на U", PO) == M_LABEL_AS_DATA);     /* a jump into a block */
+    CHECK(S("T: x:=1; y:=T", PO) == M_LABEL_AS_DATA);                          /* not a parenthesised word */
+    CHECK(S("на M; T:(8); M: x:=T", PO) == E_SYNTAX);                          /* not octal */
+    CHECK(S("на M; T:(1000000000000000); M: x:=T", PO) == E_NUM_RANGE);        /* 46 bits */
+    CHECK(S("на M; T:(1000,0,0,0); M: x:=T", PO) == E_NUM_RANGE);              /* op over 9 bits */
+    CHECK(S("на M; T:(1,10000,0,0); M: x:=T", PO) == E_NUM_RANGE);             /* a1 over 12 bits */
+    CHECK(S("на M; T:(1,x,0,0); M: y:=T", PO) == E_SYNTAX);                    /* a name in a data word */
+    CHECK(S("на M; T:(7); M: x:=T[1]", PO) == E_KIND);                         /* no subscript */
+    CHECK(S("(7)", PO) == M_COMMAND);                                          /* one field, not data */
+    CHECK(S("на M; T:(1,65,0,0); M: x:=T", PO) == E_OK);                       /* looks like the printer; is data */
+    CHECK(S("на M; T:(7); M: x:=1; (1,T,0,r)", PO) == E_OK);                   /* read as a command's input */
+    CHECK(S("на M; T:(7); (1,65,0,r); M: x:=T", PO) == E_SYNTAX);              /* a command directly after a block is in it */
+    CHECK(S("на M; T:(7); M: список A[T×9]", PO) == E_OK);                     /* read as a vector length */
+    CHECK(S("на M; T:(7); M: список A[4×9]; x:=A[T]", PO) == E_KIND);          /* a label is not a subscript, as on М220 */
+    CHECK(S("замкнутая процедура П; начало на M; T:(7); M: x:=T конец; П", PO) == E_OK);
+    CHECK(S("Мa:(50,2500,0,0); Мa:=Мa+1", "М220") == E_OK);                    /* unchanged, KR72 p. 37 */
+    CHECK(S("T: x:=1; y:=T", "М220") == M_LABEL_AS_DATA);                      /* unchanged */
+    const Sema *s = t_sema("начало на M; T:(055,0450,4405,6057); (7); M: x:=T конец*");
+    CHECK(s && s->nwords == 2 && s->words[0].first && !s->words[1].first && s->words[1].value == 7);
+    CHECK(s && s->words[0].value == (055ULL << 36 | 0450ULL << 24 | 04405ULL << 12 | 06057ULL));
+}
 int main(void) {
     RUN(names);
     RUN(declared_before_use);
@@ -144,6 +172,7 @@ int main(void) {
     RUN(machine_command_checks);
     RUN(opaque_commands_unchanged);
     RUN(expanded_duplicate_cites_call);
+    RUN(data_words);
     RUN(joined_name_warning);
     RUN(confusable_warning);
     RUN(storage_order);

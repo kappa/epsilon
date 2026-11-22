@@ -1,4 +1,4 @@
-source: docs/machines.md
+source: docs/fesm.md
 args: check
 exit: 1
-stderr: M_LABEL_AS_DATA
+stderr: E_SYNTAX

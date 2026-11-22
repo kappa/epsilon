@@ -56,7 +56,7 @@ TEST(statements) {
 TEST(machine_command_fields) {
     Program *p = t_parse(P("(1, x, 0, r); (12, A[i+1], 7, W[2,1])"));
     Stmt *s = p->stmts.data;
-    CHECK(s[0].kind == ST_MACHINE && s[0].value == 1 && s[0].nargs == 3 && s[0].raw.len == 0);
+    CHECK(s[0].kind == ST_MACHINE && s[0].value == 1 && s[0].nargs == 3 && s[0].raw.len == 7);
     CHECK(s[0].args[0].kind == PR_REF && s[0].args[1].kind == PR_NUM && s[0].args[1].num == 0);
     CHECK(s[1].value == 10 && s[1].args[0].nidx == 1 && s[1].args[2].nidx == 2);          /* 12 octal */
     CHECK(t_err(P("(8, x, 0, r)"), "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
@@ -132,6 +132,11 @@ TEST(keyword_inside_a_name) {
     CHECK(t_err("начало x := ; стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX && !strstr(t_msg(), "a name cannot contain"));
     CHECK(t_err("начало x := 1 стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX && !strstr(t_msg(), "a name cannot contain"));
 }
+TEST(one_field_statement) {
+    CHECK(t_parse("начало (7); стоп конец*") != NULL);
+    CHECK(t_err("начало (1,2); стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+    CHECK(t_err("начало (1,2,3,4,5); стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX);
+}
 int main(void) {
     RUN(example_7_12);
     RUN(constants);
@@ -143,6 +148,7 @@ int main(void) {
     RUN(rejected_syntax);
     RUN(closed_formals_are_value_names);
     RUN(keyword_inside_a_name);
+    RUN(one_field_statement);
     RUN(star_alias);
     RUN(closed_nesting_limit);
     RUN(strings);

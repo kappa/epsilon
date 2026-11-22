@@ -34,8 +34,8 @@ struct Stmt {
     unsigned nwidths, widths[48];            /* ST_WORD, ST_WORDVECTOR syllables; ST_VECTOR: widths[0] = element width */
     Atom length;                             /* ST_VECTOR, ST_WORDVECTOR */
     Atom *formals; size_t nformals; StmtVec body;   /* ST_PROC (closed only) */
-    Primary *args; size_t nargs;             /* ST_CALL; ST_MACHINE (defined set): a1, a2, a3 */
-    TokenVec raw;                            /* ST_MACHINE (no defined set): tokens between the parentheses, no T_EOF */
+    Primary *args; size_t nargs;             /* ST_CALL; ST_MACHINE (defined set): a1, a2, a3, or none for the one-field form `(n)` */
+    TokenVec raw;                            /* ST_MACHINE: tokens between the parentheses, no T_EOF */
 };
 typedef struct {
     StmtVec stmts; SrcLoc end_loc;                       /* end_loc: the final `конец` */

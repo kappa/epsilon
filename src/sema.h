@@ -18,9 +18,14 @@ typedef struct {
     uint64_t value;                      /* SY_CONST */
     unsigned nwidths, widths[48];        /* WORD, WORDVECTOR syllables; VECTOR: widths[0] */
     const Stmt *decl;                    /* SY_CLOSED: its ST_PROC; SY_LABEL: the labelled statement */
+    bool as_data;                        /* SY_LABEL: read, assigned or under ↑ somewhere in the program */
+    uint32_t data;                       /* SY_LABEL: 1 + its index in Sema.words; 0 if it labels no data word */
 } Symbol;
+typedef struct { const Stmt *stmt; uint64_t value; bool first; } DataWord;   /* first: begins a data block */
 typedef struct { const char *key; CodeSet set; } CodeSym;
-typedef struct { Symbol **syms; size_t nsyms; CodeSym *codes; size_t ncodes; uint32_t nstorage; } Sema;
+typedef struct { Symbol **syms; size_t nsyms; CodeSym *codes; size_t ncodes; uint32_t nstorage;
+                 DataWord *words; size_t nwords;          /* docs/fesm.md, "Data words"; in source order */
+} Sema;
 
 /* LS §2.3: value names, labels and procedure names share one namespace; code
    names have their own. syms is in creation order: macros, labels, then the

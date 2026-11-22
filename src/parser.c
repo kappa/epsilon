@@ -388,10 +388,18 @@ static void parse_command(Parser *p, Stmt *s) {
     expect(p, T_RPAREN, "')' after the third field");
 }
 
+/* A defined set: the four-field form, or the one-field form `(n)` of a data word
+   (docs/fesm.md, "Data words"). Sema decides which statements are data. */
 static void parse_machine(Parser *p, Stmt *s) {
     s->kind = ST_MACHINE;
-    if (p->pr->commands.kind == CS_DEFINED) parse_command(p, s);
-    else parse_raw_command(p, s);
+    if (p->pr->commands.kind != CS_DEFINED) { parse_raw_command(p, s); return; }
+    size_t start = p->i + 1;
+    if (ahead(p) == T_NUMBER && p->toks.data[start + 1].kind == T_RPAREN) {
+        next(p); next(p); next(p);
+    } else {
+        parse_command(p, s);
+    }
+    s->raw = (TokenVec){ &p->toks.data[start], p->i - 1 - start, p->i - 1 - start };
 }
 
 static void parse_statement(Parser *p, StmtVec *out) {

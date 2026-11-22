@@ -16,6 +16,7 @@ void        t_libs(const char **dirs, size_t n);     /* library directories of e
 const char *t_kinds(const char *src, bool strict);   /* "BEGIN NAME ASSIGN …" without EOF, or err_name on failure */
 const char *t_expanded(const char *src);             /* token texts joined by one space (QUOTED shown with quotes), or err_name */
 Program    *t_parse(const char *src);                /* ФЭСМ; NULL on failure */
+const Sema *t_sema(const char *src);                 /* ФЭСМ, checked; NULL on failure */
 /* Translates and runs under ФЭСМ. names: comma-separated storage names
    ("" = none); vals[i] is filled via vm_peek after the run, UINT64_MAX if
    undefined. Returns the translation code if translation fails, else vm_run's. */

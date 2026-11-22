@@ -83,6 +83,12 @@ Program *t_parse(const char *src) {
     return t.ast;
 }
 
+const Sema *t_sema(const char *src) {
+    Translation t;
+    if (!run(src, "ФЭСМ", false, STAGE_SEMA, &t)) return NULL;
+    return t.sema;
+}
+
 /* Address of the storage named by the len bytes at name, as --dump finds it; aborts if there is none. */
 static uint64_t sym_addr(const IrProgram *p, const char *name, size_t len) {
     for (size_t i = 0; i < p->nsyms; i++)

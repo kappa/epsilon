@@ -49,7 +49,8 @@ typedef struct {
     struct { CodeSym *data; size_t len, cap; } codev;
 } Table;
 
-typedef struct { Arena *a; Diag *d; const Machine *p; Table *t; const uint32_t *rank; size_t nrank; bool strict; } Checker;
+typedef struct { Arena *a; Diag *d; const Machine *p; Table *t; const uint32_t *rank; size_t nrank; bool strict;
+                 struct { DataWord *data; size_t len, cap; } words; size_t next_word; } Checker;
 
 const Symbol *sema_lookup(const Sema *s, const char *key) {
     const Table *t = (const Table *)s;
@@ -171,7 +172,7 @@ static Symbol *value_name(Checker *c, const char *key, SrcLoc loc, bool dest) {
     Symbol *s = find(c, key);
     if (!s) return new_scalar(c, key, loc, !dest);
     bool opaque = c->p->commands.kind == CS_OPAQUE;
-    bool label_as_data = s->kind == SY_LABEL && !(opaque && s->decl->kind == ST_MACHINE);
+    bool label_as_data = s->kind == SY_LABEL && !(opaque && s->decl->kind == ST_MACHINE) && !s->data;
     if (label_as_data || s->kind == SY_CLOSED || s->kind == SY_OPEN) clash(c, key, loc, SY_SCALAR, s);
     if (label_as_data)
         diag_fail(c->d, M_LABEL_AS_DATA, loc, "label '%s' is used as data; %s", key,
@@ -274,6 +275,8 @@ static void check_widths(Checker *c, const Stmt *s, Symbol *sym, bool syllables)
 static void check_target(Checker *c, const Stmt *s) {
     Symbol *t = find(c, s->name);
     if (!t || t->kind != SY_LABEL) diag_fail(c->d, E_UNDEF_LABEL, s->name_loc, "'%s' is not a label", s->name);
+    if (t->data)
+        diag_fail(c->d, M_LABEL_AS_DATA, s->name_loc, "'%s' labels a data word; on this machine a word is either data or a command", s->name);
 }
 
 static void check_formals(Checker *c, const Stmt *s) {
@@ -317,6 +320,33 @@ static void check_command(Checker *c, const Stmt *s) {
 }
 
 static void check_stmts(Checker *c, const StmtVec *v);
+
+/* docs/fesm.md, "Data words": `(n)` or `(op, a1, a2, a3)`, all octal; the second is packed 9+12+12+12 as on the M-220. */
+static uint64_t data_word(Checker *c, const Stmt *s) {
+    static const unsigned four[4] = { 9, 12, 12, 12 };
+    const Token *t = s->raw.data;
+    size_t n = s->raw.len, fields = (n + 1) / 2;
+    bool shape = (n == 1 || n == 7);
+    for (size_t i = 0; shape && i < n; i++) shape = t[i].kind == (i % 2 ? T_COMMA : T_NUMBER);
+    if (!shape)
+        diag_fail(c->d, E_SYNTAX, s->loc, "this word is data, because a label of its block is used as data; "
+                  "a data word is '(n)' or '(op, a1, a2, a3)' with octal numbers only");
+    uint64_t word = 0;
+    for (size_t f = 0; f < fields; f++) {
+        const Token *num = &t[2 * f];
+        unsigned bits = fields == 1 ? c->p->word_bits : four[f];
+        uint64_t v = 0;
+        for (uint32_t i = 0; i < num->len; i++) {
+            unsigned digit = (unsigned)(num->text[i] - '0');
+            if (digit > 7) diag_fail(c->d, E_SYNTAX, num->loc, "%s is not octal; the numbers of a data word are octal", num->text);
+            if (v >> (bits - 3))
+                diag_fail(c->d, E_NUM_RANGE, num->loc, "%s does not fit in the %u bits of its place in a data word", num->text, bits);
+            v = v << 3 | digit;
+        }
+        word = fields == 1 ? v : word << bits | v;
+    }
+    return word;
+}
 
 static void check_stmt(Checker *c, const Stmt *s) {
     Symbol *sym;
@@ -375,7 +405,11 @@ static void check_stmt(Checker *c, const Stmt *s) {
         for (size_t i = 0; i < s->nargs; i++) check_operand(c, &s->args[i]);
         break;
     case ST_MACHINE:
-        if (c->p->commands.kind == CS_DEFINED) check_command(c, s);
+        if (c->next_word < c->words.len && c->words.data[c->next_word].stmt == s)
+            c->words.data[c->next_word++].value = data_word(c, s);
+        else if (c->p->commands.kind == CS_DEFINED && !s->nargs)
+            diag_fail(c->d, M_COMMAND, s->loc, "'(%s)' is not a command of machine %s, and no label makes it a data word", s->raw.data[0].text, c->p->id);
+        else if (c->p->commands.kind == CS_DEFINED) check_command(c, s);
         else if (c->p->commands.kind != CS_OPAQUE)
             diag_fail(c->d, M_COMMAND, s->loc, "raw machine commands are not available on this machine");
         break;
@@ -396,6 +430,59 @@ static void register_name(Checker *c, const char *key, SrcLoc loc, SymKind kind,
     add_sym(c, key, kind, loc, NULL)->decl = decl;
 }
 
+/* Marks every label that stands where a value does. */
+static void mark_atom(Checker *c, const Atom *x) {
+    Symbol *s = x->is_num ? NULL : find(c, x->name);
+    if (s && s->kind == SY_LABEL) s->as_data = true;
+}
+
+static void mark_primary(Checker *c, const Primary *x) {
+    if (x->kind != PR_REF) return;
+    Symbol *s = find(c, x->name);
+    if (s && s->kind == SY_LABEL) s->as_data = true;
+    for (int i = 0; i < x->nidx; i++) {
+        mark_atom(c, &x->idx[i].a);
+        if (x->idx[i].op != T_EOF) mark_atom(c, &x->idx[i].b);
+    }
+}
+
+static void mark_uses(Checker *c, const StmtVec *v) {
+    for (size_t i = 0; i < v->len; i++) {
+        const Stmt *s = &v->data[i];
+        switch (s->kind) {
+        case ST_ASSIGN:
+            mark_primary(c, &s->dst);
+            mark_primary(c, &s->expr.a);
+            if (s->expr.kind == EX_BIN) mark_primary(c, &s->expr.b);
+            break;
+        case ST_COND: mark_primary(c, &s->lhs); mark_primary(c, &s->rhs); break;
+        case ST_VECTOR: case ST_WORDVECTOR: mark_atom(c, &s->length); break;
+        case ST_CALL: case ST_MACHINE:
+            for (size_t k = 0; k < s->nargs; k++) mark_primary(c, &s->args[k]);
+            break;
+        case ST_PROC: mark_uses(c, &s->body); break;
+        default: break;
+        }
+    }
+}
+
+/* A data block: a parenthesised statement whose label is used as data, and the
+   parenthesised statements directly after it. Values are filled in by check_stmt. */
+static void find_blocks(Checker *c, const StmtVec *v) {
+    bool in_block = false;
+    for (size_t i = 0; i < v->len; i++) {
+        const Stmt *s = &v->data[i];
+        if (s->kind == ST_PROC) find_blocks(c, &s->body);
+        if (s->kind != ST_MACHINE) { in_block = false; continue; }
+        Symbol *label = s->label ? find(c, s->label) : NULL;
+        bool first = !in_block && label && label->as_data;
+        if (!in_block && !first) continue;
+        in_block = true;
+        VEC_PUSH(c->a, c->words, (DataWord){ s, 0, first });
+        if (label) label->data = (uint32_t)c->words.len;
+    }
+}
+
 static void register_labels(Checker *c, const StmtVec *v) {
     for (size_t i = 0; i < v->len; i++) {
         const Stmt *s = &v->data[i];
@@ -407,9 +494,15 @@ static void register_labels(Checker *c, const StmtVec *v) {
 Sema *sema_check(Arena *a, Diag *d, const Machine *p, const Program *prog, const MacroName *macros, size_t nmacros,
                  const uint32_t *rank, size_t nrank, bool strict) {
     Table *t = arena_alloc(a, sizeof *t);
-    Checker c = { a, d, p, t, rank, nrank, strict };
+    Checker c = { .a = a, .d = d, .p = p, .t = t, .rank = rank, .nrank = nrank, .strict = strict };
     for (size_t i = 0; i < nmacros; i++) register_name(&c, macros[i].key, macros[i].loc, SY_OPEN, NULL);
     register_labels(&c, &prog->stmts);
+    if (p->commands.kind == CS_DEFINED) {
+        mark_uses(&c, &prog->stmts);
+        find_blocks(&c, &prog->stmts);
+    }
     check_stmts(&c, &prog->stmts);
+    t->pub.words = c.words.data;
+    t->pub.nwords = c.words.len;
     return &t->pub;
 }
