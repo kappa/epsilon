@@ -333,7 +333,7 @@ static uint64_t data_word(Checker *c, const Stmt *s) {
     bool shape = (n == 1 || n == 7);
     for (size_t i = 0; shape && i < n; i++) shape = t[i].kind == (i % 2 ? T_COMMA : T_NUMBER);
     if (!shape)
-        diag_fail(c->d, E_SYNTAX, s->loc, "this word is data: it belongs to a block whose label is used as data. "
+        diag_fail(c->d, E_SYNTAX, s->loc, "this word is data: its block begins at a label that is used as data or stands on numbers only. "
                   "A data word is '(n)' or '(op, a1, a2, a3)' with octal numbers only; "
                   "a command after a table needs another statement between them");
     uint64_t word = 0;
@@ -414,7 +414,7 @@ static void check_stmt(Checker *c, const Stmt *s) {
             c->words.data[c->next_word++].value = data_word(c, s);
         else if (c->p->commands.kind == CS_DEFINED && !s->nargs)
             diag_fail(c->d, M_COMMAND, s->loc, "'(%s)' is not a command of machine %s, and %s", s->raw.data[0].text, c->p->id,
-                      s->label ? "its label is a jump target or is never used as data, so it is not a data word" : "no label makes it a data word");
+                      s->label ? "its label is a jump target, so it is not a data word" : "no label makes it a data word");
         else if (c->p->commands.kind == CS_DEFINED) check_command(c, s);
         else if (c->p->commands.kind != CS_OPAQUE)
             diag_fail(c->d, M_COMMAND, s->loc, "raw machine commands are not available on this machine");
@@ -478,8 +478,15 @@ static void mark_uses(Checker *c, const StmtVec *v) {
     }
 }
 
-/* A data block: a parenthesised statement whose label is used as data, and the
-   parenthesised statements directly after it. Values are filled in by check_stmt. */
+static bool numbers_only(const Stmt *s) {
+    for (size_t i = 0; i < s->raw.len; i++)
+        if (s->raw.data[i].kind != T_NUMBER && s->raw.data[i].kind != T_COMMA) return false;
+    return true;
+}
+
+/* A data block: a labelled parenthesised statement whose label is used as data or
+   which holds only numbers, and the parenthesised statements directly after it.
+   Values are filled in by check_stmt. */
 static void find_blocks(Checker *c, const StmtVec *v) {
     bool in_block = false;
     for (size_t i = 0; i < v->len; i++) {
@@ -487,7 +494,8 @@ static void find_blocks(Checker *c, const StmtVec *v) {
         if (s->kind == ST_PROC) find_blocks(c, &s->body);
         if (s->kind != ST_MACHINE) { in_block = false; continue; }
         Symbol *label = s->label ? find(c, s->label) : NULL;
-        bool first = !in_block && label && label->as_data && !label->jumped;   /* a jump target is a command */
+        bool first = !in_block && label && !label->jumped                      /* a jump target is a command */
+                     && (label->as_data || numbers_only(s));
         if (!in_block && !first) continue;
         in_block = true;
         VEC_PUSH(c->a, c->words, (DataWord){ s, 0, first });

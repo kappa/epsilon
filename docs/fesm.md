@@ -99,8 +99,8 @@ form of the M-220 (LS §7.11, `docs/machines.md`):
 An unused field is written `0`; anything else there is `M_COMMAND`.
 An operation code the machine does not have is `M_COMMAND`. A used
 output that is not storage is `E_KIND`. A label on a command is a jump target
-only. A label that is used as data makes its statement a data word, not a
-command; see [Data words](#data-words).
+only. A label that is used as data, or that stands on numbers only, makes its
+statement a data word, not a command; see [Data words](#data-words).
 
 ФЭСМ-3 has two commands.
 
@@ -186,9 +186,10 @@ both. Which it is follows from how its label is used.
   assigned, or under `↑`.
 - A label that is a jump target anywhere in the program stands on a command.
   Using it as data as well is `M_LABEL_AS_DATA`, reported at that use.
-- A **data block** begins at a parenthesised statement whose label is used as
-  data and is not a jump target, and runs through the parenthesised statements directly after it,
-  labelled or not. It ends at the first statement of any other kind. A
+- A **data block** begins at a labelled parenthesised statement whose label
+  is not a jump target and either is used as data or stands on numbers only
+  (so a table that nothing reads is still a table). It runs through the
+  parenthesised statements directly after it, labelled or not. It ends at the first statement of any other kind. A
   command written directly after a table is therefore part of the table;
   put another statement between them, an empty one will do (`;;`).
 - Every word of a block is data. Every other parenthesised statement is a
@@ -227,8 +228,10 @@ nothing, so `(210 026 222 141 120)` is one word.
   after it; a file loaded earlier that uses the same name as a value clashes
   with it (`E_DUP_NAME`, `docs/program-header.md`, "Names shared between
   files").
-- A table whose label nothing reads is not data: its words are taken for
-  commands and rejected (`M_COMMAND`).
+- A table whose label nothing reads is data all the same, so a library may
+  offer a table that not every program uses. The cost: a mistyped command
+  made of numbers only, under a label nothing jumps to, is silently data and
+  fails only when reached (`R_DATA_EXECUTED`).
 
 ## Source adapter
 

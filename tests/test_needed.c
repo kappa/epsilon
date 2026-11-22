@@ -140,6 +140,7 @@ TEST(each_file_has_its_own_spelling) {
 TEST(data_words_in_a_needed_file) {
     CHECK(t_run("нужно Табл; начало ьтабл := 1; x := Табл; ДайЛичное; y := ьтабл; стоп конец*", "x,личное,y", v) == E_OK);
     CHECK(v[0] == 5 && v[1] == 6 && v[2] == 1);                      /* the library's ьтабл is its own data word */
+    CHECK(t_run("нужно Табл; начало x := 1; стоп конец*", "x", v) == E_OK && v[0] == 1);   /* a public table the program does not read */
 }
 int main(void) {
     t_libs(dirs, 1);

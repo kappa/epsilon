@@ -74,7 +74,9 @@ On `ФЭСМ`:
 - A label is **used as data** when it appears anywhere a value name can: read,
   assigned, or under `↑`.
 - A **data block** begins at a parenthesised-word statement whose label is
-  used as data and runs through the parenthesised-word statements that
+  used as data, or (added 2026-11-22) whose label is not a jump target and
+  whose fields are all numbers, so that a table nothing reads is still data.
+  It runs through the parenthesised-word statements that
   follow it immediately, labelled or not. It ends at the first statement of
   any other kind.
 - Every word of a data block is data. Every other parenthesised word is a

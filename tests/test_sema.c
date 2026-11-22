@@ -58,7 +58,8 @@ TEST(machine_m220) {
 }
 TEST(machine_commands) {
     CHECK(S("Ма:(50,2500,0,0); Ма:=Ма+a", "М220") == E_OK);                                   /* KR72 p. 37 */
-    CHECK(S("Ма:(50,2500,0,0)", PO) == M_COMMAND);
+    CHECK(S("(50,2500,0,0)", PO) == M_COMMAND);
+    CHECK(S("Ма:(50,2500,0,0)", PO) == E_OK);                                                 /* numbers under a label: a data word */
     CHECK(S("Ма:(50,2500,0,0); список A[4×9]; x:=A[Ма]", "М220") == E_KIND);
 }
 TEST(machine_command_checks) {
@@ -139,7 +140,11 @@ TEST(data_words) {                             /* docs/fesm.md, "Data words"; KR
     CHECK(S("на M; T:(055,0450,4405,6057); M: x:=↑T", PO) == E_OK);
     CHECK(S("на M; T:(7); M: T:=5", PO) == E_OK);                              /* assigned */
     CHECK(S("на M; T:(210 026 222 141 120); M: x:=T", PO) == E_OK && t_warn() == E_OK);
-    CHECK(S("на M; T:(7); U:(10); M: x:=U", PO) == M_COMMAND && t_loc().col == 16);   /* T stands before the block: a command */
+    CHECK(S("на M; T:(7); U:(10); M: x:=U", PO) == E_OK);                      /* T begins the block though nothing reads it */
+    CHECK(S("на M; T:(7); (10); M: стоп", PO) == E_OK);                        /* a table nobody reads */
+    CHECK(S("на M; T:(1,65,0,0); M: стоп", PO) == E_OK);                       /* numbers only under a label: data */
+    CHECK(S("на M; T:(1,65,0,8); M: стоп", PO) == E_SYNTAX);                   /* and so octal */
+    CHECK(S("на T; T:(1,65,0,0)", PO) == E_KIND);                              /* a jump target is a command */
     CHECK(S("на M; T:(7); U:(10); M: x:=T; на U", PO) == M_LABEL_AS_DATA);     /* a jump into a block */
     CHECK(S("T: x:=1; y:=T", PO) == M_LABEL_AS_DATA);                          /* not a parenthesised word */
     CHECK(S("на M; T:(8); M: x:=T", PO) == E_SYNTAX);                          /* not octal */
@@ -162,6 +167,8 @@ TEST(data_words) {                             /* docs/fesm.md, "Data words"; KR
     const Sema *s = t_sema("начало на M; T:(055,0450,4405,6057); (7); M: x:=T конец*");
     CHECK(s && s->nwords == 2 && s->words[0].first && !s->words[1].first && s->words[1].value == 7);
     CHECK(s && s->words[0].value == (055ULL << 36 | 0450ULL << 24 | 04405ULL << 12 | 06057ULL));
+    s = t_sema("начало T:(1,65,0,r); U:(7); стоп конец*");                     /* a name: T is a command, and U after it begins a block */
+    CHECK(s && s->nwords == 1 && s->words[0].first && s->words[0].value == 7);
 }
 TEST(reader_command_checks) {
     CHECK(S("(2, 0, 0, r)", PO) == E_OK);
