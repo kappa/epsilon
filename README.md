@@ -81,8 +81,8 @@ $ ./build/epsilon run digits.eps
 0123456789
 ```
 
-Output is sent a line at a time, on each line break (code point 10), and at
-the end of the run; it may also be sent earlier, when the output buffer fills. A value that is not a Unicode scalar value is
+Output is sent a line at a time, on each line break (code point 10), before
+the program reads input, and at the end of the run; it may also be sent earlier, when the output buffer fills. A value that is not a Unicode scalar value is
 `R_BAD_CHARACTER`.
 
 ## Reading

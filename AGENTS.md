@@ -173,7 +173,7 @@ Tests:
 | Path | What |
 |---|---|
 | `tests/test.h`, `tests/harness.c` | Minimal harness: `TEST`, `RUN`, `CHECK`, `CHECK_U64`, `CHECK_STR` |
-| `tests/helpers.[ch]` | `t_err`, `t_err_strict`, `t_sel`, `t_libs` (library directories for every later `t_sel`; default none), `t_kinds`, `t_expanded`, `t_parse`, `t_run`, `t_run_with`, `t_run_out` (captures printer output), `t_loc` (includes `file`), `t_msg` |
+| `tests/helpers.[ch]` | `t_err`, `t_err_strict`, `t_sel`, `t_libs` (library directories for every later `t_sel`; default none), `t_kinds`, `t_expanded`, `t_parse`, `t_run`, `t_run_with`, `t_run_out` (captures printer output), `t_run_io` (also gives the program its standard input), `t_loc` (includes `file`), `t_msg` |
 | `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
 | `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, exact case, directories named `.eps`) |
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
@@ -279,8 +279,9 @@ one the input is empty.
 - **Historical machines do not enforce their alphabets**, only the
   restrictions listed in `docs/fesm.md`.
 - **The printer transmits on a line break.** The VM flushes the stream after
-  code point 10; other characters wait in the stdio buffer until a line
-  break, a full buffer or the end of the run. A printer failure therefore
+  code point 10 and before every read of the reader; other characters wait
+  in the stdio buffer until a line break, a read, a full buffer or the end
+  of the run. A printer failure therefore
   reaches the program as `r` = 1 on the command that sends the line break
   (or later), and a failure at the end of the run is the write error, exit 2.
   `--dump` lines follow the printed output on the same stream.

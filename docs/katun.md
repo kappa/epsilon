@@ -244,4 +244,5 @@ written as UTF-8. Values printed by `--dump` appear after all program output.
 - `РАЗМЕТКА` and `КАНАЛ` (reserved, see above).
 - The "number of copies" of `СТРОКА`.
 - Sign position and spacing in `ЧИСЛО`; numbers above 2³⁶−1.
-- Any input. Katun prints; reading is a separate, later feature.
+- Any input. Katun prints. Reading is the reader command of ФЭСМ-3
+  (`docs/machines.md`) and the library ВводВывод (`docs/vvodvyvod.md`).

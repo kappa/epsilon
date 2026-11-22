@@ -91,8 +91,11 @@ Writes the cells `p` … `p+n−1`, each as one line.
 - `n` = 0 writes nothing and sets `СВВ` to 0.
 - Every bit of a cell must have been assigned. A cell never assigned, or a
   packed vector with an element never assigned, fails as any such read does
-  (`R_UNINIT`); the lines before it are already written. A program passes
-  the filled length or clears its vector first.
+  (`R_UNINIT`); the lines before it are already written, and so are the
+  digits of that cell before the unassigned part, without a line break. A
+  program passes the filled length or clears its vector first.
+- A bad address ends the program as any such access does
+  (`R_BAD_ADDRESS`), with the location inside the library.
 - If the printer reports a failure, the procedure stops and sets `СВВ` to 3.
 
 ### `input(p, n)`
@@ -105,8 +108,13 @@ Reads `n` lines into the cells `p` … `p+n−1`.
   read keep their new values; the others are untouched.
 - The end of input where a line would begin gives 1. Anything else that is
   not a correct line gives 2: fewer or more than 15 digits, a character that
-  is not an octal digit, a last line without its line break. The rest of a
-  bad line is not skipped.
+  is not an octal digit, a last line without its line break. A line ending
+  in CR LF is such a line: the format has a bare line break.
+- After a 2 the reader stands just past the character that was wrong; the
+  rest of the line is not skipped. After a line that was too short, that
+  character is its line break, so the next call starts on the next line.
+- A bad address ends the program (`R_BAD_ADDRESS`), after the line has been
+  read.
 - `n` = 0 reads nothing and sets `СВВ` to 0.
 
 A packed vector is filled cell by cell: for `список A[5×9]`, the line
