@@ -93,6 +93,12 @@ Done:
   citing the other.
 - The library `Катунь-1` (`docs/katun.md`): `lib/Катунь.eps`, written in
   EPSILON on the printer command. No C code knows its name.
+- Data words (`docs/fesm.md`, "Data words"): on ФЭСМ a label that is read,
+  assigned or under `↑` makes the parenthesised statements from it onward a
+  data block. `(n)` is a whole word, `(op, a1, a2, a3)` packs 9+12+12+12 bits,
+  all octal. Sema finds the blocks (`Sema.words`, `Symbol.data`); lowering
+  puts the words in `IrProgram.data` after the string texts and one
+  `trap R_DATA_EXECUTED` where each block stands.
 - The extension `строки-1` (`docs/strings.md`), the one row of
   `feature_table`, accepted on every machine. A string is an operand whose
   value is the address of its stored text: `1 + n` cells, the length and then
@@ -100,7 +106,7 @@ Done:
   (`ndata` cells), placed after the call temporaries and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (109 programs), docs.
+- CLI, conformance corpus (113 programs), docs.
 
 Not started:
 
@@ -227,6 +233,12 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
   and `W_JOINED_NUMBER` catch the likely slips. A joined token's text has no
   spaces, so every comparison and message uses the joined form. `Diag.joins`
   holds where such names start.
+- **A parenthesised statement is a command or data, decided by its label's
+  use anywhere in the program.** `mark_uses` in `sema.c` walks the AST for
+  labels standing where values do before the main check, so that symbols are
+  still created in textual order. A command written directly after a data
+  block belongs to the block. The parser keeps the raw tokens of every
+  parenthesised statement (`Stmt.raw`); a one-field `(n)` has `nargs` 0.
 - **Open procedures are macros.** They are substituted on tokens before the
   parser runs, so the parser, sema and IR never see them. Tokens produced by
   an expansion carry `loc.exp`, an index into `Diag.exps`, which drives the

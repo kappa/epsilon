@@ -1,0 +1,7 @@
+source: PR74 p. 426
+args: run --dump a,b,c,d
+exit: 0
+stdout: a=136
+stdout: b=83
+stdout: c=4
+stdout: d=14

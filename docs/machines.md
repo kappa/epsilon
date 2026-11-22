@@ -33,7 +33,7 @@ A program is written for one machine. It is portable to another only if its
 meaning does not depend on anything the two machines answer differently
 (LS §2.1).
 
-## The four parts of a machine
+## The parts of a machine
 
 | Part | Answers | Present state |
 |---|---|---|
@@ -41,8 +41,9 @@ meaning does not depend on anything the two machines answer differently
 | **Command set** | Which raw machine commands (LS §7.11) exist and what they do | None, opaque or defined, in the machine's row in `src/machine.c`; `ФЭСМ-2` defines one command |
 | **Memory representation** | How cells are addressed; how syllables and vector elements are packed into words | The same for every machine, fixed in the translator |
 | **Execution policy** | What happens in every case the language leaves undefined: overflow, a negative result, an uninitialised read, a bad address, exhausted memory | Fixed in the VM; documented in `docs/fesm.md` |
+| **Program representation** | Whether the program itself is in the machine's memory | *Outside memory* on `ФЭСМ-2`; *in memory* on the historical machines |
 
-A machine's document states all four. `docs/fesm.md` is that document
+A machine's document states all five. `docs/fesm.md` is that document
 for ФЭСМ.
 
 ### Rules
@@ -90,9 +91,8 @@ Rules that hold for every defined set on a machine defined in this project:
 - **Any program may use them.** A command of the selected machine can be
   written anywhere a statement can, in user programs and library source
   alike. There is no privileged code.
-- **A command is not data.** A label on a command is a jump target only. On
-  the M-220 such a label names the instruction word, which the program may
-  modify (LS §7.11); that belongs to the historical machines.
+- **A command is not data.** A label on a command is a jump target only.
+  This follows from the machine's [program representation](#program-representation).
 - **Adding, removing or changing a command makes a new version of the
   machine.**
 
@@ -140,6 +140,23 @@ Today every machine uses the representation built into the translator:
 
 Whether this becomes a per-machine choice is an
 [open question](#open-questions).
+
+### Program representation
+
+Where the program lives is a property of a machine.
+
+| | Meaning | Machines |
+|---|---|---|
+| **Outside memory** | The program is not in the machine's memory and cannot be read or changed. A parenthesised word is a command, executed and never data, or a data word, stored in memory and never executed | `ФЭСМ-2` |
+| **In memory** | The program occupies memory words. A label on a parenthesised word names that word, which the program may read, change and then execute (LS §7.11; KR72 p. 37, `Ма := Ма + a`) | `М220`, `БЭСМ6`, `Минск22` |
+
+The historical machines are check-only, so for them this records only what
+their rules accept: a command's label may be used as data.
+
+`ФЭСМ-2` keeps constant tables as data words (`docs/fesm.md`, "Data words").
+Building or changing a command and then executing it was part of how
+EPSILON was used. A machine whose whole program is in memory and can modify
+itself is planned as a separate machine; `ФЭСМ` will not become one.
 
 ### Execution policy
 

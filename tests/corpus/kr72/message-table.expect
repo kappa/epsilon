@@ -1,0 +1,6 @@
+source: KR72 pp. 56, 61
+args: run --dump a,b,c
+exit: 0
+stdout: a=45
+stdout: b=47
+stdout: c=51

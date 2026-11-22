@@ -40,6 +40,7 @@ Every other document says "LS" and "PE" and means these files.
 | Катунь is a historical preprocessing and output-formatting system, to be kept apart from modern I/O (PE §5.5) | `Катунь-1` is our reconstruction of its output procedures as a library in EPSILON. It prints and does nothing else | [katun.md](katun.md) |
 | Spacing inside unquoted names is implementation-defined (LS §3.2) | Insignificant, as in ALGOL 60 and as the authors' own `vel tag` / `v el tag` implies: `id list` is `idlist`, `50 000` is 50000. Not in the header | [fesm.md](fesm.md) |
 | LS Appendix E lists English source spellings as information and requires no translator to accept both forms | Both are accepted, with no mode, and English header words are added. `proc` is not accepted | [fesm.md](fesm.md) |
+| Program-resident data: when labelled program storage is readable as data, with writability undecided (PE §2) | On `ФЭСМ` a label used as data makes its parenthesised words data words: in memory, writable, never executed. Where the program lives is a property of a machine | [fesm.md](fesm.md), [machines.md](machines.md) |
 | No string literals (LS §3) | The extension `строки` | [strings.md](strings.md) |
 | Corpus groups (PE §7) | The same layout under our names: `machine-fesm` and `machine-m220` for PE's `profile-…` groups, and our own groups `header`, `ext-strings`, `lib-katun`, `kr72` (examples from the 1972 manual) | `tests/corpus/` |
 | A vector of words is a facility each machine supports or rejects (LS §4.5); the M-220 restricts subscripts to one name or number | Every machine accepts vectors of words and subscript sums. The historical limits were what a translator had not implemented yet, not properties of the machine | [machines.md](machines.md), [fesm.md](fesm.md) |
@@ -90,7 +91,8 @@ The versions add [PR74] as a source. No behaviour of the translator changed.
   say **reference language**, and the two mean the same.
 - **Memory** (LS §2.6, PE §2): one word-addressed space, vector heads that
   can be read and assigned, visible aliasing. `ФЭСМ-2` already works so;
-  labels are not data on it (`M_LABEL_AS_DATA`).
+  labels were not data on it then; since, a label may stand on data words
+  (see the table above).
 - **`input` and `output`** are recorded as historical standard procedures
   with two calling forms and no Russian names (LS §8, PE §5.1). This is
   evidence, not a design: our planned `aoc-io` stands, and PE itself leaves

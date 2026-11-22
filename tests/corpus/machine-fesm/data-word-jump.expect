@@ -1,0 +1,4 @@
+source: docs/fesm.md
+args: check
+exit: 1
+stderr: M_LABEL_AS_DATA

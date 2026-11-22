@@ -41,7 +41,7 @@ file").
 | `& ∨ ⊕`, comparisons | Full 45-bit unsigned | |
 | `← →` | Literal count 0…45 (larger is a translation error `E_SHIFT_COUNT`); bits leaving the word are dropped, zeros enter | |
 | Value too wide for a syllable / vector element | Failure | `R_WIDTH_OVERFLOW` |
-| Memory | Word-addressed. Address 0 is never valid. Cells 1…S are static: one per scalar, word and vector head, in textual order of first appearance (destination before right-hand side), then call temporaries. The stored texts of strings (`строки`, `docs/strings.md`) follow in T cells S+1…S+T, defined from the start and writable. Heap starts at S+T+1, bump-allocated, never freed. Default limit 1 048 576 words (`--memory`) | `R_OUT_OF_MEMORY` |
+| Memory | Word-addressed. Address 0 is never valid. Cells 1…S are static: one per scalar, word and vector head, in textual order of first appearance (destination before right-hand side), then call temporaries. The stored texts of strings (`строки`, `docs/strings.md`) follow in T cells S+1…S+T, then the data words ([Data words](#data-words)), one cell each, all defined from the start and writable. The heap starts after them, bump-allocated, never freed. Default limit 1 048 576 words (`--memory`) | `R_OUT_OF_MEMORY` |
 | Vector declaration | Allocates ⌈len / ⌊45/width⌋⌉ fresh cells each execution. Zero cells needed ⇒ head := 0 | |
 | Element / syllable access | Element number 0 fails; the computed cell must lie in 1…heap top. No per-vector bounds check (heads are freely reassignable, LS §2.6) | `R_INDEX_ZERO`, `R_BAD_ADDRESS`, `R_SYLLABLE_INDEX` |
 | Uninitialised storage | Per-bit "defined" mask. A whole-cell write defines all 45 bits; a syllable or element write defines only its bits. A read narrower than the word (a syllable, or a vector element narrower than 45 bits) fails unless all its bits are defined. A whole-word read (a scalar, word, vector head, element of a vector of words or 45-bit vector element) fails unless at least one bit is defined, and sees undefined bits as zero | `R_UNINIT` |
@@ -51,7 +51,8 @@ file").
 | Reaching `конец*` | Failure | `R_FELL_OFF_END` |
 | Step limit | `--max-steps N`, default unlimited | `R_STEP_LIMIT` |
 | Machine commands | Only those of [Machine commands](#machine-commands); any other is rejected at translation | `M_COMMAND` |
-| Labels as data | Rejected at translation, including a label on a machine command | `M_LABEL_AS_DATA` |
+| Labels as data | A label on a parenthesised word may be used as data and makes it a [data word](#data-words). Any other label used as data is rejected at translation | `M_LABEL_AS_DATA` |
+| Reaching a data word | Failure | `R_DATA_EXECUTED` |
 | Printer character | The value sent must be a Unicode scalar value: 0…0xD7FF or 0xE000…0x10FFFF | `R_BAD_CHARACTER` |
 | Significant name length | Whole name | |
 | Names beginning `ь` or `Ь` | Private to the file they are written in (`docs/program-header.md`, "Private names"), in the main file too. Under `--strict-1972` a value, program or code name beginning so is rejected at its declaration or first use (LS §3.5) | `E_RESERVED_NAME` |
@@ -98,7 +99,8 @@ form of the M-220 (LS §7.11, `docs/machines.md`):
 An unused field is written `0`; anything else there is `M_COMMAND`.
 An operation code the machine does not have is `M_COMMAND`. A used
 output that is not storage is `E_KIND`. A label on a command is a jump target
-only; using it as data is `M_LABEL_AS_DATA`.
+only. A label that is used as data makes its statement a data word, not a
+command; see [Data words](#data-words).
 
 ФЭСМ-2 has one command.
 
@@ -144,6 +146,67 @@ Ar=0
 ```
 
 `check` and `ir` do not run the program and print nothing from it.
+
+## Data words
+
+EPSILON has no declaration that gives a vector initial contents. The authors'
+programs keep constant tables in the program text as parenthesised words
+under a label and reach them through the label (KR72 pp. 56–61; PR74 p. 426):
+
+```
+список сигнал [0×9];
+сигнал := ↑СИГНАЛ;
+на Д;
+СИГНАЛ:
+(055, 0450, 4405, 6057);
+(063, 0610, 6205, 0054);
+Д: a := сигнал[1];
+```
+
+On ФЭСМ the program is not in memory (`docs/machines.md`, "Program
+representation"), so a parenthesised word is either a command or data, never
+both. Which it is follows from how its label is used.
+
+**What is a data word**
+
+- A label is *used as data* when it stands where a value name can: read,
+  assigned, or under `↑`.
+- A **data block** begins at a parenthesised statement whose label is used as
+  data and runs through the parenthesised statements directly after it,
+  labelled or not. It ends at the first statement of any other kind. A
+  command written directly after a table is therefore part of the table.
+- Every word of a block is data. Every other parenthesised statement is a
+  command.
+- A jump to a label inside a block is `M_LABEL_AS_DATA`: the case of a word
+  that is both data and a command belongs to a machine whose program is in
+  memory (KR72 p. 37), which ФЭСМ is not.
+- A parenthesised statement of one field that is in no block is `M_COMMAND`.
+
+**The value.** All numbers in a data word are octal, as in both sources.
+
+| Form | Value |
+|---|---|
+| `(n)` | `n`, at most 45 bits (15 octal digits) |
+| `(op, a1, a2, a3)` | `op`·2³⁶ + `a1`·2²⁴ + `a2`·2¹² + `a3`; `op` at most 9 bits, each `a` at most 12, the M-220 layout |
+
+Any other shape, a name in a field, or a digit 8 or 9 is `E_SYNTAX`; a
+number too wide for its place is `E_NUM_RANGE`. Spaces inside a number mean
+nothing, so `(210 026 222 141 120)` is one word.
+
+**Storage and behaviour**
+
+- The words of a block occupy consecutive cells in source order; blocks
+  follow one another in source order, after the stored texts.
+- The cells are defined before the first instruction and are ordinary
+  writable memory. Writing one changes it for the rest of the run.
+- A label `L` reads its whole cell, `L := v` writes it, `↑L` is its cell
+  number. A label takes no subscript and cannot itself be a subscript.
+- A vector whose head is assigned `↑L` reads the block through its own
+  element width, like any other memory.
+- Reaching a data block during execution is `R_DATA_EXECUTED`. A program
+  jumps over its tables.
+- `--dump` does not accept a data label.
+- In a needed file the rules are the same, private `ь` labels included.
 
 ## Source adapter
 
@@ -334,7 +397,8 @@ A backend for ФЭСМ-2 runs the IR of `docs/ir.md` and gives the results and
 failures of this document. It must provide:
 
 - Word memory addressed from 1, with `static_cells` cells present at start,
-  then the `ndata` cells of `data`, defined, and a growable heap above them,
+  then the `ndata` cells of `data` (stored texts, then data words), defined
+  and writable, and a growable heap above them,
   limited by `--memory`.
 - Per-bit definedness, or an equivalent that gives the same `R_UNINIT` results.
 - The operand locating order and the failure codes of `docs/ir.md`.
