@@ -1,0 +1,5 @@
+source: docs/fesm.md
+args: run --dump x
+exit: 0
+stdout: x=1
+stderr: W_MIXED_KEYWORDS

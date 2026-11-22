@@ -39,6 +39,7 @@ Every other document says "LS" and "PE" and means these files.
 | Names beginning `ь` are reserved; user source must not create them (LS §3.5) | Private to the file they are written in. `--strict-1972` keeps the LS rule | [program-header.md](program-header.md) |
 | Катунь is a historical preprocessing and output-formatting system, to be kept apart from modern I/O (PE §5.5) | `Катунь-1` is our reconstruction of its output procedures as a library in EPSILON. It prints and does nothing else | [katun.md](katun.md) |
 | Spacing inside unquoted names is implementation-defined (LS §3.2) | Insignificant, as in ALGOL 60 and as the authors' own `vel tag` / `v el tag` implies: `id list` is `idlist`, `50 000` is 50000. Not in the header | [fesm.md](fesm.md) |
+| LS Appendix E lists English source spellings as information and requires no translator to accept both forms | Both are accepted, with no mode, and English header words are added. `proc` is not accepted | [fesm.md](fesm.md) |
 | No string literals (LS §3) | The extension `строки` | [strings.md](strings.md) |
 | Corpus groups (PE §7) | The same layout under our names: `machine-fesm` and `machine-m220` for PE's `profile-…` groups, and our own groups `header`, `ext-strings`, `lib-katun`, `kr72` (examples from the 1972 manual) | `tests/corpus/` |
 | A vector of words is a facility each machine supports or rejects (LS §4.5); the M-220 restricts subscripts to one name or number | Every machine accepts vectors of words and subscript sums. The historical limits were what a translator had not implemented yet, not properties of the machine | [machines.md](machines.md), [fesm.md](fesm.md) |
@@ -99,7 +100,8 @@ The versions add [PR74] as a source. No behaviour of the translator changed.
   EPSILON code. A runtime service for it is optional, to be added only where
   the machine cannot otherwise do what is needed, such as reclaiming memory.
 - **English keywords** (`begin`, `vector`, `goto`…) are attested in [PR74]
-  and recorded in LS Appendix E as information. The grammar stays Russian.
+  and recorded in LS Appendix E as information. (Accepted since; see the
+  table above.)
 - **PE lost its roadmap** (old §8); the decision register is now §8. The
   state and order of work of this project are in `AGENTS.md`.
 - PE 0.1 as kept here had been edited by this project. Those edits were

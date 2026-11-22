@@ -103,7 +103,8 @@ epsilon --print-config [options] [FILE]    print the configuration, with FILE's 
 --memory WORDS      --max-steps N
 ```
 
-Options may come before or after FILE. Operators are written in Unicode (`−`
+Keywords may be written in English, as in the authors' 1973 programs:
+`begin i:=0; … i<10? yes M1; stop end*`. Options may come before or after FILE. Operators are written in Unicode (`−`
 `×` `∨` `↑` `∈` …); ASCII aliases such as `-` and `*` are accepted unless
 `--strict-1972` is given. Spaces inside a name or a number mean nothing, as
 in ALGOL 60: `S лев` is the name `Sлев` and `50 000` is 50000. The machines `М220`, `БЭСМ6` and `Минск22` check

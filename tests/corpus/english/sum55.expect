@@ -1,0 +1,4 @@
+source: LS Appendix E; LS §7.12
+args: run --dump s
+exit: 0
+stdout: s=55

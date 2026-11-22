@@ -98,6 +98,11 @@ does for names in the language. The machine's significant-prefix rule
 Header words are **not reserved words.** `язык` or `нужно` after `начало` is
 an ordinary name.
 
+The English header words mean exactly the same; `machine ФЭСМ; needs строки;
+begin` is a header. The names in it are not translated. Mixing the two
+languages in one file draws `W_MIXED_KEYWORDS` (`docs/fesm.md`, "English
+spellings"). The header ends at the first `начало` or `begin`.
+
 ## Ids
 
 A language, a machine or a feature is identified by an **id**:
@@ -150,18 +155,18 @@ that says what it **needs**.
 
 ### What the program is
 
-| Word | Plural | Items | Meaning |
-|---|---|---|---|
-| `язык` | | exactly one id | The language the source is written in. Today `Эпсилон-1972` |
-| `машина` | | exactly one id | The machine the program is written for (`docs/machines.md`) |
-| `описание` | `описания` | one or more strings | A description of the program for human readers. No effect on translation or execution |
-| `библиотека` | | exactly one id, with its version | The name and version under which other files may need this one (see [Needing a file](#needing-a-file)). Optional |
+| Word | Plural | English | Items | Meaning |
+|---|---|---|---|---|
+| `язык` | | `language` | exactly one id | The language the source is written in. Today `Эпсилон-1972` |
+| `машина` | | `machine` | exactly one id | The machine the program is written for (`docs/machines.md`) |
+| `описание` | `описания` | `description`, `descriptions` | one or more strings | A description of the program for human readers. No effect on translation or execution |
+| `библиотека` | | `library` | exactly one id, with its version | The name and version under which other files may need this one (see [Needing a file](#needing-a-file)). Optional |
 
 ### What the program needs
 
-| Word | Items | Meaning |
-|---|---|---|
-| `нужно` | one or more ids | The program depends on these features |
+| Word | English | Items | Meaning |
+|---|---|---|---|
+| `нужно` | `needs` | one or more ids | The program depends on these features |
 
 A feature is an extension (PE §1.3), a service or a library (PE §1.4). The
 source does not say which: the kind is a fact about the feature, and is

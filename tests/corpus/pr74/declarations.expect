@@ -1,0 +1,4 @@
+source: PR74 pp. 429–430
+args: run --dump x
+exit: 0
+stdout: x=3

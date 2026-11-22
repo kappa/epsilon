@@ -100,7 +100,7 @@ Done:
   (`ndata` cells), placed after the call temporaries and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (104 programs), docs.
+- CLI, conformance corpus (109 programs), docs.
 
 Not started:
 
@@ -161,7 +161,7 @@ Tests:
 | `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
 | `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, exact case, directories named `.eps`) |
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
-| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `machine-fesm` and `machine-m220` the machine-specific ones, `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
+| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |
 
 A corpus `.expect` file:
@@ -213,7 +213,10 @@ For a failing program use `stderr: E_CODE` (the code must appear in stderr).
   "field" or "description". Two exceptions: the positions of a machine
   command are *fields*, and this program is a *translator*, not a compiler.
 - **Source text.** EPSILON source is UTF-8 with Cyrillic keywords (`начало`,
-  `конец`, `стоп`, `на`, `да`, …). Latin and Cyrillic look-alikes are distinct
+  `конец`, `стоп`, `на`, `да`, …) or their English spellings (`begin`, `end`,
+  `stop`, `goto`, `yes`, …), with no mode; mixing them in one file draws
+  `W_MIXED_KEYWORDS`. Tests and documents use the Russian ones unless English
+  is the point. Latin and Cyrillic look-alikes are distinct
   names; mixing them draws `W_CONFUSABLE`.
 
 ## Things that will surprise you

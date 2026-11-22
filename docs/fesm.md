@@ -151,8 +151,8 @@ LS §3.2–3.3 leave the source encoding implementation-defined. Source files ar
 
 - Whitespace (space, tab, CR, LF) separates tokens. Inside a name or a number it means nothing; see [Spaces inside names and numbers](#spaces-inside-names-and-numbers). A leading UTF-8 BOM is skipped.
 - Letters: Latin `A–Z a–z`, Cyrillic U+0410–U+044F plus `Ё ё`, Greek U+0391–U+03A9 and U+03B1–U+03C9.
-- Reserved words (exact lowercase spelling): `начало конец стоп на да слово список константа код процедура замкнутая открытая слов`, plus plural declarators `слова списки константы коды`, which lex to the same token kind as their singular.
-- The header words `язык машина описание описания библиотека нужно` are not reserved: after `начало` they are ordinary names.
+- Reserved words (exact lowercase spelling): `начало конец стоп на да слово список константа код процедура замкнутая открытая слов`, plus plural declarators `слова списки константы коды`, which lex to the same token kind as their singular; and their English spellings, see [English spellings](#english-spellings).
+- The header words `язык машина описание описания библиотека нужно` and `language machine description descriptions library needs` are not reserved: after `начало` they are ordinary names.
 - Invalid UTF-8 anywhere in the source, including inside quoted code names and
   annotations, is `E_BAD_UTF8`.
 - ASCII aliases, rejected with `E_ALIAS_IN_STRICT` under `--strict-1972`:
@@ -162,6 +162,58 @@ LS §3.2–3.3 leave the source encoding implementation-defined. Source files ar
 | Alias | `-` | `*` | `\|` | `^` | `<<` | `>>` | `@` | `<=` | `>=` | `!=` | `~` | `!~` |
 
 `*` always lexes as `T_STAR`; the parser accepts it as `×` in expressions and vector declarations unless strict.
+
+### English spellings
+
+The authors' 1973 programs are printed with English keywords (PR74
+pp. 426–434; LS Appendix E). Every keyword and header word has an English
+spelling beside the Russian one. There is no mode: either spelling is
+accepted anywhere.
+
+| Russian | English |
+|---|---|
+| `начало` | `begin` |
+| `конец` | `end` |
+| `стоп` | `stop` |
+| `на` | `goto` |
+| `да` | `yes` |
+| `слово`, `слова` | `word` |
+| `список`, `списки` | `vector` |
+| `список слов` | `vector of words` |
+| `константа`, `константы` | `const` |
+| `код`, `коды` | `code` |
+| `процедура` | `procedure` |
+| `замкнутая` | `closed` |
+| `открытая` | `open` |
+
+- The English words of the table are reserved in every program, like the
+  Russian ones. There are no English plurals, and `proc`, which PR74 prints
+  once, is a name.
+- `of` and `words` are not reserved. Directly after `vector` (or `список`)
+  the two words `of words` are the keyword phrase; anywhere else they are
+  names, so no vector can have a name beginning `of words`.
+- A file that mixes the two languages translates, with the warning
+  `W_MIXED_KEYWORDS`: once per file, at the first keyword or header word in
+  the other language than the file's first. Each needed file is judged on its
+  own. Operators do not count.
+- The program still ends with `*` after the final `end`.
+- The free text after a closed-procedure header ends at the first `начало` or
+  `begin`.
+- `--strict-1972` rejects an English keyword with `E_ALIAS_IN_STRICT`.
+- Messages name the Russian spelling (`expected 'начало'`).
+- Names of machines, features and libraries have one spelling: `ФЭСМ`,
+  `Эпсилон-1972`, `строки`, `Катунь`.
+
+A program with ASCII names, the default machine and no library is pure ASCII:
+
+```
+begin
+    vector a[10*9];
+    i := 0;
+k:  i := i+1; a[i] := i; i < 10 ? yes k;
+    stop
+end*
+```
 
 ### Spaces inside names and numbers
 
