@@ -286,7 +286,9 @@ accepted anywhere.
   the other language than the file's first. Each needed file is judged on its
   own. Operators do not count.
 - The program still ends with `*` after the final `end`.
-- The free text after a closed-procedure header ends at the first `начало` or
+- Free text may follow an open-procedure header as well as a closed one
+  (PR74 p. 427; LS §3.6 has it only after a closed one), in either language.
+- The free text after a procedure header ends at the first `начало` or
   `begin`, so that prose cannot contain the word `begin` on its own. Under
   `--strict-1972` only `начало` ends it.
 - `--strict-1972` rejects an English keyword with `E_ALIAS_IN_STRICT`.

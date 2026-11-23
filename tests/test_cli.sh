@@ -378,5 +378,15 @@ if expect tokens-quoted 0 tokens "$tmp/quoted.eps"; then
     fi
 fi
 
+# ESEL (docs/esel.md): what the compiler writes, followed by the sample's data, is the interpreter's input.
+"$bin" run "$corpus/pr74/esel-compiler.eps" < "$corpus/pr74/esel-compiler.in" > "$tmp/esel"
+tail -n 5 "$corpus/pr74/esel-interpreter.in" >> "$tmp/esel"
+if cmp -s "$tmp/esel" "$corpus/pr74/esel-interpreter.in"; then
+    passed=$((passed + 1))
+else
+    echo "FAIL esel-pipeline: the compiler's output is not the head of esel-interpreter.in"
+    failed=$((failed + 1))
+fi
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

@@ -29,6 +29,12 @@ code), *record* (kept for history; not maintained).
 | [katun.md](katun.md) | The Катунь output library: `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, the status scalar `СВ`, limits, and what is reconstructed against what is ours. Implemented by `lib/Катунь.eps` | implemented |
 | [vvodvyvod.md](vvodvyvod.md) | The ВводВывод library: `input(p, n)` and `output(p, n)` after the authors' 1973 programs, cells as lines of 15 octal digits, the status scalar `СВВ`. Implemented by `lib/ВводВывод.eps` | implemented |
 
+## Historical programs
+
+| Document | What it is | Status |
+|---|---|---|
+| [esel.md](esel.md) | The ESEL compiler and interpreter from the authors' 1973 paper, running as `tests/corpus/pr74/esel-compiler.eps` and `esel-interpreter.eps`: how to run them, ESEL's operators and coding, every change to the printed listings, defects left as printed | implemented |
+
 ## Inside the translator
 
 | Document | What it is | Status |

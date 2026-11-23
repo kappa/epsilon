@@ -1,0 +1,208 @@
+needs ВводВывод;
+begin α := 100; β := 90; γ := 10; δ := 10; κ := 20;
+          vector program [α × 9];
+
+          vector record [β × 15];
+
+vector of words id list [γ × 15 : 15 : 15];
+
+ vector id reg [γ × 45];
+
+ vector op stack [κ × 9], pr stack [κ × 9];
+
+ vector con list [δ × 45];
+
+ code 'letters' = 0100000 : 1001100,
+
+          'digits' = 0000 : 1001,
+
+          '(' = 10010, ')' = 10011,
+
+          'label' = 10011000, 'end' = 10001000;
+
+ k := 0;
+ z1: k := k + 1; record [k] := 0; k < β ? yes z1;
+ k := 0;
+ z2: k := k + 1; id list [k] := 0; id reg [k] := 0; k < γ ? yes z2;
+ k := 0;
+ z3: k := k + 1; con list [k] := 0; k < δ ? yes z3;
+
+ goto start;
+
+  vector oper [1 × 9], prior [1 × 9];
+
+  oper table : (210 026 222 141 120);
+
+                    (121 025 034 036 117);
+
+                    (035 116 012 013 024);
+
+                    (014 021 341 345 340);
+
+                    (337 234 230 224 123);
+
+  pr table :        (000 001 002 002 003);
+
+                     (004 005 005 005 005);
+
+                     (005 005 006 006 007);
+
+                     (007 010 011 011 012);
+
+                     (012 012 012 012 012);
+
+  start : oper := ↑oper table; prior := ↑pr table;
+
+closed procedure fetch; a current element of the program is fetched to t1;
+
+begin i := i + 1; i ≤ α ? yes f1; stop;
+
+           f1 : t1 := program [i]
+
+end;
+
+closed procedure store (x) ; x is stored into the record; the record's length
+
+           is checked
+
+begin j := j + 1; j ≤ β ? yes st1; stop;
+
+           st1 : record [j] := x
+
+end;
+
+   word t2 [9 : 9 : 9 : 9 : 9] ;
+
+   word t3 [30 : 3 : 12] ;
+
+open procedure p (p1, p2, p3, p4, p5, p6); a common part of the two next
+
+   procedures;
+begin k := 1; succ ≥ 2 ? yes p1; stop;
+
+   p1: t3 := p2 [k] ; t3 = 0 ? yes p3;
+
+   t3 = t2 ? yes p4; k := k+1; k < p5 ? yes p1;
+
+   stop;
+
+   p3: p2 [k] := t2;
+
+   p4: t3 := 0; t3 [2] := p6; t3 [3] := k; store (t3); succ := 1;
+
+end;
+closed procedure constant ; a binary code of a constant is produced; if the code is
+
+   now it is put into the constant list; the internal representation of the
+
+   constant is stored into the record;
+
+begin const con tag = '2' ; t2 := 0;
+
+   con 1 : t2 := t2 × 10; t2 := t2 + t1; fetch;
+
+   t1 ∈ 'digits' ? yes con 1;
+
+   p(con 2, con list, con 3, con 4, δ, con tag)
+
+end;
+closed procedure ident ; if an identifier did not occur it is put into the
+
+   identifier register; its internal representation is stored into the record;
+
+begin const id tag = '1'; k := 1; t2 := 0;
+
+   id 1 : t2 [k] := t1 ; k := k+1;
+
+   id 2 : fetch; t1 ∈ 'letters' ? yes id 3;
+
+       t1 ∉ 'digits' ? yes id 4;
+
+      id 3 : k > 5 ? yes id 2; goto id 1;
+
+      id 4 : p(id 5, id reg, id 6, id 7, γ, id tag)
+
+end;
+n := α / 5; input (program, n); i:=0; j:=0;
+
+      st count :=0; par count :=0;
+
+      succ := 2;
+
+q: fetch;
+
+q1: t1 ∉ 'letters' ? yes q2;
+
+      ident; goto q5;
+
+q2: t1 ∉ 'digits' ? yes q3; constant; goto q5;
+
+q3: t1 ∉ '(' ? yes q5; succ ≥ 2 ? yes q3a; stop;
+
+q3a: succ := 2; par count := par count + 1; k := 1;
+
+q4: prior [k] := prior [k] + 10; k := k+1;
+
+      k ≤ 25 ? yes q4; goto q;
+
+ q5: t1 ∉ ')' ? yes q7; succ = 1 ? yes q5a; stop;
+
+ q5a: par count > 0 ? yes q5b; stop;
+
+ q5b: par count := par count - 1; k := 1;
+
+ q6: prior [k] := prior [k] - 10; k := k+1;
+
+       k ≤ 25 ? yes q6; goto q;
+
+ q7: k := 1;
+
+ q8: t1 = oper [k] ? yes q9; k := k+1; k ≤ 25 ? yes q8;
+
+       stop;
+
+ q9: t2 := prior [k] ; t2 > 0 ? yes q9a;
+
+       par count = 0 ? yes q9b; stop;
+
+  q9a: t2 = 10 ? yes q9d;
+
+  q9b: succ = 1 ? yes q9c; stop;
+
+  q9c: succ := 2; goto q10;
+
+  q9d: succ = 2 ? yes q9e; stop;
+
+  q9e: succ := 3;
+
+q10: st count = 0 ? yes q12;
+
+   t2 > pr stack [st count] ? yes q12;
+
+   t3 := op stack [st count] ; store (t3); t3 ∉ 'label' ? yes q11;
+
+   t3 := record [j-1] ; t3 [2] ≠ id tag ? yes q11;
+
+   t3 := t3 [3];
+
+  const lab tag = '1';
+
+   id list [t3, 1] := lab tag;
+
+   id list [t3, 3] := j - 1;
+
+q11: st count := st count - 1; goto q10;
+
+q12: st count := st count + 1; st count ≤ κ ? yes q13; stop;
+
+q13: t1 ∉ 'end' ? yes q14; n := β / 3; output (record, n);
+
+   output (id list, γ); output (con list, δ); stop;
+
+q14: op stack [st count] := t1;
+
+       pr stack [st count] := t2;
+
+   goto q
+
+end*

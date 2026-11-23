@@ -42,9 +42,9 @@ Pottosin and Rar call `input` and `output` standard EPSILON procedures
 | `input(program)`, `output(record)`: one argument, a vector (pp. 428–429) | **Not provided.** A procedure has one number of arguments, and a vector head does not carry the vector's length. An extract from the paper adds the length |
 | Nothing on the medium, the coding, the end of input or errors | The format, the status scalar and everything else below |
 
-Running the paper's two programs with these procedures needs one more
-adaptation: the compiler's `input(program)` expects the program already
-coded as cells.
+The paper's two programs run with these procedures, each call given its
+length (`docs/esel.md`). The compiler's `input(program)` expects the program
+already coded as cells.
 
 ## Requirements
 

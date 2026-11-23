@@ -1,0 +1,191 @@
+needs ВводВывод;
+begin β := 90; γ := 10; λ := 20; η := 10; ν := 20; π := 20;
+        st count := 0;
+        vector record [β × 15];
+        vector of words id list [γ × 15:15:15];
+        vector stack [λ × 15];
+        vector con list [η × 45];
+        vector temp list [ν × 45];
+        vector f of val [π × 45];
+code ';' = 10 110,
+        'then' = 10 010 010,
+        '→' = 1 100 001,
+        '∨' = 1 010 000,
+        '&' = 1 010 001,
+        '=' = 10 101,
+        '≠' = 11 100,
+        '>' = 11 110,
+        '≥' = 1 001 111,
+        '<' = 11 101,
+        '≤' = 1 001 110,
+        '+' = 1 010,
+        '-' = 1 011,
+        '×' = 10 100,
+        '/' = 1 100,
+        '↑' = 10 001,
+        'of' = 11 100 001,
+        'elems in' = 11 100 101,
+        'out' = 11 100 000,
+        'in' = 11 011 111,
+         'scalar' = 10 011 100,
+         'label' = 10 011 000,
+         'goto' = 10 010 100,
+         '¬' = 1 010 011;
+const lab tag = '1',
+        scal tag = '2',
+        vect tag = '3';
+const id tag = '1',
+        con tag = '2';
+const vel tag = '3',
+         temp tag = '4';
+word t1 [30:3:12], t2 [30:3:12];
+ closed procedure prev (x);
+         if x=0 then the last and if x=1 then the last but one stack element is
+         considered; the tag and the number contained in it are put into t3 and t2
+         respectively; if the element is the temporary variable then the tempora-
+         ry-variables list is decreased by one;
+ begin x := st count - x; t2 := stack [x];
+         t3 := t2 [2]; t2 := t2 [3];
+         t3 ≠ temp tag ? yes pr 1;
+         temp count := t2 - 1;
+      pr 1:
+ end;
+closed procedure value;
+the procedure determines the value of that stack element, which was being
+       considered by the previously executed procedure "prev" under the condi-
+       tion that this value is strictly defined by the interpretation rules,
+       otherwise the integer 2 is assigned to y; the value obtained is assigned
+       to t4; the tag and the number contained in the stack element are still in
+       t3 and t2; t5 is to contain a tag from the corresponding identifier-list
+       element;
+begin y := 0; t3 ≠ con tag ? yes v1;
+t4 := con list [t2]; goto v7;
+v1: t3 ≠ v el tag ? yes v2; x := t2; goto v6;
+v2: t3 ≠ temp tag ? yes v3; t4 := temp list [t2]; goto v7;
+v3: t3 ≠ id tag ? yes v4;
+       t5 := id list [t2, 1] ;
+       t5 = scal tag ? yes v5;
+       t5 ≠ lab tag ? yes v4;
+       t4 := id list [t2]; goto v7;
+v4: y := 2; goto v7;
+v5: x := id list [t2, 3];
+v6: t4 := f of val [x];
+v7:
+end;
+closed procedure new temp (z);
+       a new temporary value is created and added to the temporary-variables list;
+       depending on t it replaces either one or two last element(s) of the stack;
+begin temp count := temp count + 1;
+       temp count ≤ ν ? yes new 1;
+       stop;
+new 1: temp list [temp count] := t4;
+        t1 [2] := temp tag; t1 [3] := temp count;
+       closed procedure ch in stack (t);
+       change in the stack;
+       begin st count := st count -t;
+               stack [st count] := t1;
+       end;
+       ch in stack (z)
+end;
+closed procedure jump (u, v);
+       a common part of the elaboration of the goto and then operators;
+begin v ≠ id tag ? yes q9;
+       id list [u, 1] ≠ lab tag ? yes q9
+end;
+      n := β / 3; input (record, n); input (id list, γ); input (con list, η);
+        j := 1; st count := 0; f o v count := 0;
+         temp count := 0;
+q1: j ≤ β ? yes q2; stop;
+q2: t1 := record [j]; t1 = 0 ? yes q43; t1 [2] = 0 ? yes q5;
+         st count := st count + 1;
+         st count ≤ λ ? yes q3; stop;
+q3: stack [st count] := t1;
+q4: j := j+1; goto q1;
+q5: prev (0); t1 ∉ 'scalar' ? yes q7;
+         t3 ≠ id tag ? yes q4;
+         id list [t2, 1] := scal tag;
+         f o v count := f o v count + 1;
+         f o v count ≤ π ? yes q6; stop;
+ q6: id list [t2, 2] := 0;
+       id list [t2, 3] := f o v count; goto q4;
+ q7: t1 ∈ 'label' ? yes q4;
+       t1 ∉ 'goto' ? yes q10; x := 0; jump (t2, t3);
+ q8: st count := 1; temp count := 0;
+       j := id list [u, 3] ; goto q1;
+ q9: st count := st count - x; goto q4;
+ q10: t1 ∉ 'in' ? yes q12;
+         t3 ≠ id tag ? yes q4;
+         t5 := id list [t2, 1];
+         t5 ≠ scal tag ? yes q10a; y := 1; goto q11;
+ q10a: t5 ≠ vect tag ? yes q4; y := id list [t2, 2];
+  q11: x := id list [t2, 3];
+         x := ↑f of val [x];
+         input (x, y); goto q4;
+  q12: t1 ∉ 'out' ? yes q15; value;
+         y = 2 ? yes q13; x := ↑ t4; y := 1; goto q14;
+q13: t5 ≠ vect tag ? yes q4;
+     x := id list [t2, 3];
+     x := ↑f of val [x]; y := id list [t2, 2];
+q14: output (x, y); goto q4;
+q15: t1 ∉ '¬' ? yes q42; value;
+     const inver = '777 7777 7777 7777';
+      t4 := t4 ⊕ inver; new temp (0); goto q4;
+q16: t1 ∉ 'elems in' ? yes q18;
+      t3b ≠ id tag ? yes q17;
+      id list [t2b, 1] := vect tag;
+      id list [t2b, 2] := t4;
+      id list [t2b, 3] := f o v count + 1;
+      f o v count := f o v count + t4;
+      f o v count ≤ π ? yes q17; stop;
+ q17: st count := st count - 1; goto q4;
+ q18: t1 ∉ 'of' ? yes q20;
+      t3b ≠ id tag ? yes q17;
+      t5a := id list [t2b, 1];
+      t5a ≠ vect tag ? yes q17;
+      t4 > id list [t2b, 2] ? yes q17;
+      t1 := t4 - 1;
+      t1 [3] := id list [t2b, 3] + t1;
+      t1 [2] := v el tag;
+ q19: ch in stack (1); goto q4;
+ q20: t2a := t2; t3a := t3; t4a := t4;
+      t5a := t5; t2 := t2b; t3 := t3b;
+      value;
+       t1 ∉ '↑' ? yes q22; t5 := t4; t4 := 1;
+ q20a: t5 = 0 ? yes q21; t4 := t4 × t4a; t5 := t5 - 1; goto q20a;
+ q21: new temp (1); goto q4;
+ q22: t1 ∉ '×' ? yes q23; t4 := t4a × t4; goto q21;
+  q23: t1 ∉ '/' ? yes q24; t4 := t4a / t4; goto q21;
+  q24: t1 ∉ '+' ? yes q25; t4 := t4a + t4; goto q21;
+  q25: t1 ∉ '-' ? yes q26; t4 := t4a - t4; goto q21;
+  q26: x := 1; t1 ∉ '=' ? yes q29;
+       t4a = t4 ? yes q28;
+  q27: x := 0;
+  q28: t4 := x; goto q21;
+  q29: t1 ∉ '≠' ? yes q30;
+       t4a ≠ t4 ? yes q28; goto q27;
+  q30: t1 ∉ '>' ? yes q31; t4a > t4 ? yes q28; goto q27;
+q31: t1 ∉ '≥' ? yes q32; t4a ≥ t4 ? yes q28; goto q27;
+q32: t1 ∉ '<' ? yes q33; t4a < t4 ? yes q28; goto q27;
+q33: t1 ∉ '≤' ? yes q34; t4a ≤ t4 ? yes q28; goto q27;
+ q34: t1 ∉ '&' ? yes q35; t4 := t4a & t4;
+         goto q21;
+ q35: t1 ∉ '∨' ? yes q43; t4 := t4a ∨ t4;
+         goto q21;
+ q36: value; t1 ∉ 'then' ? yes q37; x := 1;
+         jump (t2b, t3b); x := t4 & 1;
+         x = 0 ? yes q17; goto q8;
+ q37: t1 ∉ '→' ? yes q16;
+             t3b ≠ id tag ? yes q39;
+             t5a := id list [t2b, 1];
+             t5a ≠ scal tag ? yes q38;
+             t2b := id list [t2b, 3]; goto q40;
+  q38: t5a ≠ lab tag ? yes q41;
+             id list [t2b] := t4; goto q41;
+  q39: t3b ≠ v el tag ? yes q41;
+  q40: f of val [t2b] := t4;
+  q41: stack [st count - 1] := stack [st count];
+             st count := st count - 1; goto q4;
+  q42: t2b := t2; t3b := t3; prev (1);
+             t1 ∈ ';' ? yes q41; goto q36;
+  q43: stop
+      end*

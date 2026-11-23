@@ -1,0 +1,8 @@
+source: PR74 pp. 429–434; docs/esel.md
+args: run
+exit: 0
+stdout: 000000000000012
+stdout: 000000000000044
+stdout: 000000000000005
+stdout: 000000000000007
+stdout: 000000000000014

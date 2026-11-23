@@ -17,6 +17,8 @@ TEST(annotation) {
     CHECK_STR(t_kinds("замкнутая процедура НОД(a,b); делитель: 100% #! 'x; начало конец", false),
               "CLOSED PROC NAME LPAREN NAME COMMA NAME RPAREN SEMI BEGIN END");
     CHECK_STR(t_kinds("замкнутая процедура Р; текст без конца", false), "E_SYNTAX");
+    CHECK_STR(t_kinds("открытая процедура p(a); общая часть; двух 'процедур начало конец", false),   /* PR74 p. 427 */
+              "OPEN PROC NAME LPAREN NAME RPAREN SEMI BEGIN END");
 }
 TEST(no_comments) { CHECK_STR(t_kinds("// x", false), "SLASH SLASH NAME"); CHECK_STR(t_kinds("# x", false), "E_BAD_CHAR"); }
 TEST(damaged_input) {
