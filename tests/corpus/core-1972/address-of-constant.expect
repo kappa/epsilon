@@ -4,3 +4,4 @@ exit: 0
 stdout: a=5
 stdout: b=7
 stdout: d=8
+stderr: W_CONSTANT_ADDRESS

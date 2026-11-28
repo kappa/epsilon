@@ -253,6 +253,9 @@ static void check_expr(Checker *c, const Expr *e) {
     case EX_ADDR:
         if (e->a.kind == PR_STRING) diag_fail(c->d, E_KIND, e->a.loc, "'↑' cannot be applied to a string; the string is already an address");
         check_operand(c, &e->a);
+        if (fixed_value(c, &e->a, &v))
+            diag_warn(c->d, W_CONSTANT_ADDRESS, e->a.loc, "this is the address of a cell shared by every constant of value %" PRIu64
+                      "; storing through it does not change the constant", v);
         break;
     case EX_BIN:
         check_operand(c, &e->a);

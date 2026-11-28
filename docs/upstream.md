@@ -49,6 +49,7 @@ Every other document says "LS" and "PE" and means these files.
 | A shift count has a machine-defined limit `R`; an assignment that loses a set bit, a subscript outside the vector, an unassigned scalar are undefined or machine-dependent (LS §§6.3, 7.4, 9.3) | `ФЭСМ` fails with a named code in each case; `R` is the word size | [fesm.md](fesm.md) |
 | `portable-45` should not inherit the M-220's 36-bit arithmetic; its range is open (PE §2) | `ФЭСМ-3` keeps 36-bit arithmetic in 45-bit words, deliberately: it is the range the historical programs were written for, and nothing we have needs more. Signed and wider numbers are separate planned features | [fesm.md](fesm.md) |
 | Minsk-22 words are 37 bits with the sign (LS §2.1) | `Минск22-1` has 36, the bits a program can use | [fesm.md](fesm.md) |
+| Keywords are basic symbols of the alphabet, distinct from any sequence of letters (LS §3.3, [SYS72] §1.1.1). The EPSILON-M translator recognises a declarator by an underline mark before its letters and a space after ([SYS72] pp. 81–83), so the authors' programs freely use `код`, `слово`, `процедура`, `начало`, `конец`, `const`, `goto` as names | Keywords are reserved spellings, in lower case. An extract renames such a name. The six `Замкнутая` among 24 `замкнутая` in the EPSILON-M translator listing ([SYS72] pp. 61–88) are taken as misprints | [fesm.md](fesm.md), [esel.md](esel.md) |
 | No string literals (LS §3) | The extension `строки` | [strings.md](strings.md) |
 | Corpus groups (PE §7) | The same layout under our names: `machine-fesm` and `machine-m220` for PE's `profile-…` groups, and our own groups `header`, `ext-strings`, `lib-katun`, `kr72` (examples from the 1972 manual) | `tests/corpus/` |
 | A vector of words is a facility each machine supports or rejects (LS §4.5); the M-220 restricts subscripts to one name or number | Every machine accepts vectors of words and subscript sums. The historical limits were what a translator had not implemented yet, not properties of the machine | [machines.md](machines.md), [fesm.md](fesm.md) |
@@ -84,7 +85,8 @@ Changed in the translator to follow LS:
 - **Every code has a value** (LS §4.3): the pattern with `*` as 0, or the
   lower end of a range. A pattern or range code was `E_KIND` as an operand.
 - **`↑` applies to a number, a constant and a code** (LS §6.4). Each such
-  value gets a cell after the data words.
+  value gets a cell after the data words, shared by equal values as in the
+  M-220 translator, and taking the address draws `W_CONSTANT_ADDRESS`.
 - **Actuals are assigned in turn** (LS §7.8). They were all read first, so
   `П(q, p)` swapped; now both formals end with the old `q`. The IR lost its
   call temporaries.

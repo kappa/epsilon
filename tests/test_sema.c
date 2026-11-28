@@ -176,9 +176,10 @@ TEST(ls_0_4) {                                                     /* [SYS72] §
     CHECK(S("константа c='56'; x:=x←c", PO) == E_SHIFT_COUNT);     /* 46 */
     CHECK(S("код 's'=10**; a:='s'", PO) == E_OK);                  /* a pattern code has a value */
     CHECK(S("код 'r'=0010:1010; a:=a+'r'", PO) == E_OK);
-    CHECK(S("a:=↑5", PO) == E_OK);                                 /* every object has an address */
-    CHECK(S("константа c='7'; a:=↑c", PO) == E_OK);
-    CHECK(S("код 's'=10**; a:=↑'s'", PO) == E_OK);
+    CHECK(S("a:=↑5", PO) == E_OK && t_warn() == W_CONSTANT_ADDRESS && t_warn_loc().col == 12);   /* every object has an address */
+    CHECK(S("константа c='7'; a:=↑c", PO) == E_OK && t_warn() == W_CONSTANT_ADDRESS);
+    CHECK(S("код 's'=10**; a:=↑'s'", PO) == E_OK && t_warn() == W_CONSTANT_ADDRESS);
+    CHECK(S("b:=1; a:=↑b", PO) == E_OK && t_warn() == E_OK);
     CHECK(S("a:=↑'нет'", PO) == E_UNDECLARED);
     CHECK(S("замкнутая процедура П; начало конец; П()", PO) == E_SYNTAX);   /* no empty parentheses */
     CHECK(S("замкнутая процедура П(); начало конец", PO) == E_SYNTAX);

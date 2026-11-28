@@ -260,7 +260,7 @@ one the input is empty.
   stands ([SYS72] §1.7.3.1).
 - **`↑5` has an address.** A number, a constant or a code under `↑` gets a
   cell in `IrProgram.data` after the data words, one per distinct value;
-  lowering emits a `move` of that address.
+  lowering emits a `move` of that address. Sema warns, `W_CONSTANT_ADDRESS`.
 - **Open procedures are macros.** They are substituted on tokens before the
   parser runs, so the parser, sema and IR never see them. Tokens produced by
   an expansion carry `loc.exp`, an index into `Diag.exps`, which drives the
