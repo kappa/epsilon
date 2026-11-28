@@ -274,6 +274,7 @@ static ErrCode read_opd(Vm *vm, const Operand *o, uint64_t *out) {
     Place pl;
     ErrCode e;
     if (o->kind == OPD_IMM) { *out = o->v; return E_OK; }
+    if (o->kind == OPD_CELL) return read_cell(vm, o->v, out);            /* the common case, without the general path */
     if ((e = locate(vm, o, &pl))) return e;
     if (!pl.width || pl.width >= vm->p->word_bits) return read_cell(vm, pl.cell, out);
     uint64_t mask = low_bits(pl.width);
@@ -290,6 +291,7 @@ static ErrCode write_opd(Vm *vm, const Operand *o, uint64_t v) {
     Place pl;
     ErrCode e;
     if (o->kind == OPD_IMM) bad_ir(vm, "destination is not storage");
+    if (o->kind == OPD_CELL) return write_cell(vm, o->v, v);
     if ((e = locate(vm, o, &pl))) return e;
     if (!pl.width) return write_cell(vm, pl.cell, v);
     uint64_t mask = low_bits(pl.width);
