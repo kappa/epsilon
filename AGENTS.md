@@ -120,7 +120,10 @@ Done:
   `sysread`/`syswrite`. In `lib/ВводВывод.eps`, in EPSILON, the text
   layer, on characters: `ВВОД СИМВОЛА(x)` gives the next character or
   `КОНЕЦ ВВОДА`; `ВВОД СТРОКИ(p, m)` reads one line as a stored text, a
-  longer line cut with `СВВ` 4 and its rest left waiting; `ВЫВОД СИМВОЛА(x)`
+  longer line cut with `СВВ` 4 and its rest left waiting; `ВВОД ПОЛЯ(p, m)`
+  reads the next field of a line, an empty one at the line's end;
+  `ВВОД ЧИСЛА(x)` reads the decimal number standing here, its digits
+  counted in `СЧВВ`, and does not cross a line break; `ВЫВОД СИМВОЛА(x)`
   and `ВЫВОД СТРОКИ(p)` stop at a value that is not a character (`СВВ` 6).
   In the translator, `src/construct.c`, the raw layer, on bytes:
   `ВВОД(v, n)` and `ВЫВОД(v, n)`, also spelt `input` and `output`, become
@@ -151,21 +154,21 @@ Done:
   (`ndata` cells), placed after the named storage and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (177 programs), docs.
+- CLI, conformance corpus (182 programs), docs.
 
 Not started:
 
 - Any other extension, any service, any other library. A `нужно` or
   `--need` name that is neither `строки` nor a file found in the library
   directories fails with `E_FEATURE_UNKNOWN`.
-- Reading numbers from text. `ВВОД СИМВОЛА` is enough to write it in
-  EPSILON.
+- Reading numbers with a sign or a fraction. `ВВОД ЧИСЛА` and
+  `ВВОД СИМВОЛА` are enough to write it in EPSILON.
 - A machine whose whole program is in memory and can modify itself
   (`docs/machines.md`, "Program representation").
 - Planned next, in no fixed order: `aoc-io`, `signed-integers`, a hash-map
   library, an allocator, floating point, further backends (JavaScript, LLVM).
-  `ВводВывод` gives characters and lines; `aoc-io` still stands for
-  numbers and other text input. PE §5.2
+  `ВводВывод` gives characters, lines, fields and unsigned decimal
+  numbers; `aoc-io` still stands for other text input. PE §5.2
   suggests the allocator can be a library in EPSILON over vectors and their
   heads, not an extension or a service.
 

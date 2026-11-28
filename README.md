@@ -92,7 +92,8 @@ into `r`: its code point, or 1114112 at the end of input
 ([docs/fesm.md](docs/fesm.md#machine-commands)). The library ВводВывод
 ([docs/vvodvyvod.md](docs/vvodvyvod.md)) provides input and output
 in two layers. Text: `ВВОД СИМВОЛА` and `ВЫВОД СИМВОЛА` for one character,
-`ВВОД СТРОКИ` and `ВЫВОД СТРОКИ` for one line. Raw bytes: `ВВОД(v, n)` and
+`ВВОД СТРОКИ` and `ВЫВОД СТРОКИ` for one line, `ВВОД ПОЛЯ` for one field of
+a line, `ВВОД ЧИСЛА` for a decimal number. Raw bytes: `ВВОД(v, n)` and
 `ВЫВОД(v, n)` for `n` elements of a vector, each as the bytes its declared
 width needs; these are also the `input` and `output` of the authors' 1973
 programs. Files are opened with `ФАЙЛ` and selected with `КАНАЛ ВВОДА`

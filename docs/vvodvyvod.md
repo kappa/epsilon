@@ -11,6 +11,7 @@ feature has a layer for each, as Perl has `readline` and `print` beside
 |---|---|---|---|---|
 | Text | a character | `ВВОД СИМВОЛА(x)` | `ВЫВОД СИМВОЛА(x)` | `getc`, `print` |
 | Text | a line | `ВВОД СТРОКИ(p, m)` | `ВЫВОД СТРОКИ(p)` | `readline`, `print` |
+| Text | a field, a number | `ВВОД ПОЛЯ(p, m)`, `ВВОД ЧИСЛА(x)` | Katun | `split`, a string used as a number |
 | Raw | bytes | `ВВОД(v, n)`, `input (v, n)` | `ВЫВОД(v, n)`, `output (v, n)` | `sysread`, `syswrite` |
 
 A program selects it in its header:
@@ -92,14 +93,16 @@ connect a program to the standard procedures do in the 1972 manual.
 |---|---|---|
 | 0 | Done | all |
 | 1 | The input has ended | input |
-| 2 | Input that is not a character, when the machine reports it | `ВВОД СИМВОЛА`, `ВВОД СТРОКИ` |
+| 2 | Input that is not a character, when the machine reports it | `ВВОД СИМВОЛА`, `ВВОД СТРОКИ`, `ВВОД ПОЛЯ`, `ВВОД ЧИСЛА` |
 | 3 | The device failed, on input or on output; also a channel that is not open, or not open for that direction | all |
-| 4 | The line is longer than the room given | `ВВОД СТРОКИ` |
+| 4 | The line or the field is longer than the room given | `ВВОД СТРОКИ`, `ВВОД ПОЛЯ` |
 | 5 | The bytes read hold a value wider than the element | `ВВОД` |
 | 6 | A value that is not a character | `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ` |
 | 7 | The input ended inside an element | `ВВОД` |
 | 8 | The file was not opened | `ФАЙЛ` |
 | 9 | The channel is not an opened file, or the file refused; nothing has changed | `ЗАКРЫТЬ ФАЙЛ`, `ПЕРЕМОТАТЬ`, `ПОЗИЦИЯ` |
+| 10 | There is no number at this place | `ВВОД ЧИСЛА` |
+| 11 | The number is above 68 719 476 735 | `ВВОД ЧИСЛА` |
 
 A program may test `СВВ` and may ignore it. Nothing here ends the program
 for a condition of the outside world. `СВВ` is 0 before the first call.
@@ -112,13 +115,14 @@ more than one unit moved, whether it finished or stopped early.
 | After | `СЧВВ` is |
 |---|---|
 | `ВВОД(v, n)`, `ВЫВОД(v, n)` | The elements transferred in full: elements of a vector, whole words of a vector of words, cells from an address. `n` when `СВВ` is 0 |
-| `ВВОД СТРОКИ(p, m)` | The characters stored, the same as the length cell |
+| `ВВОД СТРОКИ(p, m)`, `ВВОД ПОЛЯ(p, m)` | The characters stored, the same as the length cell |
+| `ВВОД ЧИСЛА(x)` | The digits read, leading zeros included |
 | `ВЫВОД СТРОКИ(p)` | The characters of the text sent, not counting the line break |
 
 `ВВОД СИМВОЛА` and `ВЫВОД СИМВОЛА` do not change it. It is 0 before the
 first call.
 
-## Text: one character and one line
+## Text: characters, lines, fields and numbers
 
 ### `ВВОД СИМВОЛА(x)`
 
@@ -185,6 +189,92 @@ outcome. A line of exactly `m` characters is whole, `СВВ` 0.
 К:  стоп
 конец*
 ```
+
+### `ВВОД ПОЛЯ(p, m)`
+
+Reads the next field of the current line and stores it from address `p` as
+a stored text of at most `m` characters, like `ВВОД СТРОКИ`. A field is a
+run of characters with no separator in it.
+
+- **Separators** are the space (32), the tab (9) and the carriage return
+  (13). Any number of them before the field is skipped.
+- **The line break is not skipped.** Standing where a field should begin, it
+  is taken and the field is empty. So an empty field means the end of the
+  line, and a program that counts the fields of a line can do it.
+- **The character after the field waits.** The separator or line break that
+  ends a field is left for the next call, of this or any other text
+  procedure.
+
+| `СВВ` | Length | Meaning |
+|---|---|---|
+| 0 | 1 … `m` | A field |
+| 0 | 0 | The line has ended; its line break is taken |
+| 1 | 0 | The input has ended. A last line without a line break ends this way, with no empty field before it |
+| 4 | `m` | The field is longer than `m`. The first `m` characters are stored and the rest is the next field. With `m` 0, any field |
+| 2, 3 | what was read | As for `ВВОД СТРОКИ` |
+
+A field that the end of the input cuts short is whole, `СВВ` 0.
+
+```
+нужно ВводВывод, Катунь;
+начало
+    список П[21×45];
+    полей:=0;
+Ц:  ВВОД ПОЛЯ(П, 20);
+    СВВ=1? да К;
+    П[1]=0? да Строка;
+    полей:=полей+1; на Ц;
+Строка: ЧИСЛО(0, 0, полей); СТРОКА; полей:=0; на Ц;
+К:  стоп
+конец*
+```
+
+This prints how many fields each line has.
+
+### `ВВОД ЧИСЛА(x)`
+
+Reads the decimal number that stands at this place of the line into `x`. An
+open procedure, like `ВВОД СИМВОЛА`.
+
+- **Before the number** spaces, tabs and carriage returns are skipped, and
+  nothing else: not a line break, not a sign, not a letter.
+- **The number** is the digits `0` to `9` that follow, as many as there are.
+  `СЧВВ` is how many digits were read, so `007` is 7 with `СЧВВ` 3. That is
+  what a program needs to read a fraction: the digits after the point, and
+  how many there were.
+- **The character after the number waits** for the next call.
+
+| `СВВ` | `x` | `СЧВВ` | Meaning |
+|---|---|---|---|
+| 0 | the number | 1 or more | A number |
+| 1 | 0 | 0 | The input has ended |
+| 10 | 0 | 0 | The next character is not a digit. It waits; nothing but separators is taken |
+| 11 | 0 | the digits | The number is above 68 719 476 735, the largest the machine's arithmetic takes. All its digits are taken |
+| 2, 3 | what was read | the digits | As for `ВВОД СИМВОЛА`, in the middle of a number |
+
+It does not cross a line break: at the end of a line it gives `СВВ` 10 until
+the line break is taken, by `ВВОД ПОЛЯ` (an empty field), `ВВОД СТРОКИ` or
+`ВВОД СИМВОЛА`. There are no negative numbers (LS §4), so a `-` is not a
+digit.
+
+```
+нужно ВводВывод, Катунь;
+начало
+    сумма:=0;
+Ц:  ВВОД ЧИСЛА(x);
+    СВВ=1? да К;
+    СВВ=0? да Плюс;
+    ВВОД СИМВОЛА(прочее); на Ц;
+Плюс: сумма:=сумма+x; на Ц;
+К:  ЧИСЛО(0, 0, сумма); СТРОКА; стоп
+конец*
+```
+
+This adds up the numbers of its input, whatever stands between them.
+
+**Positions.** The character that waits after a field or a number is
+treated as the one after a cut line: `ПОЗИЦИЯ` gives its place, and `ВВОД`
+of bytes from a file begins with it ([Files](#files)).
 
 ### `ВЫВОД СИМВОЛА(x)`
 
@@ -436,8 +526,8 @@ keeping every input and output call as short as it was.
 | Name | Kind |
 |---|---|
 | `ВВОД`, `ВЫВОД`, `input`, `output` | Constructs of the translator |
-| `ВВОД СИМВОЛА` | Open procedure |
-| `ВВОД СТРОКИ`, `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ` | Closed procedures |
+| `ВВОД СИМВОЛА`, `ВВОД ЧИСЛА` | Open procedures |
+| `ВВОД СТРОКИ`, `ВВОД ПОЛЯ`, `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ` | Closed procedures |
 | `ФАЙЛ`, `ПОЗИЦИЯ` | Open procedures |
 | `ЗАКРЫТЬ ФАЙЛ`, `КАНАЛ ВВОДА`, `КАНАЛ ВЫВОДА`, `ПЕРЕМОТАТЬ` | Closed procedures |
 | `КОНЕЦ ВВОДА` | Constant, 1114112 |
@@ -454,7 +544,8 @@ Every other name in the library begins with `ь` and is private to it
 - Both layers on one stream.
 - Characters in bulk into packed vectors. `ВВОД СТРОКИ` fills cells, and a
   loop on `ВВОД СИМВОЛА` does anything else.
-- Numbers as text. `ВВОД СИМВОЛА` is enough to write that in EPSILON, and
-  Katun prints them.
+- Numbers with a sign, a fraction or another base, and printing numbers.
+  `ВВОД ЧИСЛА` and `ВВОД СИМВОЛА` are enough to read the first three in
+  EPSILON; Katun prints.
 - Removing or renaming files, or listing a directory.
 - The procedures of the 1972 manual's listing 22 (`ввод`, `текст`, `лента`).

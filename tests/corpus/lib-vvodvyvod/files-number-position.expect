@@ -1,0 +1,7 @@
+source: docs/vvodvyvod.md
+args: run --dump число,где,б1,дальше
+exit: 0
+stdout: число=12
+stdout: где=2
+stdout: б1=97
+stdout: дальше=98

@@ -1,0 +1,15 @@
+source: docs/vvodvyvod.md
+args: run --dump а,ан,а3,ас,б,бн,б1,в,вн,г,д,дн
+exit: 0
+stdout: а=4
+stdout: ан=3
+stdout: а3=99
+stdout: ас=3
+stdout: б=0
+stdout: бн=3
+stdout: б1=100
+stdout: в=0
+stdout: вн=2
+stdout: г=10
+stdout: д=4
+stdout: дн=0
