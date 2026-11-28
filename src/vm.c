@@ -453,7 +453,7 @@ static ErrCode read_byte(Vm *vm, const Instr *in) {
    mode m. The result is its channel, or 0 if it was not opened. */
 static ErrCode open_channel(Vm *vm, const Instr *in) {
     uint64_t p = 0, mode = 0, n = 0, c = 0;
-    char name[NAME_MAX_BYTES + 4];
+    char name[NAME_MAX_BYTES + 4 + 1];                  /* the character that goes over the limit is still written, and the end */
     size_t len = 0, k = CH_FIRST;
     ErrCode e;
     if ((e = read_opd(vm, &in->a, &p)) || (e = read_opd(vm, &in->b, &mode)) || (e = read_cell(vm, p, &n))) return e;

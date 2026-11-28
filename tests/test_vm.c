@@ -197,6 +197,8 @@ TEST(channels) {
                 "a,b,p", v) == E_OK && v[0] == 65 && v[1] == 90 && v[2] == 4);                /* both ways, not truncated */
     CHECK(t_run(F("(5, " NAME ", 2, k); (6, 0, k, c); (5, " NAME ", 1, k); (4, 0, k, a);"), "a", v) == E_OK && v[0] == 256);   /* truncated */
     CHECK(t_run(F("(5, " NAME ", 9, k);"), "k", v) == E_OK && v[0] == 0);                    /* no such mode */
+    CHECK(t_run(F("список т[3000×45]; т[1]:=2049; и:=1; ц: и:=и+1; т[и]:=1103; и<2049? да ц; т[2050]:=128512; (5, т, 1, k);"),
+                "k", v) == E_OK && v[0] == 0);                                                /* 4096 bytes and one character more: too long */
     CHECK(t_run(F("(1, 65, 7, r); (3, 65, 7, q); (2, 0, 7, a); (4, 0, 7, b); (6, 0, 7, c); (7, 0, 7, s); (10, 0, 7, p);"),
                 "r,q,a,b,c,s,p", v) == E_OK);                                                 /* a channel that is not open */
     CHECK(v[0] == 1 && v[1] == 1 && v[2] == 1114114 && v[3] == 257 && v[4] == 1 && v[5] == 1 && v[6] == 35184372088831);
