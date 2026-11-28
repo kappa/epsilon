@@ -120,7 +120,7 @@ static uint64_t fixed_cell(Lowerer *l, uint64_t v) {
 }
 
 static void lower_assign(Lowerer *l, const Stmt *s) {
-    const Expr *e = &s->expr;
+    const Expr *e = &as_assign(s)->expr;
     Instr in = { .loc = s->loc, .a = operand(l, &e->a) };
     switch (e->kind) {
     case EX_PRIM:  in.op = I_MOVE; break;
@@ -131,20 +131,20 @@ static void lower_assign(Lowerer *l, const Stmt *s) {
     case EX_SHIFT: in.op = e->op == T_SHL ? I_SHL : I_SHR; in.b = operand(l, &e->b); break;
     case EX_BIN:   in.op = I_BIN; in.sub = bin_sub(e->op); in.b = operand(l, &e->b); break;
     }
-    in.dst = operand(l, &s->dst);
+    in.dst = operand(l, &as_assign(s)->dst);
     push(l, in);
 }
 
 static void lower_cond(Lowerer *l, const Stmt *s) {
-    Instr in = { .loc = s->loc, .a = operand(l, &s->lhs) };
-    if (s->relop == T_IN || s->relop == T_NOTIN) {
+    Instr in = { .loc = s->loc, .a = operand(l, &as_cond(s)->lhs) };
+    if (as_cond(s)->relop == T_IN || as_cond(s)->relop == T_NOTIN) {
         in.op = I_BR_IN;
-        in.sub = s->relop == T_NOTIN ? 'n' : 0;
-        in.aux = (uint32_t)(sema_code(l->s, s->rhs.name) - l->s->codes);
+        in.sub = as_cond(s)->relop == T_NOTIN ? 'n' : 0;
+        in.aux = (uint32_t)(sema_code(l->s, as_cond(s)->rhs.name) - l->s->codes);
     } else {
         in.op = I_BR;
-        in.sub = rel_sub(s->relop);
-        in.b = operand(l, &s->rhs);
+        in.sub = rel_sub(as_cond(s)->relop);
+        in.b = operand(l, &as_cond(s)->rhs);
     }
     push_to(l, in, s->name);
 }
@@ -153,20 +153,20 @@ static void lower_cond(Lowerer *l, const Stmt *s) {
    actual that names an earlier formal sees the new value. */
 static void lower_call(Lowerer *l, const Stmt *s) {
     const Stmt *proc = sym(l, s->name)->decl;
-    for (size_t i = 0; i < s->nargs; i++)
-        push(l, (Instr){ .op = I_MOVE, .loc = s->loc, .dst = cell(addr(sym(l, proc->formals[i].name))),
-                         .a = operand(l, &s->args[i]) });
+    for (size_t i = 0; i < as_call(s)->nargs; i++)
+        push(l, (Instr){ .op = I_MOVE, .loc = s->loc, .dst = cell(addr(sym(l, as_proc(proc)->formals[i].name))),
+                         .a = operand(l, &as_call(s)->args[i]) });
     push_to(l, (Instr){ .op = I_CALL, .loc = s->loc }, s->name);
 }
 
 static void lower_command(Lowerer *l, const Stmt *s) {
-    if (s->nargs != 3)
+    if (as_call(s)->nargs != 3)
         diag_fail(l->d, M_COMMAND, s->loc, "raw machine commands cannot be executed by this backend");
-    const Command *c = command_find(l->machine, (unsigned)s->value);
-    push(l, (Instr){ .op = I_CMD, .loc = s->loc, .aux = (uint32_t)s->value,
-                     .a = c->a1 ? operand(l, &s->args[0]) : imm(0),
-                     .b = c->a2 ? operand(l, &s->args[1]) : imm(0),
-                     .dst = c->a3 ? operand(l, &s->args[2]) : (Operand){ .kind = OPD_NONE } });
+    const Command *c = command_find(l->machine, (unsigned)as_call(s)->value);
+    push(l, (Instr){ .op = I_CMD, .loc = s->loc, .aux = (uint32_t)as_call(s)->value,
+                     .a = c->a1 ? operand(l, &as_call(s)->args[0]) : imm(0),
+                     .b = c->a2 ? operand(l, &as_call(s)->args[1]) : imm(0),
+                     .dst = c->a3 ? operand(l, &as_call(s)->args[2]) : (Operand){ .kind = OPD_NONE } });
 }
 
 static void lower_stmts(Lowerer *l, const StmtVec *v);
@@ -198,14 +198,14 @@ static void lower_stmt(Lowerer *l, const Stmt *s) {
         break;
     case ST_VECTOR: case ST_WORDVECTOR:
         push(l, (Instr){ .op = I_ALLOC, .loc = s->loc, .dst = cell(addr(sym(l, s->name))),
-                         .a = atom_operand(l, &s->length), .aux = s->kind == ST_VECTOR ? s->widths[0] : 0 });
+                         .a = atom_operand(l, &as_decl(s)->length), .aux = s->kind == ST_VECTOR ? as_decl(s)->widths[0] : 0 });
         break;
     case ST_PROC:
         jump = push(l, (Instr){ .op = I_JUMP, .loc = s->loc });
         mark(l, s->name, jump + 1);
         proc = l->procs.len;
         VEC_PUSH(l->a, l->procs, (IrProc){ jump + 1, 0 });
-        lower_stmts(l, &s->body);
+        lower_stmts(l, &as_proc(s)->body);
         l->procs.data[proc].end = push(l, (Instr){ .op = I_RET, .loc = s->loc });
         l->code.data[jump].target = (uint32_t)l->code.len;
         break;

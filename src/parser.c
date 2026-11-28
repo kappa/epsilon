@@ -3,9 +3,11 @@
 #include <inttypes.h>
 #include <limits.h>
 #include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
 
-enum { CLOSED_NESTING_MAX = 256,
-       STATEMENTS_MAX = 100000 };       /* a statement is large in memory; see docs/translator.md, "Limits" */       /* same as open-procedure nesting; bounds the recursion of every stage */
+enum { CLOSED_NESTING_MAX = 256,     /* same as open-procedure nesting; bounds the recursion of every stage */
+       STATEMENTS_MAX = 100000 };    /* what the translator's memory allows; see docs/translator.md, "Limits" */
 
 typedef struct {
     Arena *a; Diag *d; const Machine *machine; bool strict;
@@ -13,6 +15,7 @@ typedef struct {
     uint64_t max;                     /* largest word value */
     unsigned closed_depth;            /* closed-procedure declarations currently open */
     unsigned nstmts;                  /* statements and declared items so far, bodies of procedures included */
+    unsigned widths[SYLLABLES_MAX];   /* the widths of the declaration being read, before keep_widths */
     Program *prog;
 } Parser;
 
@@ -140,6 +143,11 @@ static Expr parse_expr(Parser *p) {
     return e;
 }
 
+void ast_wrong_kind(StmtKind got, unsigned wanted) {
+    fprintf(stderr, "epsilon: internal error: a statement of kind %d was read as one of the kinds in set %#x\n", (int)got, wanted);
+    abort();
+}
+
 static bool is_relop(TokKind k) {
     return k == T_LT || k == T_LE || k == T_GT || k == T_GE || k == T_EQ || k == T_NE || k == T_IN || k == T_NOTIN;
 }
@@ -147,15 +155,15 @@ static bool is_relop(TokKind k) {
 /* Optional `( primary {, primary} )` after a call target. A call has parentheses
    exactly when it has actuals ([SYS72] §1.6.5.1). */
 static void parse_call_args(Parser *p, Stmt *s) {
-    s->kind = ST_CALL;
+    stmt_begin(s, ST_CALL);
     if (!accept(p, T_LPAREN)) return;
     struct { Primary *data; size_t len, cap; } args = { 0 };
     if (cur(p)->kind == T_RPAREN)
         diag_fail(p->d, E_SYNTAX, cur(p)->loc, "empty parentheses; a call with no actuals is written without them");
     do VEC_PUSH(p->a, args, parse_primary(p)); while (accept(p, T_COMMA));
     expect(p, T_RPAREN, "',' or ')'");
-    s->args = args.data;
-    s->nargs = args.len;
+    as_call(s)->args = args.data;
+    as_call(s)->nargs = args.len;
 }
 
 /* Assignment, conditional or call starting with a primary. */
@@ -166,16 +174,16 @@ static void parse_simple(Parser *p, Stmt *s) {
     if (k == T_ASSIGN) {
         if (a.kind != PR_REF) diag_fail(p->d, E_SYNTAX, a.loc, "the destination of ':=' must be a value name");
         next(p);
-        s->kind = ST_ASSIGN;
-        s->dst = a;
-        s->expr = parse_expr(p);
+        stmt_begin(s, ST_ASSIGN);
+        as_assign(s)->dst = a;
+        as_assign(s)->expr = parse_expr(p);
     } else if (is_relop(k)) {
         next(p);
-        s->kind = ST_COND;
-        s->lhs = a;
-        s->relop = k;
+        stmt_begin(s, ST_COND);
+        as_cond(s)->lhs = a;
+        as_cond(s)->relop = k;
         if ((k == T_IN || k == T_NOTIN) && cur(p)->kind != T_QUOTED) syntax(p, "a quoted code name");
-        s->rhs = parse_primary(p);
+        as_cond(s)->rhs = parse_primary(p);
         expect(p, T_QUESTION, "'?'");
         expect(p, T_YES, "'да'");
         Token *target = expect_program_name(p);
@@ -193,9 +201,16 @@ static void parse_simple(Parser *p, Stmt *s) {
 
 static void add_width(Parser *p, Stmt *s, const Token *t) {
     uint64_t w = number(p, t);
-    if (s->nwidths == SYLLABLES_MAX) diag_fail(p->d, E_WIDTH, t->loc, "more than %u syllables", (unsigned)SYLLABLES_MAX);
+    if (as_decl(s)->nwidths == SYLLABLES_MAX) diag_fail(p->d, E_WIDTH, t->loc, "more than %u syllables", (unsigned)SYLLABLES_MAX);
     if (w > UINT_MAX) diag_fail(p->d, E_WIDTH, t->loc, "width %s is too large", t->text);
-    s->widths[s->nwidths++] = (unsigned)w;
+    p->widths[as_decl(s)->nwidths++] = (unsigned)w;
+}
+
+/* The widths read by add_width go from the parser's own array into the arena, at their number. */
+static void keep_widths(Parser *p, Stmt *s) {
+    StmtDecl *d = as_decl(s);
+    d->widths = arena_alloc(p->a, d->nwidths * sizeof *d->widths);
+    memcpy(d->widths, p->widths, d->nwidths * sizeof *d->widths);
 }
 
 /* Appends one bit to *v, failing with E_WIDTH once the value needs more than word_bits bits. */
@@ -269,18 +284,19 @@ static void parse_code_tail(Parser *p, Stmt *s) {
             diag_fail(p->d, E_CODE_RANGE, hi.loc, "range low endpoint is above the high endpoint");
     }
     uint64_t all = lo.nbits == 64 ? UINT64_MAX : ((uint64_t)1 << lo.nbits) - 1;
-    s->code = (CodeSet){ lo.nbits, lo.mask, lo.bits, hi.bits, !range && lo.mask == all };
+    as_code(s)->set = (CodeSet){ lo.nbits, lo.mask, lo.bits, hi.bits, !range && lo.mask == all };
 }
 
 /* `[ length × width {: width} ]`; more than one width only for a vector of words. */
 static void parse_vector_shape(Parser *p, Stmt *s, bool words) {
     expect(p, T_LBRACK, "'['");
-    s->length = parse_atom(p);
+    as_decl(s)->length = parse_atom(p);
     if (!is_times(p)) syntax(p, "'×'");
     next(p);
     do add_width(p, s, expect(p, T_NUMBER, "an element width"));
     while (words && accept(p, T_COLON));
     expect(p, T_RBRACK, words ? "':' or ']'" : "']'");
+    keep_widths(p, s);
 }
 
 static void count_statement(Parser *p, const Stmt *s) {
@@ -295,24 +311,25 @@ static void parse_tail(Parser *p, Stmt *s, TokKind declarator, bool words) {
     s->name_loc = name->loc;
     switch (declarator) {
     case T_CONST:
-        s->kind = ST_CONST;
+        stmt_begin(s, ST_CONST);
         expect(p, T_EQ, "'='");
-        s->value = parse_const_bits(p);
+        as_const(s)->value = parse_const_bits(p);
         break;
     case T_CODE:
-        s->kind = ST_CODE;
+        stmt_begin(s, ST_CODE);
         expect(p, T_EQ, "'='");
         parse_code_tail(p, s);
         break;
     case T_WORD:
-        s->kind = ST_WORD;
+        stmt_begin(s, ST_WORD);
         expect(p, T_LBRACK, "'['");
         do add_width(p, s, expect(p, T_NUMBER, "a syllable width"));
         while (accept(p, T_COLON));
         expect(p, T_RBRACK, "':' or ']'");
+        keep_widths(p, s);
         break;
     default:
-        s->kind = words ? ST_WORDVECTOR : ST_VECTOR;
+        stmt_begin(s, words ? ST_WORDVECTOR : ST_VECTOR);
         parse_vector_shape(p, s, words);
         break;
     }
@@ -342,7 +359,7 @@ static void parse_closed(Parser *p, Stmt *s) {
                   (unsigned)CLOSED_NESTING_MAX);
     expect(p, T_PROC, "'процедура'");
     Token *name = expect_program_name(p);
-    s->kind = ST_PROC;
+    stmt_begin(s, ST_PROC);
     s->name = key(p, name);
     s->name_loc = name->loc;
     if (accept(p, T_LPAREN)) {
@@ -352,12 +369,12 @@ static void parse_closed(Parser *p, Stmt *s) {
             VEC_PUSH(p->a, formals, (Atom){ false, 0, key(p, f), f->loc });
         } while (accept(p, T_COMMA));
         expect(p, T_RPAREN, "',' or ')'");
-        s->formals = formals.data;
-        s->nformals = formals.len;
+        as_proc(s)->formals = formals.data;
+        as_proc(s)->nformals = formals.len;
     }
     expect(p, T_SEMI, "';'");
     expect(p, T_BEGIN, "'начало'");
-    parse_stmts(p, &s->body);
+    parse_stmts(p, &as_proc(s)->body);
     expect(p, T_END, "';' or 'конец'");
     p->closed_depth--;
 }
@@ -373,7 +390,7 @@ static void parse_raw_command(Parser *p, Stmt *s) {
         if (k == T_LPAREN) depth++;
         if (k == T_RPAREN && --depth == 0) break;
     }
-    s->raw = (TokenVec){ &p->toks.data[start], p->i - start, p->i - start };
+    as_call(s)->raw = (TokenVec){ &p->toks.data[start], p->i - start, p->i - start };
     next(p);
 }
 
@@ -386,17 +403,17 @@ static void parse_command(Parser *p, Stmt *s) {
     for (uint32_t i = 0; i < op->len; i++) {
         unsigned digit = (unsigned)(op->text[i] - '0');
         if (digit > 7) diag_fail(p->d, E_SYNTAX, op->loc, "operation code %s is not octal", op->text);
-        if (s->value > (p->max - digit) / 8)
+        if (as_call(s)->value > (p->max - digit) / 8)
             diag_fail(p->d, E_NUM_RANGE, op->loc, "operation code %s is larger than the largest %u-bit word",
                       op->text, p->machine->word_bits);
-        s->value = s->value * 8 + digit;
+        as_call(s)->value = as_call(s)->value * 8 + digit;
     }
     next(p);
-    s->nargs = 3;
-    s->args = arena_alloc(p->a, 3 * sizeof *s->args);
+    as_call(s)->nargs = 3;
+    as_call(s)->args = arena_alloc(p->a, 3 * sizeof *as_call(s)->args);
     for (size_t i = 0; i < 3; i++) {
         expect(p, T_COMMA, "','");
-        s->args[i] = parse_primary(p);
+        as_call(s)->args[i] = parse_primary(p);
     }
     expect(p, T_RPAREN, "')' after the third field");
 }
@@ -404,7 +421,7 @@ static void parse_command(Parser *p, Stmt *s) {
 /* A defined set: the four-field form, or the one-field form `(n)` of a data word
    (docs/fesm.md, "Data words"). Sema decides which statements are data. */
 static void parse_machine(Parser *p, Stmt *s) {
-    s->kind = ST_MACHINE;
+    stmt_begin(s, ST_MACHINE);
     if (p->machine->commands.kind != CS_DEFINED) { parse_raw_command(p, s); return; }
     size_t start = p->i + 1;
     if (ahead(p) == T_NUMBER && p->toks.data[start + 1].kind == T_RPAREN) {
@@ -412,7 +429,7 @@ static void parse_machine(Parser *p, Stmt *s) {
     } else {
         parse_command(p, s);
     }
-    s->raw = (TokenVec){ &p->toks.data[start], p->i - 1 - start, p->i - 1 - start };
+    as_call(s)->raw = (TokenVec){ &p->toks.data[start], p->i - 1 - start, p->i - 1 - start };
 }
 
 static void parse_statement(Parser *p, StmtVec *out) {
@@ -427,19 +444,19 @@ static void parse_statement(Parser *p, StmtVec *out) {
     s.loc = t->loc;
     switch (t->kind) {
     case T_SEMI: case T_END:
-        s.kind = ST_EMPTY;
+        stmt_begin(&s, ST_EMPTY);
         break;
     case T_GOTO: {
         next(p);
         Token *target = expect_program_name(p);
-        s.kind = ST_GOTO;
+        stmt_begin(&s, ST_GOTO);
         s.name = key(p, target);
         s.name_loc = target->loc;
         break;
     }
     case T_STOP:
         next(p);
-        s.kind = ST_STOP;
+        stmt_begin(&s, ST_STOP);
         break;
     case T_CONST: case T_CODE: case T_WORD: case T_VECTOR:
         parse_declarations(p, out, s);
@@ -471,8 +488,8 @@ static void parse_stmts(Parser *p, StmtVec *out) {
 
 Program *parse(Arena *a, Diag *d, const Machine *machine, TokenVec toks, bool strict) {
     Program *prog = arena_alloc(a, sizeof *prog);
-    Parser p = { a, d, machine, strict, toks, 0,
-                 machine->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << machine->word_bits) - 1, 0, 0, prog };
+    Parser p = { .a = a, .d = d, .machine = machine, .strict = strict, .toks = toks,
+                 .max = machine->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << machine->word_bits) - 1, .prog = prog };
     expect(&p, T_BEGIN, "'начало'");
     parse_stmts(&p, &prog->stmts);
     prog->end_loc = expect(&p, T_END, "';' or 'конец'")->loc;

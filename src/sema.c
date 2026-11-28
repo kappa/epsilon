@@ -282,15 +282,15 @@ static void check_expr(Checker *c, const Expr *e) {
 
 static void check_widths(Checker *c, const Stmt *s, Symbol *sym, bool syllables) {
     uint64_t sum = 0;
-    for (unsigned i = 0; i < s->nwidths; i++) {
-        if (s->widths[i] == 0) diag_fail(c->d, E_WIDTH, s->name_loc, "width %u of '%s' is zero", i + 1, s->name);
-        sum += s->widths[i];
+    for (unsigned i = 0; i < as_decl(s)->nwidths; i++) {
+        if (as_decl(s)->widths[i] == 0) diag_fail(c->d, E_WIDTH, s->name_loc, "width %u of '%s' is zero", i + 1, s->name);
+        sum += as_decl(s)->widths[i];
     }
     if (sum > c->machine->word_bits)
         diag_fail(c->d, E_WIDTH, s->name_loc, "%s of '%s' %s %" PRIu64 " bits; the word has %u",
                   syllables ? "syllables" : "element", s->name, syllables ? "total" : "is", sum, c->machine->word_bits);
-    sym->nwidths = s->nwidths;
-    memcpy(sym->widths, s->widths, sizeof s->widths);
+    sym->nwidths = as_decl(s)->nwidths;
+    memcpy(sym->widths, as_decl(s)->widths, as_decl(s)->nwidths * sizeof *as_decl(s)->widths);
 }
 
 static void check_target(Checker *c, const Stmt *s) {
@@ -301,11 +301,11 @@ static void check_target(Checker *c, const Stmt *s) {
 }
 
 static void check_formals(Checker *c, const Stmt *s) {
-    for (size_t i = 0; i < s->nformals; i++) {
-        const Atom *f = &s->formals[i];
+    for (size_t i = 0; i < as_proc(s)->nformals; i++) {
+        const Atom *f = &as_proc(s)->formals[i];
         check_name(c, f->name, f->loc, true);
         for (size_t j = 0; j < i; j++)
-            if (strcmp(s->formals[j].name, f->name) == 0)
+            if (strcmp(as_proc(s)->formals[j].name, f->name) == 0)
                 diag_fail(c->d, E_DUP_NAME, f->loc, "formal '%s' is repeated", f->name);
         Symbol *old = find(c, f->name);
         if (!old) { new_scalar(c, f->name, f->loc, false); continue; }
@@ -317,21 +317,21 @@ static void check_formals(Checker *c, const Stmt *s) {
 
 /* docs/machines.md, "The four-field form". */
 static void check_command(Checker *c, const Stmt *s) {
-    const Command *k = s->value <= UINT_MAX ? command_find(c->machine, (unsigned)s->value) : NULL;
-    if (!k) diag_fail(c->d, M_COMMAND, s->name_loc, "machine %s has no command %" PRIo64, c->machine->id, s->value);
+    const Command *k = as_call(s)->value <= UINT_MAX ? command_find(c->machine, (unsigned)as_call(s)->value) : NULL;
+    if (!k) diag_fail(c->d, M_COMMAND, s->name_loc, "machine %s has no command %" PRIo64, c->machine->id, as_call(s)->value);
     const bool used[3] = { k->a1, k->a2, k->a3 };
     for (int i = 0; i < 3; i++) {
-        const Primary *f = &s->args[i];
+        const Primary *f = &as_call(s)->args[i];
         if (!used[i]) {
             if (f->kind != PR_NUM || f->num != 0)
                 diag_fail(c->d, M_COMMAND, f->loc, "field a%d of command %" PRIo64 " is unused and must be 0",
-                          i + 1, s->value);
+                          i + 1, as_call(s)->value);
         } else if (i < 2) {
             check_operand(c, f);
         } else {
             if (f->kind != PR_REF)
                 diag_fail(c->d, E_KIND, f->loc, "field a3 of command %" PRIo64 " is an output and needs a value name",
-                          s->value);
+                          as_call(s)->value);
             check_ref(c, f, true);
         }
     }
@@ -342,8 +342,8 @@ static void check_stmts(Checker *c, const StmtVec *v);
 /* docs/fesm.md, "Data words": `(n)` or `(op, a1, a2, a3)`, all octal; the second is packed 9+12+12+12 as on the M-220. */
 static uint64_t data_word(Checker *c, const Stmt *s) {
     static const unsigned four[4] = { 9, 12, 12, 12 };
-    const Token *t = s->raw.data;
-    size_t n = s->raw.len, fields = (n + 1) / 2;
+    const Token *t = as_call(s)->raw.data;
+    size_t n = as_call(s)->raw.len, fields = (n + 1) / 2;
     bool shape = (n == 1 || n == 7);
     for (size_t i = 0; shape && i < n; i++) shape = t[i].kind == (i % 2 ? T_COMMA : T_NUMBER);
     if (!shape)
@@ -374,27 +374,27 @@ static void check_stmt(Checker *c, const Stmt *s) {
     case ST_EMPTY: case ST_STOP:
         break;
     case ST_ASSIGN:
-        check_ref(c, &s->dst, true);
-        check_expr(c, &s->expr);
+        check_ref(c, &as_assign(s)->dst, true);
+        check_expr(c, &as_assign(s)->expr);
         break;
     case ST_GOTO:
         check_target(c, s);
         break;
     case ST_COND:
-        check_operand(c, &s->lhs);
-        if (s->relop == T_IN || s->relop == T_NOTIN) check_code_name(c, &s->rhs);
-        else check_operand(c, &s->rhs);
+        check_operand(c, &as_cond(s)->lhs);
+        if (as_cond(s)->relop == T_IN || as_cond(s)->relop == T_NOTIN) check_code_name(c, &as_cond(s)->rhs);
+        else check_operand(c, &as_cond(s)->rhs);
         check_target(c, s);
         break;
     case ST_CONST:
-        declare(c, s->name, s->name_loc, SY_CONST, false)->value = s->value;
+        declare(c, s->name, s->name_loc, SY_CONST, false)->value = as_const(s)->value;
         break;
     case ST_CODE:
         check_name(c, s->name, s->name_loc, false);
         if (sema_code(&c->t->pub, s->name))
             diag_fail(c->d, E_DUP_NAME, s->name_loc, "code '%s' is already declared", s->name);
         map_put(c->a, &c->t->codes, s->name, c->t->codev.len);
-        VEC_PUSH(c->a, c->t->codev, (CodeSym){ s->name, s->code });
+        VEC_PUSH(c->a, c->t->codev, (CodeSym){ s->name, as_code(s)->set });
         c->t->pub.codes = c->t->codev.data;
         c->t->pub.ncodes = c->t->codev.len;
         break;
@@ -404,13 +404,13 @@ static void check_stmt(Checker *c, const Stmt *s) {
     case ST_WORDVECTOR:
     case ST_VECTOR:
         sym = declare(c, s->name, s->name_loc, s->kind == ST_VECTOR ? SY_VECTOR : SY_WORDVECTOR, false);
-        check_atom(c, &s->length, false, &v);
+        check_atom(c, &as_decl(s)->length, false, &v);
         check_widths(c, s, sym, s->kind == ST_WORDVECTOR);
         break;
     case ST_PROC:
         declare(c, s->name, s->name_loc, SY_CLOSED, true)->decl = s;
         check_formals(c, s);
-        check_stmts(c, &s->body);
+        check_stmts(c, &as_proc(s)->body);
         break;
     case ST_CALL:
         sym = find(c, s->name);
@@ -418,16 +418,16 @@ static void check_stmt(Checker *c, const Stmt *s) {
             diag_fail(c->d, E_UNDECLARED, s->name_loc,
                       "procedure '%s' is not declared before this call, "
                       "and no selected feature or needed file provides it", s->name);
-        if (s->nargs != sym->decl->nformals)
+        if (as_call(s)->nargs != as_proc(sym->decl)->nformals)
             diag_fail(c->d, E_ARITY, s->name_loc, "'%s' takes %zu arguments, not %zu",
-                      s->name, sym->decl->nformals, s->nargs);
-        for (size_t i = 0; i < s->nargs; i++) check_operand(c, &s->args[i]);
+                      s->name, as_proc(sym->decl)->nformals, as_call(s)->nargs);
+        for (size_t i = 0; i < as_call(s)->nargs; i++) check_operand(c, &as_call(s)->args[i]);
         break;
     case ST_MACHINE:
         if (c->next_word < c->words.len && c->words.data[c->next_word].stmt == s)
             c->words.data[c->next_word++].value = data_word(c, s);
-        else if (c->machine->commands.kind == CS_DEFINED && !s->nargs)
-            diag_fail(c->d, M_COMMAND, s->loc, "'(%s)' is not a command of machine %s, and %s", s->raw.data[0].text, c->machine->id,
+        else if (c->machine->commands.kind == CS_DEFINED && !as_call(s)->nargs)
+            diag_fail(c->d, M_COMMAND, s->loc, "'(%s)' is not a command of machine %s, and %s", as_call(s)->raw.data[0].text, c->machine->id,
                       s->label ? "its label is a jump target, so it is not a data word" : "no label makes it a data word");
         else if (c->machine->commands.kind == CS_DEFINED) check_command(c, s);
         else if (c->machine->commands.kind != CS_OPAQUE)
@@ -476,25 +476,25 @@ static void mark_uses(Checker *c, const StmtVec *v) {
         const Stmt *s = &v->data[i];
         switch (s->kind) {
         case ST_ASSIGN:
-            mark_primary(c, &s->dst);
-            mark_primary(c, &s->expr.a);
-            if (s->expr.kind == EX_BIN || s->expr.kind == EX_SHIFT) mark_primary(c, &s->expr.b);
+            mark_primary(c, &as_assign(s)->dst);
+            mark_primary(c, &as_assign(s)->expr.a);
+            if (as_assign(s)->expr.kind == EX_BIN || as_assign(s)->expr.kind == EX_SHIFT) mark_primary(c, &as_assign(s)->expr.b);
             break;
         case ST_GOTO: mark_jump(c, s); break;
-        case ST_COND: mark_jump(c, s); mark_primary(c, &s->lhs); mark_primary(c, &s->rhs); break;
-        case ST_VECTOR: case ST_WORDVECTOR: mark_atom(c, &s->length); break;
+        case ST_COND: mark_jump(c, s); mark_primary(c, &as_cond(s)->lhs); mark_primary(c, &as_cond(s)->rhs); break;
+        case ST_VECTOR: case ST_WORDVECTOR: mark_atom(c, &as_decl(s)->length); break;
         case ST_CALL: case ST_MACHINE:
-            for (size_t k = 0; k < s->nargs; k++) mark_primary(c, &s->args[k]);
+            for (size_t k = 0; k < as_call(s)->nargs; k++) mark_primary(c, &as_call(s)->args[k]);
             break;
-        case ST_PROC: mark_uses(c, &s->body); break;
+        case ST_PROC: mark_uses(c, &as_proc(s)->body); break;
         default: break;
         }
     }
 }
 
 static bool numbers_only(const Stmt *s) {
-    for (size_t i = 0; i < s->raw.len; i++)
-        if (s->raw.data[i].kind != T_NUMBER && s->raw.data[i].kind != T_COMMA) return false;
+    for (size_t i = 0; i < as_call(s)->raw.len; i++)
+        if (as_call(s)->raw.data[i].kind != T_NUMBER && as_call(s)->raw.data[i].kind != T_COMMA) return false;
     return true;
 }
 
@@ -505,7 +505,7 @@ static void find_blocks(Checker *c, const StmtVec *v) {
     bool in_block = false;
     for (size_t i = 0; i < v->len; i++) {
         const Stmt *s = &v->data[i];
-        if (s->kind == ST_PROC) find_blocks(c, &s->body);
+        if (s->kind == ST_PROC) find_blocks(c, &as_proc(s)->body);
         if (s->kind != ST_MACHINE) { in_block = false; continue; }
         Symbol *label = s->label ? find(c, s->label) : NULL;
         bool first = !in_block && label && !label->jumped                      /* a jump target is a command */
@@ -521,7 +521,7 @@ static void register_labels(Checker *c, const StmtVec *v) {
     for (size_t i = 0; i < v->len; i++) {
         const Stmt *s = &v->data[i];
         if (s->label) register_name(c, s->label, s->label_loc, SY_LABEL, s);
-        if (s->kind == ST_PROC) register_labels(c, &s->body);
+        if (s->kind == ST_PROC) register_labels(c, &as_proc(s)->body);
     }
 }
 

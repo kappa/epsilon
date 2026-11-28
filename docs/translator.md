@@ -44,10 +44,11 @@ it (`docs/upstream.md` lists the departures).
 - `E_OPEN_SIZE` also caps the total number of tokens copied during
   substitution, not only the size of the expanded program, so chains of
   empty-bodied open procedures cannot run for unbounded time.
-- `E_STATEMENTS` is there because a statement is large in the translator's
-  memory, about 4 KB: without the limit a source file well inside 16 MiB
-  ends in exhausted memory, not in a diagnostic. 100 000 statements need
-  about half a gigabyte.
+- `E_STATEMENTS` is there because of the translator's memory: without the
+  limit a source file well inside 16 MiB ends in exhausted memory, not in a
+  diagnostic. A statement is 224 bytes in the syntax tree, about 1.7 KB in
+  all with its tokens and instructions; 100 000 statements `x:=1` need
+  about 170 MB.
 - A code or constant literal on the left of `:=` (`'+':=1`) is `E_SYNTAX`:
   the grammar requires a variable reference there.
 
