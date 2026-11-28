@@ -65,20 +65,20 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     library_entry_check(a, d, &out->header, d->files.len ? d->files.data[0] : "");
     out->config = config_resolve(a, d, &out->header, sel, feature_table, feature_count);
     out->config.has_backend = backend_find(out->config.machine, NULL) != NULL;
-    const Machine *p = out->config.machine;
+    const Machine *machine = out->config.machine;
     TokenVec prog = splice(a, join_spaced(a, d, toks + out->header.body, out->tokens.len - out->header.body), &out->config);
     out->program = prog;
     check_strings(d, prog, &out->config);
     if (upto == STAGE_HEADER) return true;
 
-    out->expanded = expand_open(a, d, p, prog);
+    out->expanded = expand_open(a, d, machine, prog);
     out->expanded.tokens = construct_expand(a, d, &out->config, out->expanded.tokens);
     if (upto == STAGE_EXPAND) return true;
 
-    out->ast = parse(a, d, p, out->expanded.tokens, strict);
+    out->ast = parse(a, d, machine, out->expanded.tokens, strict);
     if (upto == STAGE_PARSE) return true;
 
-    out->sema = sema_check(a, d, p, out->ast, out->expanded.macros, out->expanded.nmacros,
+    out->sema = sema_check(a, d, machine, out->ast, out->expanded.macros, out->expanded.nmacros,
                            load_ranks(a, d, &out->config), d->files.len, strict);
     if (upto == STAGE_SEMA) return true;
 

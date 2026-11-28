@@ -7,7 +7,7 @@ enum { MAX_WIDTHS = sizeof ((Stmt *)0)->widths / sizeof ((Stmt *)0)->widths[0],
        MAX_CLOSED_NESTING = 256 };       /* same as open-procedure nesting; bounds the recursion of every stage */
 
 typedef struct {
-    Arena *a; Diag *d; const Machine *pr; bool strict;
+    Arena *a; Diag *d; const Machine *machine; bool strict;
     TokenVec toks; size_t i;          /* toks.data[i] is the current token; never moves past T_EOF */
     uint64_t max;                     /* largest word value */
     unsigned closed_depth;            /* closed-procedure declarations currently open */
@@ -51,7 +51,7 @@ static Token *expect_program_name(Parser *p) {
     return next(p);
 }
 
-static const char *key(Parser *p, const Token *t) { return name_key(p->a, p->pr, t->text, t->len, t->loc.file); }
+static const char *key(Parser *p, const Token *t) { return name_key(p->a, p->machine, t->text, t->len, t->loc.file); }
 
 /* LS §3.4: a decimal literal; it must fit in a word. */
 static uint64_t number(Parser *p, const Token *t) {
@@ -60,7 +60,7 @@ static uint64_t number(Parser *p, const Token *t) {
         unsigned digit = (unsigned)(t->text[i] - '0');
         if (v > (p->max - digit) / 10)
             diag_fail(p->d, E_NUM_RANGE, t->loc, "number %s is larger than the largest %u-bit word, %" PRIu64,
-                      t->text, p->pr->word_bits, p->max);
+                      t->text, p->machine->word_bits, p->max);
         v = v * 10 + digit;
     }
     return v;
@@ -196,7 +196,7 @@ static void add_width(Parser *p, Stmt *s, const Token *t) {
 /* Appends one bit to *v, failing with E_WIDTH once the value needs more than word_bits bits. */
 static void push_bits(Parser *p, uint64_t *v, unsigned shift, unsigned bits, const Token *t) {
     if (*v > p->max >> shift)
-        diag_fail(p->d, E_WIDTH, t->loc, "constant needs more than %u bits", p->pr->word_bits);
+        diag_fail(p->d, E_WIDTH, t->loc, "constant needs more than %u bits", p->machine->word_bits);
     *v = *v << shift | bits;
 }
 
@@ -239,8 +239,8 @@ static Pattern parse_pattern(Parser *p) {
             char c = t->text[i];
             if (c != '0' && c != '1' && c != '*')
                 diag_fail(p->d, E_BAD_BITS, t->loc, "code pattern bits are binary: 0, 1 or *");
-            if (pt.nbits == p->pr->word_bits)
-                diag_fail(p->d, E_WIDTH, t->loc, "code pattern is longer than the %u-bit word", p->pr->word_bits);
+            if (pt.nbits == p->machine->word_bits)
+                diag_fail(p->d, E_WIDTH, t->loc, "code pattern is longer than the %u-bit word", p->machine->word_bits);
             pt.nbits++;
             pt.mask = pt.mask << 1 | (c != '*');
             pt.bits = pt.bits << 1 | (c == '1');
@@ -377,7 +377,7 @@ static void parse_command(Parser *p, Stmt *s) {
         if (digit > 7) diag_fail(p->d, E_SYNTAX, op->loc, "operation code %s is not octal", op->text);
         if (s->value > (p->max - digit) / 8)
             diag_fail(p->d, E_NUM_RANGE, op->loc, "operation code %s is larger than the largest %u-bit word",
-                      op->text, p->pr->word_bits);
+                      op->text, p->machine->word_bits);
         s->value = s->value * 8 + digit;
     }
     next(p);
@@ -394,7 +394,7 @@ static void parse_command(Parser *p, Stmt *s) {
    (docs/fesm.md, "Data words"). Sema decides which statements are data. */
 static void parse_machine(Parser *p, Stmt *s) {
     s->kind = ST_MACHINE;
-    if (p->pr->commands.kind != CS_DEFINED) { parse_raw_command(p, s); return; }
+    if (p->machine->commands.kind != CS_DEFINED) { parse_raw_command(p, s); return; }
     size_t start = p->i + 1;
     if (ahead(p) == T_NUMBER && p->toks.data[start + 1].kind == T_RPAREN) {
         next(p); next(p); next(p);
@@ -457,10 +457,10 @@ static void parse_stmts(Parser *p, StmtVec *out) {
     do parse_statement(p, out); while (accept(p, T_SEMI));
 }
 
-Program *parse(Arena *a, Diag *d, const Machine *pr, TokenVec toks, bool strict) {
+Program *parse(Arena *a, Diag *d, const Machine *machine, TokenVec toks, bool strict) {
     Program *prog = arena_alloc(a, sizeof *prog);
-    Parser p = { a, d, pr, strict, toks, 0,
-                 pr->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << pr->word_bits) - 1, 0, prog };
+    Parser p = { a, d, machine, strict, toks, 0,
+                 machine->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << machine->word_bits) - 1, 0, prog };
     expect(&p, T_BEGIN, "'начало'");
     parse_stmts(&p, &prog->stmts);
     prog->end_loc = expect(&p, T_END, "';' or 'конец'")->loc;

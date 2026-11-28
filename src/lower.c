@@ -313,21 +313,21 @@ static void copy_tables(Arena *a, const Diag *d, const Sema *s, IrProgram *p) {
 }
 
 IrProgram *lower(Arena *a, Diag *d, const Config *c, const Program *prog, const Sema *s) {
-    const Machine *pr = c->machine;
+    const Machine *machine = c->machine;
     if (!c->has_backend)
         diag_fail(d, M_NO_BACKEND, (SrcLoc){ 1, 1, 0, 0 },
-                  "machine '%s' is check-only; it has no backend to run the program", pr->id);
+                  "machine '%s' is check-only; it has no backend to run the program", machine->id);
     IrProgram *p = arena_alloc(a, sizeof *p);
-    p->machine_id = pr->id;
-    p->word_bits = pr->word_bits;
-    p->arith_bits = pr->arith_bits;
+    p->machine_id = machine->id;
+    p->word_bits = machine->word_bits;
+    p->arith_bits = machine->arith_bits;
     p->nfeatures = c->nfeatures;
     p->features = arena_alloc(a, (c->nfeatures ? c->nfeatures : 1) * sizeof *p->features);
     for (size_t i = 0; i < c->nfeatures; i++) {
         p->features[i] = feature_id(a, c->features[i]);
     }
-    Lowerer l = { .a = a, .d = d, .s = s, .machine = pr };
-    lower_storage(&l, p, pr->word_bits);
+    Lowerer l = { .a = a, .d = d, .s = s, .machine = machine };
+    lower_storage(&l, p, machine->word_bits);
     p->static_cells = s->nstorage;
     lay_out_data(&l, p, prog);
     lower_stmts(&l, &prog->stmts);

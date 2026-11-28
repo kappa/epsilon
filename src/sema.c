@@ -49,7 +49,7 @@ typedef struct {
     struct { CodeSym *data; size_t len, cap; } codev;
 } Table;
 
-typedef struct { Arena *a; Diag *d; const Machine *p; Table *t; const uint32_t *rank; size_t nrank; bool strict;
+typedef struct { Arena *a; Diag *d; const Machine *machine; Table *t; const uint32_t *rank; size_t nrank; bool strict;
                  struct { DataWord *data; size_t len, cap; } words; size_t next_word; } Checker;
 
 const Symbol *sema_lookup(const Sema *s, const char *key) {
@@ -170,7 +170,7 @@ static Symbol *value_name(Checker *c, const char *key, SrcLoc loc, bool dest) {
     check_name(c, key, loc, false);
     Symbol *s = find(c, key);
     if (!s) return new_scalar(c, key, loc, !dest);
-    bool opaque = c->p->commands.kind == CS_OPAQUE;
+    bool opaque = c->machine->commands.kind == CS_OPAQUE;
     bool label_as_data = s->kind == SY_LABEL && !(opaque && s->decl->kind == ST_MACHINE) && !s->data;
     /* A data label belongs to its file and the files loaded after it. */
     bool foreign = s->kind == SY_LABEL && s->data && load_rank(c, loc.file) < load_rank(c, s->loc.file);
@@ -247,7 +247,7 @@ static bool fixed_value(Checker *c, const Primary *x, uint64_t *v) {
 
 /* Where the program is in memory every label has an address, whatever it stands on. */
 static bool address_of_label(Checker *c, const Primary *x) {
-    if (c->p->commands.kind != CS_OPAQUE || x->kind != PR_REF || x->nidx) return false;
+    if (c->machine->commands.kind != CS_OPAQUE || x->kind != PR_REF || x->nidx) return false;
     const Symbol *s = find(c, x->name);
     return s && s->kind == SY_LABEL;
 }
@@ -270,9 +270,9 @@ static void check_expr(Checker *c, const Expr *e) {
     case EX_SHIFT:
         check_operand(c, &e->a);
         check_operand(c, &e->b);
-        if (fixed_value(c, &e->b, &v) && v > c->p->word_bits)
+        if (fixed_value(c, &e->b, &v) && v > c->machine->word_bits)
             diag_fail(c->d, E_SHIFT_COUNT, e->b.loc, "shift count %" PRIu64 " is larger than the %u-bit word",
-                      v, c->p->word_bits);
+                      v, c->machine->word_bits);
         break;
     case EX_PRIM:
         check_operand(c, &e->a);
@@ -286,9 +286,9 @@ static void check_widths(Checker *c, const Stmt *s, Symbol *sym, bool syllables)
         if (s->widths[i] == 0) diag_fail(c->d, E_WIDTH, s->name_loc, "width %u of '%s' is zero", i + 1, s->name);
         sum += s->widths[i];
     }
-    if (sum > c->p->word_bits)
+    if (sum > c->machine->word_bits)
         diag_fail(c->d, E_WIDTH, s->name_loc, "%s of '%s' %s %" PRIu64 " bits; the word has %u",
-                  syllables ? "syllables" : "element", s->name, syllables ? "total" : "is", sum, c->p->word_bits);
+                  syllables ? "syllables" : "element", s->name, syllables ? "total" : "is", sum, c->machine->word_bits);
     sym->nwidths = s->nwidths;
     memcpy(sym->widths, s->widths, sizeof s->widths);
 }
@@ -317,8 +317,8 @@ static void check_formals(Checker *c, const Stmt *s) {
 
 /* docs/machines.md, "The four-field form". */
 static void check_command(Checker *c, const Stmt *s) {
-    const Command *k = s->value <= UINT_MAX ? command_find(c->p, (unsigned)s->value) : NULL;
-    if (!k) diag_fail(c->d, M_COMMAND, s->name_loc, "machine %s has no command %" PRIo64, c->p->id, s->value);
+    const Command *k = s->value <= UINT_MAX ? command_find(c->machine, (unsigned)s->value) : NULL;
+    if (!k) diag_fail(c->d, M_COMMAND, s->name_loc, "machine %s has no command %" PRIo64, c->machine->id, s->value);
     const bool used[3] = { k->a1, k->a2, k->a3 };
     for (int i = 0; i < 3; i++) {
         const Primary *f = &s->args[i];
@@ -353,7 +353,7 @@ static uint64_t data_word(Checker *c, const Stmt *s) {
     uint64_t word = 0;
     for (size_t f = 0; f < fields; f++) {
         const Token *num = &t[2 * f];
-        unsigned bits = fields == 1 ? c->p->word_bits : four[f];
+        unsigned bits = fields == 1 ? c->machine->word_bits : four[f];
         uint64_t v = 0;
         for (uint32_t i = 0; i < num->len; i++) {
             unsigned digit = (unsigned)(num->text[i] - '0');
@@ -426,11 +426,11 @@ static void check_stmt(Checker *c, const Stmt *s) {
     case ST_MACHINE:
         if (c->next_word < c->words.len && c->words.data[c->next_word].stmt == s)
             c->words.data[c->next_word++].value = data_word(c, s);
-        else if (c->p->commands.kind == CS_DEFINED && !s->nargs)
-            diag_fail(c->d, M_COMMAND, s->loc, "'(%s)' is not a command of machine %s, and %s", s->raw.data[0].text, c->p->id,
+        else if (c->machine->commands.kind == CS_DEFINED && !s->nargs)
+            diag_fail(c->d, M_COMMAND, s->loc, "'(%s)' is not a command of machine %s, and %s", s->raw.data[0].text, c->machine->id,
                       s->label ? "its label is a jump target, so it is not a data word" : "no label makes it a data word");
-        else if (c->p->commands.kind == CS_DEFINED) check_command(c, s);
-        else if (c->p->commands.kind != CS_OPAQUE)
+        else if (c->machine->commands.kind == CS_DEFINED) check_command(c, s);
+        else if (c->machine->commands.kind != CS_OPAQUE)
             diag_fail(c->d, M_COMMAND, s->loc, "raw machine commands are not available on this machine");
         break;
     }
@@ -525,13 +525,13 @@ static void register_labels(Checker *c, const StmtVec *v) {
     }
 }
 
-Sema *sema_check(Arena *a, Diag *d, const Machine *p, const Program *prog, const MacroName *macros, size_t nmacros,
+Sema *sema_check(Arena *a, Diag *d, const Machine *machine, const Program *prog, const MacroName *macros, size_t nmacros,
                  const uint32_t *rank, size_t nrank, bool strict) {
     Table *t = arena_alloc(a, sizeof *t);
-    Checker c = { .a = a, .d = d, .p = p, .t = t, .rank = rank, .nrank = nrank, .strict = strict };
+    Checker c = { .a = a, .d = d, .machine = machine, .t = t, .rank = rank, .nrank = nrank, .strict = strict };
     for (size_t i = 0; i < nmacros; i++) register_name(&c, macros[i].key, macros[i].loc, SY_OPEN, NULL);
     register_labels(&c, &prog->stmts);
-    if (p->commands.kind == CS_DEFINED) {
+    if (machine->commands.kind == CS_DEFINED) {
         mark_uses(&c, &prog->stmts);
         find_blocks(&c, &prog->stmts);
     }

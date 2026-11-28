@@ -24,15 +24,15 @@ static void check_language(Diag *d, const Id *id) {
 }
 
 static const Machine *find_machine(Diag *d, const Id *id) {
-    const Machine *p = machine_find(id->name);
-    if (!p) {
+    const Machine *machine = machine_find(id->name);
+    if (!machine) {
         const char *near = NULL;
         for (size_t i = 0; i < machine_count && !near; i++)
             if (name_fold_equal(id->name, machine_table[i].name)) near = machine_table[i].name;
         unknown(d, "machine", id, near);
     }
-    if (id->has_version && id->version != p->version) no_version(d, "machine", id);
-    return p;
+    if (id->has_version && id->version != machine->version) no_version(d, "machine", id);
+    return machine;
 }
 
 /* Without a version, the first row of that name. NULL if no row has the name; *near is then
@@ -251,11 +251,11 @@ Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
 
     if (hmachine) c.machine = find_machine(d, hmachine);
     if (s->has_machine) {
-        const Machine *p = find_machine(d, &s->machine);
-        if (hmachine && p != c.machine)
+        const Machine *named = find_machine(d, &s->machine);
+        if (hmachine && named != c.machine)
             diag_fail(d, E_FEATURE_CONFLICT, hmachine->loc, "the header selects machine '%s', the command line '%s'",
-                      c.machine->name, p->name);
-        c.machine = p;
+                      c.machine->name, named->name);
+        c.machine = named;
     }
     if (!c.machine) { c.machine = machine_find("ФЭСМ"); c.machine_default = true; }
 

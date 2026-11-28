@@ -15,7 +15,7 @@ typedef struct {
 typedef struct { const Token *data; size_t len; } Slice;
 
 typedef struct {
-    Arena *a; Diag *d; const Machine *p;
+    Arena *a; Diag *d; const Machine *machine;
     TokenVec out;
     struct { Macro *data; size_t len, cap; } macros;
     size_t *slots, nslots;                 /* open addressing: macro index + 1, 0 = empty */
@@ -25,10 +25,10 @@ typedef struct {
 static bool is_name(const Token *t) { return t->kind == T_NAME || t->kind == T_PNAME; }
 
 /* Bytes of the significant prefix of a name (see name_key). */
-static size_t key_len(const Machine *p, const Token *t) {
-    if (p->sig_chars == 0) return t->len;
+static size_t key_len(const Machine *machine, const Token *t) {
+    if (machine->sig_chars == 0) return t->len;
     const char *s = t->text, *end = t->text + t->len;
-    for (unsigned n = 0; s < end && n < p->sig_chars; n++) {
+    for (unsigned n = 0; s < end && n < machine->sig_chars; n++) {
         uint32_t cp;
         int used = utf8_decode(s, end, &cp);
         s += used ? used : 1;
@@ -38,9 +38,9 @@ static size_t key_len(const Machine *p, const Token *t) {
 
 /* The file a name is private to, or 0 for a name of the main file or a global name (see name_key). */
 
-static bool same_key(const Machine *p, const Token *a, const Token *b) {
-    size_t n = key_len(p, a);
-    return n == key_len(p, b) && memcmp(a->text, b->text, n) == 0 && name_scope(a) == name_scope(b);
+static bool same_key(const Machine *machine, const Token *a, const Token *b) {
+    size_t n = key_len(machine, a);
+    return n == key_len(machine, b) && memcmp(a->text, b->text, n) == 0 && name_scope(a) == name_scope(b);
 }
 
 static size_t hash(const char *s, size_t n) {
@@ -51,7 +51,7 @@ static size_t hash(const char *s, size_t n) {
 
 static Macro *find(Expander *x, const Token *t) {
     if (!x->nslots) return NULL;
-    size_t n = key_len(x->p, t);
+    size_t n = key_len(x->machine, t);
     for (size_t i = hash(t->text, n) & (x->nslots - 1); x->slots[i]; i = (i + 1) & (x->nslots - 1)) {
         Macro *m = &x->macros.data[x->slots[i] - 1];
         if (m->keylen == n && memcmp(m->id.key, t->text, n) == 0 && m->scope == name_scope(t)) return m;
@@ -111,9 +111,9 @@ static void check_inner(Expander *x, const Macro *m) {
 /* Index of the formal in slots (open addressing: formal index + 1, 0 = empty) with t's key, or -1. */
 static int32_t formal_slot(const Expander *x, const size_t *slots, size_t nslots, const Token *formals,
                            const Token *t, size_t *empty) {
-    for (size_t i = hash(t->text, key_len(x->p, t)) & (nslots - 1);; i = (i + 1) & (nslots - 1)) {
+    for (size_t i = hash(t->text, key_len(x->machine, t)) & (nslots - 1);; i = (i + 1) & (nslots - 1)) {
         if (!slots[i]) { *empty = i; return -1; }
-        if (same_key(x->p, t, &formals[slots[i] - 1])) return (int32_t)(slots[i] - 1);
+        if (same_key(x->machine, t, &formals[slots[i] - 1])) return (int32_t)(slots[i] - 1);
     }
 }
 
@@ -177,8 +177,8 @@ static size_t define(Expander *x, const Token *s, size_t n, size_t i, bool start
 
     if (find(x, m.name))
         diag_fail(x->d, E_DUP_NAME, m.name->loc, "open procedure '%s' is already declared", m.name->text);
-    m.id = (MacroName){ name_key(x->a, x->p, m.name->text, m.name->len, m.name->loc.file), m.name->loc };
-    m.keylen = key_len(x->p, m.name);
+    m.id = (MacroName){ name_key(x->a, x->machine, m.name->text, m.name->len, m.name->loc.file), m.name->loc };
+    m.keylen = key_len(x->machine, m.name);
     m.scope = name_scope(m.name);
     m.nformals = formals.len;
     m.body = s + body; m.nbody = j - body;
@@ -269,8 +269,8 @@ static void scan(Expander *x, const Token *s, size_t n, unsigned depth) {
     }
 }
 
-Expanded expand_open(Arena *a, Diag *d, const Machine *p, TokenVec in) {
-    Expander x = { .a = a, .d = d, .p = p };
+Expanded expand_open(Arena *a, Diag *d, const Machine *machine, TokenVec in) {
+    Expander x = { .a = a, .d = d, .machine = machine };
     if (d->exps.len == 0) VEC_PUSH(a, d->exps, (Expansion){ { 0, 0, 0, 0 }, NULL, false });
     scan(&x, in.data, in.len - 1, 0);                      /* in.data[in.len - 1] is T_EOF */
     VEC_PUSH(a, x.out, in.data[in.len - 1]);

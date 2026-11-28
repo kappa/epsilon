@@ -33,10 +33,10 @@ const Machine *machine_find(const char *name) {
     return NULL;
 }
 
-const Command *command_find(const Machine *p, unsigned op) {
-    if (p->commands.kind != CS_DEFINED) return NULL;
-    for (size_t i = 0; i < p->commands.ncmds; i++)
-        if (p->commands.cmds[i].op == op) return &p->commands.cmds[i];
+const Command *command_find(const Machine *machine, unsigned op) {
+    if (machine->commands.kind != CS_DEFINED) return NULL;
+    for (size_t i = 0; i < machine->commands.ncmds; i++)
+        if (machine->commands.cmds[i].op == op) return &machine->commands.cmds[i];
     return NULL;
 }
 
@@ -44,9 +44,9 @@ bool name_private(const char *utf8) { return strncmp(utf8, "ь", 2) == 0 || strn
 
 uint32_t name_scope(const Token *t) { return name_private(t->text) ? t->loc.file : 0; }
 
-const char *name_key(Arena *a, const Machine *p, const char *utf8, size_t len, uint32_t file) {
+const char *name_key(Arena *a, const Machine *machine, const char *utf8, size_t len, uint32_t file) {
     const char *s = utf8, *end = utf8 + len;
-    for (unsigned n = 0; s < end && (p->sig_chars == 0 || n < p->sig_chars); n++) {
+    for (unsigned n = 0; s < end && (machine->sig_chars == 0 || n < machine->sig_chars); n++) {
         uint32_t cp;
         int used = utf8_decode(s, end, &cp);
         s += used ? used : 1;
