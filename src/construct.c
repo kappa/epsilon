@@ -181,9 +181,11 @@ TokenVec construct_expand(Arena *a, Diag *d, const Config *c, TokenVec in) {
     scan_vectors(&m, t);
     for (size_t i = 0; i < in.len;) {
         size_t which = sizeof constructs / sizeof *constructs;
-        if (t[i].kind == T_NAME && t[i + 1].kind == T_LPAREN && (i == 0 || t[i - 1].kind != T_PROC) && file_has(c, t[i].loc.file))
+        if (t[i].kind == T_NAME && t[i + 1].kind == T_LPAREN && file_has(c, t[i].loc.file))
             for (which = 0; which < sizeof constructs / sizeof *constructs; which++)
                 if (strcmp(t[i].text, constructs[which].name) == 0) break;
+        if (which < sizeof constructs / sizeof *constructs && i > 0 && t[i - 1].kind == T_PROC)
+            diag_fail(d, E_DUP_NAME, t[i].loc, "'%s' is a construct of %s here, so a procedure cannot have that name", t[i].text, FEATURE);
         if (which < sizeof constructs / sizeof *constructs) i = transfer(&m, t, i, constructs[which].in);
         else VEC_PUSH(a, m.out, t[i++]);
     }

@@ -1,0 +1,4 @@
+source: docs/vvodvyvod.md
+args: check
+exit: 1
+stderr: E_DUP_NAME

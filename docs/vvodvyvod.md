@@ -325,6 +325,9 @@ and `ВЫВОД (v, n)`:
 к:
 ```
 
+- A file that has ВводВывод cannot declare a procedure named `ВВОД`,
+  `ВЫВОД`, `input` or `output`: `E_DUP_NAME`. Its calls would be taken for
+  the construct.
 - `н`, `и`, `ц`, `к` stand for names made new for each construct, spelt with
   a `.` so that no program can write them.
 - `ьВвЭл`, `ьэл` and `ьВывЭл` are private names of `lib/ВводВывод.eps`: the
