@@ -129,7 +129,8 @@ static Expr parse_expr(Parser *p) {
         next(p);
         e.kind = EX_SHIFT;
         e.op = k;
-        e.count = number(p, expect(p, T_NUMBER, "a decimal shift count"));
+        if (!starts_primary(cur(p)->kind) || cur(p)->kind == T_STRING) syntax(p, "a shift count");
+        e.b = parse_primary(p);
     }
     return e;
 }
@@ -138,15 +139,16 @@ static bool is_relop(TokKind k) {
     return k == T_LT || k == T_LE || k == T_GT || k == T_GE || k == T_EQ || k == T_NE || k == T_IN || k == T_NOTIN;
 }
 
-/* Optional `( [primary {, primary}] )` after a call target. */
+/* Optional `( primary {, primary} )` after a call target. A call has parentheses
+   exactly when it has actuals ([SYS72] §1.6.5.1). */
 static void parse_call_args(Parser *p, Stmt *s) {
     s->kind = ST_CALL;
     if (!accept(p, T_LPAREN)) return;
     struct { Primary *data; size_t len, cap; } args = { 0 };
-    if (!accept(p, T_RPAREN)) {
-        do VEC_PUSH(p->a, args, parse_primary(p)); while (accept(p, T_COMMA));
-        expect(p, T_RPAREN, "',' or ')'");
-    }
+    if (cur(p)->kind == T_RPAREN)
+        diag_fail(p->d, E_SYNTAX, cur(p)->loc, "empty parentheses; a call with no actuals is written without them");
+    do VEC_PUSH(p->a, args, parse_primary(p)); while (accept(p, T_COMMA));
+    expect(p, T_RPAREN, "',' or ')'");
     s->args = args.data;
     s->nargs = args.len;
 }

@@ -1,0 +1,4 @@
+source: LS §4.3; [SYS72] §1.6.1.5.3
+args: run --dump x
+exit: 0
+stdout: x=8

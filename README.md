@@ -284,8 +284,8 @@ A library does not end in `стоп`: run on its own it fails with
 
 All documents are listed in [docs/README.md](docs/README.md). The main ones:
 
-- [EPSILON Language Specification v0.3](docs/EPSILON-Language-Specification-v0.3.md)
-- [EPSILON Profiles and Extensions v0.2](docs/EPSILON-Profiles-and-Extensions-v0.2.md)
+- [EPSILON Language Specification v0.4](docs/EPSILON-Language-Specification-v0.4.md)
+- [EPSILON Profiles and Extensions v0.4](docs/EPSILON-Profiles-and-Extensions-v0.4.md)
 - [Upstream documents](docs/upstream.md): how this project reads those two,
   and where it differs from them
 - [The program header](docs/program-header.md): what may stand before

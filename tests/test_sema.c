@@ -28,9 +28,8 @@ TEST(declared_before_use) {
 TEST(kinds) {
     CHECK(S("константа c=101; c:=1", PO) == E_KIND);
     CHECK(S("x:=1; y:=x[2]", PO) == E_KIND);
-    CHECK(S("код 'м'=10**; x:='м'", PO) == E_KIND);
     CHECK(S("код '+'=1010; x:='+'", PO) == E_OK);
-    CHECK(S("x:=↑5", PO) == E_KIND);
+    CHECK(S("x:=↑\"а\"", PO) != E_OK);
     CHECK(S("константа c=1; замкнутая процедура П(c); начало конец", PO) == E_KIND);
 }
 TEST(layouts) {
@@ -170,6 +169,20 @@ TEST(data_words) {                             /* docs/fesm.md, "Data words"; KR
     s = t_sema("начало T:(1,65,0,r); U:(7); стоп конец*");                     /* a name: T is a command, and U after it begins a block */
     CHECK(s && s->nwords == 1 && s->words[0].first && s->words[0].value == 7);
 }
+TEST(ls_0_4) {                                                     /* [SYS72] §§1.3.7, 1.4.1, 1.6.5 */
+    CHECK(S("k:=3; a:=a←k", PO) == E_OK);                          /* a shift count is any object */
+    CHECK(S("код 'x'=11; a:=a→'x'", PO) == E_OK);
+    CHECK(S("x:=x←46", PO) == E_SHIFT_COUNT);
+    CHECK(S("константа c='56'; x:=x←c", PO) == E_SHIFT_COUNT);     /* 46 */
+    CHECK(S("код 's'=10**; a:='s'", PO) == E_OK);                  /* a pattern code has a value */
+    CHECK(S("код 'r'=0010:1010; a:=a+'r'", PO) == E_OK);
+    CHECK(S("a:=↑5", PO) == E_OK);                                 /* every object has an address */
+    CHECK(S("константа c='7'; a:=↑c", PO) == E_OK);
+    CHECK(S("код 's'=10**; a:=↑'s'", PO) == E_OK);
+    CHECK(S("a:=↑'нет'", PO) == E_UNDECLARED);
+    CHECK(S("замкнутая процедура П; начало конец; П()", PO) == E_SYNTAX);   /* no empty parentheses */
+    CHECK(S("замкнутая процедура П(); начало конец", PO) == E_SYNTAX);
+}
 TEST(reader_command_checks) {
     CHECK(S("(2, 0, 0, r)", PO) == E_OK);
     CHECK(S("(2, 1, 0, r)", PO) == M_COMMAND);
@@ -191,6 +204,7 @@ int main(void) {
     RUN(machine_command_checks);
     RUN(opaque_commands_unchanged);
     RUN(expanded_duplicate_cites_call);
+    RUN(ls_0_4);
     RUN(reader_command_checks);
     RUN(data_words);
     RUN(joined_name_warning);

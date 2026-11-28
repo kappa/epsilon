@@ -1,22 +1,22 @@
 # EPSILON Profiles, Extensions, and Libraries
 
-**Companion architecture document — Version 0.2**  
-**Date:** 2026-11-21  
+**Companion architecture document — Version 0.4**  
+**Date:** 2026-11-27  
 **Status:** Proposed modern architecture; not a historical language standard  
-**Companion:** [*The EPSILON Programming Language — Reconstructed Reference Specification, Version 0.3*](EPSILON-Language-Specification-v0.3.md)  
-**Historical sources:** V. L. Katkov and A. F. Rar, *Программирование на языке ЭПСИЛОН* (1972) **[KR72]**; I. V. Pottosin and A. F. Rar, “Application of the Machine-Oriented Language EPSILON to Software Development” (presented 1973, published 1974) **[PR74]**.
+**Companion:** [*The EPSILON Programming Language — Reference Specification, Version 0.4*](EPSILON-Language-Specification-v0.4.md)  
+**Historical sources:** *ЭПСИЛОН — система автоматизации программирования задач символьной обработки* (Новосибирск: Наука, 1972) **[SYS72]** (primary formal source); V. L. Katkov and A. F. Rar, *Программирование на языке ЭПСИЛОН* (1972) **[KR72]**; I. V. Pottosin and A. F. Rar, “Application of the Machine-Oriented Language EPSILON to Software Development” (presented 1973, published 1974) **[PR74]**.
 
 ---
 
 ## 0. Purpose, status, and terminology
 
-This document defines a **layering and compatibility model** for implementing historical EPSILON on a modern computer while allowing explicitly selected additions for practical programming. It does **not** change the reconstructed historical core language. It establishes design rules for a future family of portable profiles, extensions, and libraries; individual feature specifications remain separate.
+This document defines a **layering and compatibility model** for implementing historical EPSILON on a modern computer while allowing explicitly selected additions for practical programming. It does **not** change the historical reference language defined by the formal 1972 monograph [SYS72]. It establishes design rules for a future family of portable profiles, extensions, and libraries; individual feature specifications remain separate.
 
-The distinction between the **reference language** (*эталонный язык*) and its machine-specific **concrete representations** (*конкретные представления*) comes from [KR72] and is reflected in §§0 and 2 of the companion specification. The terminology **portable profile**, **extension**, **feature set**, and **package manifest** is modern and proposed here, not attributed to the 1972 authors.
+The distinction between the **reference language** (*эталонный уровень*) and its machine-specific **concrete representations** (*конкретный уровень*) is formalized in [SYS72, introduction and §1.0] and explained in [KR72]. The canonical grammar and the semantics defined at that level are the starting point; concrete representations complete machine-dependent behavior. The terminology **portable profile**, **extension**, **feature set**, and **package manifest** is modern and proposed here, not attributed to the 1972 authors.
 
 The normative/informative convention and the words **MUST**, **MUST NOT**, **ERROR**, **UNDEFINED**, **UNSPECIFIED**, **IMPLEMENTATION-DEFINED**, **PROFILE-DEFINED**, and **UNRESOLVED** retain their meanings from companion §0. In this document, **MUST** describes a proposed requirement for a conforming implementation of *this architecture*, not a historical assertion. Examples and candidate feature descriptions are **informative** unless explicitly stated otherwise.
 
-**Design objective:** A programmer must be able to tell whether a source file uses (a) documented 1972 EPSILON, (b) a named machine/portable execution profile, (c) a language extension, or (d) an additional library. No modern feature may silently become “historical EPSILON.”
+**Design objective:** A programmer must be able to tell whether a source file uses (a) canonical 1972 EPSILON, (b) a documented optional historical facility supported by a profile, (c) a modern language extension, or (d) an additional service or library. No modern feature may silently become “historical EPSILON.” A modern reference profile should implement the **useful canonical and documented historical facilities together**, rather than inherit unrelated limitations of an old machine.
 
 ## 1. Layers and boundaries
 
@@ -26,7 +26,7 @@ The layers have separate responsibilities:
           source program + explicit feature selection
                            │
           ┌────────────────▼─────────────────┐
-          │ EPSILON 1972 reference language  │
+          │ EPSILON 1972 canonical language  │
           │ syntax, names, operations,       │
           │ procedures, macro expansion      │
           └────────────────┬─────────────────┘
@@ -56,7 +56,9 @@ The diagram describes **responsibilities**, not an obligatory compilation order.
 
 ### 1.1 Core language
 
-The companion specification defines the reconstructed 1972 reference language: its global namespace, declarations, words and packed fields, vectors (`список`), scalar expressions, jumps, closed procedures, open procedures, and machine-oriented operations. The core has **nonnegative arithmetic** as documented, **no lexical local scope**, and **no generic built-in file I/O, signed numbers, floating-point numbers, dictionaries, or hash-table type**.
+The companion specification derives the canonical grammar and partial semantics directly from [SYS72, Chapter 1]: global names, objects, constants and codes, words and syllables, packed vectors (`список`), vectors of words (`список слов`), expressions, jumps, closed and open procedures, reduction of source by macro substitution, library-procedure insertion, and machine commands. The core has **nonnegative arithmetic**, **no lexical local scope**, and **no intrinsic machine-independent file I/O, signed numbers, floating-point numbers, dictionaries, or hash-table type**.
+
+The canonical language permits **code names denoting sets to be used as values**, **variable/object shift counts**, and **address extraction from objects including constants and codes**. These are core features established in [SYS72], not optional modern extensions. Open-procedure reduction and library insertion are likewise canonical translation mechanisms, not new preprocessing extensions.
 
 Core corrections arising from better historical evidence are **revisions of the historical specification**, not extensions. Such corrections must cite their source and record changed interpretations.
 
@@ -64,11 +66,11 @@ Core corrections arising from better historical evidence are **revisions of the 
 
 A **profile** selects one concrete execution contract for a compiled program. It fixes the host-visible aspects the reference language leaves open or delegates to a machine: word and arithmetic widths, numeric overflow behavior where evidence is missing, vector/address representation, **availability of optional core features** such as vectors of words, memory and lifetime rules, source-character representation, machine-command handling, environmental entry/exit behavior, and resource limits. Profiles **MUST NOT** silently introduce new core grammar.
 
-Historically grounded profiles (`m220`, `besm6`, `minsk22`) describe known concrete representations as far as sources support them. An implementation must disclose where its emulation is incomplete; selecting `m220` does not imply bit-identical historical execution unless verified.
+Historically grounded profiles (`m220`, `besm6`, `minsk22`) describe known concrete representations as far as sources support them, principally [SYS72, Chapter 2]. They are **archival compatibility targets**, not prerequisites for a modern Epsilon compiler. An implementation must disclose where its emulation is incomplete; selecting `m220` does not imply bit-identical historical execution unless verified. Historical compiler omissions, resource ceilings, and specialized arithmetic constraints must **not** be carried into a modern reference profile merely because a historical machine had them.
 
-The proposed **`portable-45`** profile is a deliberately modern, deterministic execution environment that retains a **45-bit machine-word abstraction**. It need not simulate the M-220 instruction set or devices. `portable-45` is **not** a claim that 45-bit storage implies that all 45 bits are available to historical arithmetic: companion §2.1 records a **36-bit arithmetic restriction** in the M-220 documentation. The portable profile must publish exact arithmetic domains and conversion behavior.
+The proposed **`portable-45`** profile is a deliberately modern execution environment with a **45-bit virtual machine-word abstraction**. The number 45 describes a proposed storage width, **not** an M-220 emulation requirement or a 36-bit arithmetic restriction. Its arithmetic domain, representable constants, address range, and error handling must be chosen and documented as portable-profile semantics, subject to the canonical nonnegative-arithmetic contract. The profile should provide ample memory and support the canonical language, including open procedures and vectors of words; it need not simulate the M-220 instruction set, historical device capacities, or historical compiler omissions. A different or wider virtual-word profile can be defined separately without revising canonical EPSILON.
 
-An execution profile also specifies behavior for previously **UNRESOLVED** machine-level cases *for that profile only*. It must not retroactively represent these choices as having been defined by the original authors.
+An execution profile also specifies behavior for previously **UNRESOLVED** machine-level cases *for that profile only*. In the formal description, an undefined effect means that the **canonical level alone does not determine subsequent execution**; a concrete representation may complete it [SYS72, §1.0]. It must not retroactively represent portable choices as having been defined by the original authors.
 
 ### 1.3 Language extensions
 
@@ -82,7 +84,7 @@ A **runtime service** supplies capabilities not otherwise expressible in the def
 
 A **library** consists of ordinary EPSILON code and, where explicitly declared, calls to selected runtime services. A library is **not** a language extension merely because it offers convenient named procedures or open-procedure macros. Its dependencies can nevertheless require an extension. Examples: formatted I/O, structured-control open procedures, fixed-capacity and dynamically resized dictionaries.
 
-The historically documented standard procedures, including the English-named `input` and `output` in [PR74], and the distinct Катунь system are **historical library facilities**, not automatically identical to modern portable libraries. See companion §8, [KR72, pp. 35–36, 53–56], and [PR74, pp. 425, 432].
+The formal monograph describes an expected **minimum repertoire of library services**—input of scalars and vectors; octal and decimal printed output; punched output; external-memory exchange; decimal/binary conversion; and text printing—**without fixing a universal list of procedure names** [SYS72, §2.10, p. 54]. The English-named `input` and `output` in [PR74] and the distinct Катунь system are additional **historical library evidence**, not automatically identical to modern portable libraries. See companion §8 and §5 below.
 
 ### 1.5 Tools are outside the language
 
@@ -95,23 +97,23 @@ Source-file organization, UTF-8 editing adapters, build manifests, optimizers, d
 | Area | Proposed contract | Status |
 |---|---|---|
 | Storage unit | One virtual memory word of **45 bits** | Proposed baseline |
-| Bit fields | Preserve historical left-to-right field numbering, packed-vector layout, and word boundaries | Core + profile; test against [KR72] |
-| Scalar arithmetic | Preserve the documented nonnegative domain and clarify the 36-bit M-220-derived limit | Exact range and overflow: **TBD** |
+| Bit fields | Preserve canonical **right-to-left numbering of word bits**, **left-to-right syllable order**, and zero-extension of indexed values; specify exact packed-field placement in the virtual word | Canonical + profile; [SYS72, §§1.0, 1.3, 1.4] |
+| Scalar arithmetic | Preserve canonical nonnegative arithmetic; choose the portable representable-number bound `N` and operation applicability **independently** of M-220 restrictions | Exact range, division and overflow: **TBD** |
 | Bitwise operations | Bit patterns operate at explicitly specified widths | Masking/shift edge cases: **TBD** |
 | Word-addressed memory | Expose one coherent **virtual word-addressed space** for program-resident data, static objects, and dynamically allocated vector storage; physical host layout need not match | Address ranges, validity, and protection: **TBD** |
-| Addresses | Define how `↑` maps addressable objects to virtual words, including addresses of statically stored objects and vector elements | Address size, null/invalid addresses: **TBD** |
+| Addresses | Define `↑` for **every canonical object** (including constants and codes), with multiple packed elements permitted to share one containing-word address | Address size, validity and protection: **TBD** |
 | Vector headers and aliasing | Preserve direct reading/writing of vector headers and observable aliasing when headers refer to the same storage | Header encoding, conflicting layouts, and invalid pointers: **TBD** |
 | Vector allocation | Execute declarations at runtime; specify interaction between automatically allocated storage and programmer-assigned header addresses | Allocation order, exhaustion, and lifetime: **TBD** |
 | Program-resident data | Define when labeled program storage is addressable and readable as data, independently of whether historical machine instructions can execute | Writability and encoded instruction-data behavior: **TBD** |
-| Vectors of words (`список слов`) | **Support by default** as a recommended part of the portable reference profile | Proposed choice of optional core facility [PR74, p. 418]; companion §4.5 |
-| Initial contents | No reliance on uninitialized reads | Choose runtime initialization vs diagnostic: **TBD** |
+| Vectors of words (`список слов`) | **Support by default**; their grammar and word/syllable access are in the canonical description, even though historical concrete representations varied | Recommended reference-profile feature [SYS72, §§1.3.4, 1.6.1.2]; companion §4.5 |
+| Initial contents | A newly referenced scalar, word or vector header has the bits occupying its cell at program start; no canonical zero-initialization promise | Deterministic initial-memory policy: **TBD** [SYS72, §1.3.0.3] |
 | Failure | Deterministic, diagnosable execution failures | Exact error taxonomy: **TBD** |
-| Raw machine commands | Reject unsupported historical instruction forms, rather than invent execution | Proposed; does not require an M-220 instruction emulator |
+| Raw machine commands | Define the profile’s accepted `команда` forms or reject forms it does not implement; do not invent historical instruction semantics | Profile-defined grammar/image; [SYS72, §1.6.9] |
 | Source files | UTF-8 editor input mapped to documented EPSILON token classes | Canonical mappings/aliases: **TBD** |
 | Resources | Published maximum memory, source-size and execution limits | Values: **TBD**, configurable where possible |
 | Process termination | Defined mapping of `стоп` and failures to host-process behavior | Status and exit-code mapping: **TBD** |
 
-The **observable memory contract**, not a three-region host allocation strategy, is what matters. Historical implementations commonly separated **program**, **static**, and **dynamic** storage [PR74, pp. 419–420]; `portable-45` should make historical address, header, allocation and aliasing operations work consistently in its virtual space without requiring three physically separate host regions. In particular, the same virtual word accessed through two aliased vectors must denote the same stored bits, subject to their respective element-access rules. A profile must document which labeled program data can be accessed through an address; this does not imply execution of arbitrary machine instructions or mandatory writable executable code.
+The **observable memory contract**, not a historical host allocation strategy, is what matters. The formal description divides memory into **absolute-addressing, program, constants, scalars, and vector fields** [SYS72, §1.0, pp. 7–8]; the later retrospective discussion groups storage more broadly as **program, static, and dynamic** [PR74, pp. 419–420]. These descriptions serve different purposes and **neither layout is mandated as the physical host allocation scheme** for `portable-45`. Addresses, writable vector headers, allocation order, and aliasing must behave consistently in its virtual space. In particular, two vector headers referencing the same virtual word must observe the same stored bits under their respective declared field layouts. Whether labeled program storage can be read or written through ordinary virtual addresses must be specified; this does not entail executing historical machine instructions or writable host executable memory.
 
 `portable-45` **MUST** distinguish a *virtual word* from the host machine's `uint64`, native pointers, memory allocation, and character encoding. An implementation may use native words internally but must not expose padding bits, host address identity, or host-specific signed overflow through the EPSILON interface.
 
@@ -149,7 +151,7 @@ These names are **proposals**, not finalized extension standards.
 **Required decisions before implementation:**
 
 - Whether `-n` is a unary operator or negative literals are a lexical form, and how that interacts with Epsilon's historical **one binary operation per expression** restriction.
-- Signed magnitude range: historical arithmetic-width compatibility, full signed 45-bit word, or a distinct numeric domain. **Do not assume a 45-bit arithmetic range simply because words are 45 bits.**
+- Signed magnitude range: the selected portable profile's arithmetic width, full signed virtual word, or a distinct numeric domain. **Do not assume that the virtual word width fixes the arithmetic domain.**
 - Encoding of negative results when assigned to a scalar, word field, or vector element: two's complement is a plausible portable design, but **not yet chosen** and not a historical claim.
 - Signed division and remainder conventions; overflow and underflow behavior; comparisons of signed values with raw packed-bit values.
 - Literal parsing, sign extension, bitwise operations, and conversions at field widths smaller than a machine word.
@@ -177,11 +179,13 @@ These are **deferred candidates**. Both affect source-language semantics, not on
 - `local-scope` would introduce lexical name binding, shadowing, and local lifetime; historical EPSILON has global names and closed-procedure formals with global storage.
 - `hygienic-open-procedures` would generate collision-free local names or labels during macro expansion; historical open procedures do not provide general hygiene.
 
-They must be independently selectable and must not alter expansion under `strict-1972` mode. Compiler-generated unique names used purely as an implementation detail for existing valid expansions are not, by themselves, authorization to change the historical macro rules.
+They must be independently selectable and must not alter canonical source reduction under a historical-conformance mode. Compiler-generated unique names used purely as an implementation detail for existing valid expansions are not, by themselves, authorization to change the historical macro rules.
 
 ## 5. Runtime facilities and proposed libraries
 
-### 5.1 Historical `input`/`output` and optional host I/O
+### 5.1 Historical standard I/O and optional host I/O
+
+[SYS72, §2.10, p. 54] expects the evolving library repertoire to cover **input of a scalar and vector**, **decimal and octal output of scalars and vectors**, **punched output**, **exchange with external memory**, **decimal/binary conversion**, and **text printing**. The monograph does **not** fix an exhaustive list of procedures or their identifiers; implementors should treat these as historically documented service categories, not intrinsic commands or universal names.
 
 Pottosin and Rar describe `input` and `output` as **standard EPSILON procedures** in the English Trondheim paper [PR74, p. 425]. The published EPSILON listings contain both **one-argument vector calls** (for example `input(record)` and `output(record)`) and **two-argument calls** (`input(x, y)` and `output(x, y)`) [PR74, pp. 428–429, 432–433]. For the two-argument form, the authors specify a **pointer to the first memory cell** and a **length of information** [PR74, p. 432]. The corresponding **Russian names are unknown**. The one-argument convention, units of length, encoding, stream selection, EOF, error behavior and availability across historical implementations are not established; the illustrative programs were explicitly not debugged [PR74, p. 423]. These are library procedures, not new EPSILON keywords or built-in operators; implementors seeking historical compatibility may provide them with documented behavior.
 
@@ -189,7 +193,7 @@ Modern I/O convenience libraries might additionally offer byte streams, line-ori
 
 ### 5.2 Dynamic memory — existing core feature versus optional services
 
-**Historical fact:** executing an EPSILON vector (`список`) declaration allocates vector storage at runtime; the programmer can read and reassign a vector header and can access addresses [KR72, pp. 29–30, 40–42; PR74, pp. 419–420]. The historical facilities already permit some programmer-controlled allocation and storage aliasing. Accordingly, a separate allocation service **must not be presumed necessary** for resizing or other dynamic data structures.
+**Historical fact:** executing an EPSILON vector (`список`) declaration allocates vector storage at runtime; the programmer can read and reassign a vector header and can access addresses [SYS72, §§1.3.3, 1.6.1.1; KR72, pp. 29–30, 40–42; PR74, pp. 419–420]. The historical facilities already permit some programmer-controlled allocation and storage aliasing. Accordingly, a separate allocation service **must not be presumed necessary** for resizing or other dynamic data structures.
 
 An implementor may use these mechanisms directly, build allocators or arenas as ordinary EPSILON code, or introduce an **optional, separately specified runtime service** if the selected execution environment cannot otherwise provide the required operation (for example, explicit reclamation). If such a service is provided, its contract must define address-versus-handle representation, allocation units and failures, ownership and aliasing, reclamation/lifetime, and interaction with historical vector declarations and headers. None of these optional facilities changes the historical language syntax by itself.
 
@@ -218,7 +222,7 @@ Macros must account for the historical absence of scope/hygiene. In particular, 
 
 ### 5.5 Historical standard libraries and Катунь
 
-Preserved or reconstructed machine-specific standard procedures should live in clearly named **historical compatibility packages**. In particular, implementations of the `input` and `output` procedures described in §5.1 must identify which documented calling conventions they support and which behaviors are modern choices. **Катунь** is a separate historical preprocessing and output-formatting system, described in [KR72, pp. 53–56]; it must not be conflated with these standard procedures or with generic modern host I/O.
+Preserved or reconstructed machine-specific standard procedures should live in clearly named **historical compatibility packages**. In particular, implementations of the `input` and `output` procedures described in §5.1 must identify which documented calling conventions they support and which behaviors are modern choices. **Катунь** is a separate historical preprocessing and output-formatting system, described in [KR72, pp. 53–56]; it must not be conflated with the expected library-service categories in [SYS72, §2.10], with the English-named standard procedures in [PR74], or with generic modern host I/O.
 
 ## 6. Feature selection, metadata, and reproducibility
 
@@ -228,7 +232,7 @@ Illustrative manifest (proposed schema, **not yet a supported toolchain interfac
 
 ```toml
 [language]
-specification = "epsilon-reference@0.3"
+specification = "epsilon-reference@0.4"
 profile = "portable-45@0.1"
 
 [extensions]
@@ -244,7 +248,7 @@ packages = ["epsilon-hash-fixed@0.1"]
 
 `floating-point` and any optional memory service are intentionally absent in this example. Services and libraries have separate namespaces from language extensions; a runtime service must not be incorrectly labeled a language feature. The manifest is illustrative, not an implemented schema or a claim that the listed packages already exist.
 
-A compiler **MUST** report a resolved configuration containing the exact core-spec revision, profile revision, enabled extensions, services and linked libraries. It **MUST** diagnose unknown features or incompatible combinations. Reproducible builds should additionally record a source digest, compiler version, and library identifiers/content hashes.
+A compiler **MUST** report a resolved configuration containing the exact canonical-spec revision, profile revision, enabled extensions, services and linked libraries. It **MUST** diagnose unknown features or incompatible combinations. Reproducible builds should additionally record a source digest, compiler version, and library identifiers/content hashes.
 
 For a source distributed without a manifest, the compiler must apply a **documented explicit default**; the recommended default is the 1972 core with no extensions, requiring an explicit profile choice or a clearly reported default profile. Merely installing a plugin or library must not affect the semantics of an existing program.
 
@@ -254,7 +258,7 @@ An optional *language-features report* can flag whether a program depends on any
 
 Use three distinct assertions:
 
-- **Core-conforming source:** accepted by the reconstructed 1972 grammar and semantic restrictions, irrespective of whether a selected runtime can execute every machine-dependent operation.
+- **Core-conforming source:** accepted by the canonical grammar and its semantic restrictions as formalized in [SYS72, Chapter 1], irrespective of whether a selected concrete runtime can execute every machine-dependent operation.
 - **Profile-conforming execution:** produces the result and diagnostics required by one named concrete/portable profile, for the subset it supports.
 - **Extension/service/library-conforming build:** additionally satisfies the precise contracts for the explicitly selected feature versions.
 
@@ -264,8 +268,8 @@ Maintain separate regression groups:
 
 | Group | Main purpose |
 |---|---|
-| `core-1972` | Book-derived syntax, global names, vectors, procedures, macros, jumps |
-| `profile-portable-45` | Word widths, fields, memory, deterministic failures |
+| `core-1972` | Canonical grammar and semantic constraints [SYS72, Chapter 1]: codes as objects, shift counts as objects, `↑` on objects, field packing, 1-based indexing, parameter order, reduction, labels and branches |
+| `profile-portable-45` | Virtual-word and arithmetic domains, codes/constant addresses, packed storage and aliases, vectors of words, initialization, error behavior |
 | `profile-m220` | Historical machine-specific restrictions and any verified emulation |
 | `ext-signed-integers` | Negative arithmetic, conversions, limits |
 | `ext-floating-point` | Rounding, exceptional values, representation |
@@ -273,17 +277,17 @@ Maintain separate regression groups:
 | `lib-hash-fixed` / `lib-hash-dynamic` | Collisions, resizing, persistent table state |
 | `negative-feature-tests` | Syntax/semantics rejected when an extension is disabled |
 
-Tests should preserve **printed-page references** to [KR72] where historical evidence exists. Proposed behavior should cite its extension/profile specification instead, so a test never appears to prove a historical claim it cannot support.
+Tests should preserve **printed-page references** to [SYS72] for canonical rules and to [KR72] or [PR74] for other historically attested behavior. Proposed portable behavior should cite its extension/profile specification instead, so a test never appears to prove a historical claim it cannot support.
 
 ## 8. Decision register
 
 | Decision | Current position | Needed for |
 |---|---|---|
 | Immutable historical core separate from modern facilities | **Adopt as architectural policy** | All work |
-| `portable-45` with virtual 45-bit words | **Recommended** | Portable reference profile |
+| `portable-45` with virtual 45-bit words | **Recommended provisional baseline**; not an M-220 clone, and wider profiles remain possible | Portable reference profile |
 | One coherent virtual word-addressed memory with aliasable vector headers | **Recommended**, exact address/protection details TBD | `portable-45` |
-| Vectors of words in `portable-45` | **Recommended by default** | `portable-45` |
-| Historical 36-bit arithmetic restriction in portable-45 | Preserve as a design constraint; **exact edge semantics TBD** | Numeric implementation |
+| Vectors of words and open procedures in `portable-45` | **Recommended by default** as canonical/historically documented capabilities | `portable-45` |
+| Portable arithmetic domain | **TBD** independently of historical machine restrictions; preserve canonical nonnegative semantics | Numeric implementation |
 | Signed representation and ranges | **TBD**; avoid silent two's-complement assumption | `signed-integers` |
 | Float storage/ABI | **TBD**; binary64 is a candidate | `floating-point` |
 | Numeric cross-domain conversions | **TBD** | Signed + floating point |
@@ -299,14 +303,16 @@ A design decision becomes normative only when it is moved from **TBD/proposed** 
 
 ## References and relation to other documents
 
+- **[SYS72]** *ЭПСИЛОН — система автоматизации программирования задач символьной обработки* (Новосибирск: Наука, 1972; ответственный редактор А. П. Ершов). Primary formal authority: Chapter 1 (§§1.0–1.7.3, printed pp. 7–34) defines the canonical grammar, semantics, and source reduction; Chapter 2 covers historical concrete representations; §2.10 (p. 54) describes the expected historical library-service repertoire.
 - **[KR72]** В. Л. Катков, А. Ф. Рар, *Программирование на языке ЭПСИЛОН* (Новосибирск: Наука, 1972). In particular: reference versus concrete representation (pp. 3–4); machine-specific data and arithmetic (pp. 5–17); global and procedure semantics (pp. 26–35); standard libraries (pp. 35–36); memory allocation (pp. 40–42); Катунь (pp. 53–56).
 - **[TB70]** В. Л. Катков, И. В. Поттосин, А. Ф. Рар, «Опыт эксплуатации системы ЭПСИЛОН»; А. Е. Хоперсков, «Система ЭПСИЛОН для БЭСМ-6», in *Тезисы докладов симпозиума по вопросам обработки символьной информации* (Тбилиси, 1970). Implementation context, not normative authority for the portable profile.
 - **[PR74]** И. В. Поттосин (I. V. Pottosin), А. Ф. Рар (A. F. Rar), “Application of the Machine-Oriented Language EPSILON to Software Development,” presented Trondheim (1973), published in *Machine Oriented Higher Level Languages* (North-Holland, 1974), pp. 417–434. Untyped values, memory control, optional vectors of words, and standard `input`/`output` procedures (especially pp. 418–420, 425, 432).
-- **Companion core specification:** [*The EPSILON Programming Language — Reconstructed Reference Specification, Version 0.3*](EPSILON-Language-Specification-v0.3.md). This document supplements that specification; it does not supersede it.
+- **Companion core specification:** [*The EPSILON Programming Language — Reference Specification, Version 0.4*](EPSILON-Language-Specification-v0.4.md). This document supplements that specification; it does not supersede it.
 
-**Versioning note:** this document is version `0.2`. All example feature/profile identifiers are provisional; proposed modern behavior must not be described as historically documented.
+**Versioning note:** this document is version `0.4` to match its companion. There is no separate version 0.3 of this document. All example feature/profile identifiers are provisional; proposed modern behavior must not be described as historically documented.
 
 ### Changelog
 
+- **0.4 (2026-11-27):** Aligned with canonical Language Specification v0.4 and primary [SYS72]; clarified the canonical/profile boundary, memory-region evidence, source-reduction and object rules; removed inheritance of M-220 arithmetic restrictions by `portable-45`; strengthened default support for vectors of words and open procedures; described the historically expected library-service categories without inventing procedure names; updated conformance tests, manifest example and references. No changes to modern extension proposals were finalized. Version 0.3 was skipped to synchronize document numbers.
 - **0.2 (2026-11-21):** Updated companion reference to Language Specification v0.3; strengthened the `portable-45` observable virtual-memory contract; recommended vectors of words; clarified signed arithmetic's interpretation of untyped bits; recorded historical `input`/`output` calling evidence and unknown Russian procedure names; made any additional allocator service optional; separated Катунь from standard I/O; normalized the English terminology for `список` to *vector*; removed application-specific references and the implementation roadmap.
 - **0.1 (2026-11-11):** Initial architecture proposal for profiles, extensions, services, and libraries.

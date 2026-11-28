@@ -122,7 +122,7 @@ static ErrCode extend(Vm *vm, uint64_t n, const char *what) {
     return E_OK;
 }
 
-/* "'x' (cell 3)" for named storage, "cell 5" for call temporaries and the heap. */
+/* "'x' (cell 3)" for named storage, "cell 5" for the data area and the heap. */
 static const char *cell_name(const Vm *vm, uint64_t a, char *buf, size_t n) {
     const IrProgram *p = vm->p;
     if (a >= 1 && a <= p->nsyms && p->syms[a - 1].addr == a)
@@ -459,12 +459,13 @@ static int step(Vm *vm, uint32_t *pc) {
         if ((e = read_opd(vm, &in->a, &a)) || (e = read_opd(vm, &in->b, &b))) return e;
         if ((e = binary(vm, in->sub, a, b, &r))) return e;
         return write_opd(vm, &in->dst, r);
-    case I_SHL:
-        if ((e = read_opd(vm, &in->a, &a))) return e;
-        return write_opd(vm, &in->dst, in->aux >= vm->p->word_bits ? 0 : (a << in->aux) & vm->word_mask);
-    case I_SHR:
-        if ((e = read_opd(vm, &in->a, &a))) return e;
-        return write_opd(vm, &in->dst, in->aux >= vm->p->word_bits ? 0 : a >> in->aux);
+    case I_SHL: case I_SHR:
+        if ((e = read_opd(vm, &in->a, &a)) || (e = read_opd(vm, &in->b, &b))) return e;
+        if (b > vm->p->word_bits)
+            return fail(vm, R_SHIFT_COUNT, "shift count %" PRIu64 " is larger than the %u-bit word", b, vm->p->word_bits);
+        if (b == vm->p->word_bits) r = 0;
+        else r = in->op == I_SHL ? (a << b) & vm->word_mask : a >> b;
+        return write_opd(vm, &in->dst, r);
     case I_JUMP:
         transfer(vm, pc, in->target);
         return E_OK;

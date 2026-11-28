@@ -9,11 +9,11 @@ typedef struct { const char *key; uint32_t instr; } Fixup;  /* instruction whose
 typedef struct {
     Arena *a; Diag *d; const Sema *s; const Machine *machine;
     uint32_t *layout_of;              /* by storage ordinal: layout index of a word or vector of words */
-    uint64_t temp_base;               /* address of the first call temporary */
-    size_t ntemps;
     uint64_t *text_at;                /* by string index: address of its stored text */
     uint64_t word_base;               /* address of the first data word */
     size_t next_word;                 /* the next of Sema.words to be met */
+    uint64_t fixed_base;              /* address of the first cell of an addressed number, constant or code */
+    struct { uint64_t *data; size_t len, cap; } fixed;   /* their values, one cell per distinct value */
     struct { Instr *data; size_t len, cap; } code;
     struct { Mark *data; size_t len, cap; } marks;
     struct { Fixup *data; size_t len, cap; } fixups;
@@ -54,7 +54,7 @@ static Operand atom_operand(const Lowerer *l, const Atom *x) {
 static Operand operand(const Lowerer *l, const Primary *x) {
     if (x->kind == PR_STRING) return imm(l->text_at[x->num]);
     if (x->kind == PR_NUM) return imm(x->num);
-    if (x->kind == PR_CODE) return imm(sema_code(l->s, x->name)->set.lo);   /* simple: lo is the value */
+    if (x->kind == PR_CODE) return imm(sema_code(l->s, x->name)->set.lo);   /* the lower end, wildcards as zeros */
     const Symbol *s = sym(l, x->name);
     if (s->kind == SY_CONST) return imm(s->value);
     Operand o = cell(cell_of(l, s));
@@ -111,13 +111,24 @@ static char rel_sub(TokKind k) {
     }
 }
 
+/* The cell that holds value v, for `↑` of a number, a constant or a code: equal values share one. */
+static uint64_t fixed_cell(Lowerer *l, uint64_t v) {
+    size_t i = 0;
+    while (i < l->fixed.len && l->fixed.data[i] != v) i++;
+    if (i == l->fixed.len) VEC_PUSH(l->a, l->fixed, v);
+    return l->fixed_base + i;
+}
+
 static void lower_assign(Lowerer *l, const Stmt *s) {
     const Expr *e = &s->expr;
     Instr in = { .loc = s->loc, .a = operand(l, &e->a) };
     switch (e->kind) {
     case EX_PRIM:  in.op = I_MOVE; break;
-    case EX_ADDR:  in.op = I_ADDR; break;
-    case EX_SHIFT: in.op = e->op == T_SHL ? I_SHL : I_SHR; in.aux = (uint32_t)e->count; break;
+    case EX_ADDR:
+        in.op = I_ADDR;
+        if (in.a.kind == OPD_IMM) { in.op = I_MOVE; in.a = imm(fixed_cell(l, in.a.v)); }
+        break;
+    case EX_SHIFT: in.op = e->op == T_SHL ? I_SHL : I_SHR; in.b = operand(l, &e->b); break;
     case EX_BIN:   in.op = I_BIN; in.sub = bin_sub(e->op); in.b = operand(l, &e->b); break;
     }
     in.dst = operand(l, &s->dst);
@@ -138,20 +149,13 @@ static void lower_cond(Lowerer *l, const Stmt *s) {
     push_to(l, in, s->name);
 }
 
-/* Global constraints, closed call: every actual is evaluated before any formal
-   is assigned, through the temporaries when there are two or more. */
-static bool call_via_temps(const Stmt *call) { return call->nargs >= 2; }
-
+/* [SYS72] §1.6.5.3: each actual is assigned to its formal in turn, so a later
+   actual that names an earlier formal sees the new value. */
 static void lower_call(Lowerer *l, const Stmt *s) {
     const Stmt *proc = sym(l, s->name)->decl;
-    size_t n = s->nargs;
-    bool via_temps = call_via_temps(s);
-    for (size_t i = 0; via_temps && i < n; i++)
-        push(l, (Instr){ .op = I_MOVE, .loc = s->loc, .dst = cell(l->temp_base + i), .a = operand(l, &s->args[i]) });
-    for (size_t i = 0; i < n; i++) {
-        Operand actual = via_temps ? cell(l->temp_base + i) : operand(l, &s->args[i]);
-        push(l, (Instr){ .op = I_MOVE, .loc = s->loc, .dst = cell(addr(sym(l, proc->formals[i].name))), .a = actual });
-    }
+    for (size_t i = 0; i < s->nargs; i++)
+        push(l, (Instr){ .op = I_MOVE, .loc = s->loc, .dst = cell(addr(sym(l, proc->formals[i].name))),
+                         .a = operand(l, &s->args[i]) });
     push_to(l, (Instr){ .op = I_CALL, .loc = s->loc }, s->name);
 }
 
@@ -233,19 +237,9 @@ static void resolve(Lowerer *l) {
     }
 }
 
-/* The temporaries the widest closed call of two or more actuals needs. */
-static size_t temps_needed(const StmtVec *v) {
-    size_t n = 0;
-    for (size_t i = 0; i < v->len; i++) {
-        const Stmt *s = &v->data[i];
-        size_t m = s->kind == ST_CALL && call_via_temps(s) ? s->nargs : s->kind == ST_PROC ? temps_needed(&s->body) : 0;
-        if (m > n) n = m;
-    }
-    return n;
-}
-
 /* The data area, from cell static_cells+1: each string's stored text in string order
-   (its length in code points, then the code points), then the data words in source order. */
+   (its length in code points, then the code points), then the data words in source order.
+   The cells of addressed numbers, constants and codes follow; finish_data adds them. */
 static void lay_out_data(Lowerer *l, IrProgram *p, const Program *prog) {
     size_t n = prog->strings.len;
     l->text_at = arena_alloc(l->a, (n ? n : 1) * sizeof *l->text_at);
@@ -265,6 +259,16 @@ static void lay_out_data(Lowerer *l, IrProgram *p, const Program *prog) {
         *len = (uint64_t)(w - len - 1);
     }
     for (size_t i = 0; i < l->s->nwords; i++) *w++ = l->s->words[i].value;
+    l->fixed_base = p->static_cells + 1 + p->ndata;
+}
+
+static void finish_data(Lowerer *l, IrProgram *p) {
+    if (!l->fixed.len) return;
+    uint64_t *all = arena_alloc(l->a, (p->ndata + l->fixed.len) * sizeof *all);
+    if (p->ndata) memcpy(all, p->data, p->ndata * sizeof *all);
+    memcpy(all + p->ndata, l->fixed.data, l->fixed.len * sizeof *all);
+    p->data = all;
+    p->ndata += l->fixed.len;
 }
 
 static bool has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_VECTOR || k == SY_WORDVECTOR; }
@@ -323,12 +327,12 @@ IrProgram *lower(Arena *a, Diag *d, const Config *c, const Program *prog, const 
     for (size_t i = 0; i < c->nfeatures; i++) {
         p->features[i] = feature_id(a, c->features[i]);
     }
-    Lowerer l = { .a = a, .d = d, .s = s, .machine = pr, .temp_base = 1 + (uint64_t)s->nstorage };
+    Lowerer l = { .a = a, .d = d, .s = s, .machine = pr };
     lower_storage(&l, p, pr->word_bits);
-    l.ntemps = temps_needed(&prog->stmts);
-    p->static_cells = s->nstorage + l.ntemps;
+    p->static_cells = s->nstorage;
     lay_out_data(&l, p, prog);
     lower_stmts(&l, &prog->stmts);
+    finish_data(&l, p);
     push(&l, (Instr){ .op = I_TRAP, .loc = prog->end_loc, .aux = R_FELL_OFF_END });
     resolve(&l);
     p->instrs = l.code.data;

@@ -57,7 +57,8 @@ void ir_print(const IrProgram *p, FILE *out) {
             break;
         case I_SHL: case I_SHR:
             print_assign(in->op == I_SHL ? "shl" : "shr", in, out);
-            fprintf(out, " %" PRIu32, in->aux);
+            fputc(' ', out);
+            print_operand(&in->b, out);
             break;
         case I_ALLOC:
             print_assign("alloc", in, out);

@@ -227,25 +227,32 @@ static void check_ref(Checker *c, const Primary *x, bool dest) {
     }
 }
 
-static void check_code_name(Checker *c, const Primary *x, bool operand) {
-    const CodeSym *k = sema_code(&c->t->pub, x->name);
-    if (!k) diag_fail(c->d, E_UNDECLARED, x->loc, "code '%s' is not declared before this use", x->name);
-    if (operand && !k->set.simple)
-        diag_fail(c->d, E_KIND, x->loc, "code '%s' has wildcards or a range, so it has no single value", x->name);
+static void check_code_name(Checker *c, const Primary *x) {
+    if (!sema_code(&c->t->pub, x->name))
+        diag_fail(c->d, E_UNDECLARED, x->loc, "code '%s' is not declared before this use", x->name);
 }
 
 static void check_operand(Checker *c, const Primary *x) {
-    if (x->kind == PR_CODE) check_code_name(c, x, true);
+    if (x->kind == PR_CODE) check_code_name(c, x);
     else if (x->kind == PR_REF) check_ref(c, x, false);
 }
 
+/* The value of an operand that is known at translation: a number, a constant or a code. */
+static bool fixed_value(Checker *c, const Primary *x, uint64_t *v) {
+    const Symbol *s = x->kind == PR_REF ? find(c, x->name) : NULL;
+    if (x->kind == PR_NUM) *v = x->num;
+    else if (x->kind == PR_CODE) *v = sema_code(&c->t->pub, x->name)->set.lo;
+    else if (s && s->kind == SY_CONST) *v = s->value;
+    else return false;
+    return true;
+}
+
 static void check_expr(Checker *c, const Expr *e) {
+    uint64_t v;
     switch (e->kind) {
     case EX_ADDR:
-        if (e->a.kind != PR_REF) diag_fail(c->d, E_KIND, e->a.loc, "'↑' needs a value name");
-        check_ref(c, &e->a, false);
-        if (find(c, e->a.name)->kind == SY_CONST)
-            diag_fail(c->d, E_KIND, e->a.loc, "'↑' cannot be applied to constant '%s'", e->a.name);
+        if (e->a.kind == PR_STRING) diag_fail(c->d, E_KIND, e->a.loc, "'↑' cannot be applied to a string; the string is already an address");
+        check_operand(c, &e->a);
         break;
     case EX_BIN:
         check_operand(c, &e->a);
@@ -253,9 +260,10 @@ static void check_expr(Checker *c, const Expr *e) {
         break;
     case EX_SHIFT:
         check_operand(c, &e->a);
-        if (e->count > c->p->word_bits)
-            diag_fail(c->d, E_SHIFT_COUNT, e->a.loc, "shift count %" PRIu64 " is larger than the %u-bit word",
-                      e->count, c->p->word_bits);
+        check_operand(c, &e->b);
+        if (fixed_value(c, &e->b, &v) && v > c->p->word_bits)
+            diag_fail(c->d, E_SHIFT_COUNT, e->b.loc, "shift count %" PRIu64 " is larger than the %u-bit word",
+                      v, c->p->word_bits);
         break;
     case EX_PRIM:
         check_operand(c, &e->a);
@@ -368,7 +376,7 @@ static void check_stmt(Checker *c, const Stmt *s) {
         break;
     case ST_COND:
         check_operand(c, &s->lhs);
-        if (s->relop == T_IN || s->relop == T_NOTIN) check_code_name(c, &s->rhs, false);
+        if (s->relop == T_IN || s->relop == T_NOTIN) check_code_name(c, &s->rhs);
         else check_operand(c, &s->rhs);
         check_target(c, s);
         break;
@@ -464,7 +472,7 @@ static void mark_uses(Checker *c, const StmtVec *v) {
         case ST_ASSIGN:
             mark_primary(c, &s->dst);
             mark_primary(c, &s->expr.a);
-            if (s->expr.kind == EX_BIN) mark_primary(c, &s->expr.b);
+            if (s->expr.kind == EX_BIN || s->expr.kind == EX_SHIFT) mark_primary(c, &s->expr.b);
             break;
         case ST_GOTO: mark_jump(c, s); break;
         case ST_COND: mark_jump(c, s); mark_primary(c, &s->lhs); mark_primary(c, &s->rhs); break;

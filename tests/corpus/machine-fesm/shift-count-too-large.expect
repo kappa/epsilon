@@ -1,0 +1,4 @@
+source: docs/fesm.md
+args: run
+exit: 2
+stderr: R_SHIFT_COUNT

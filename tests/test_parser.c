@@ -50,7 +50,7 @@ TEST(statements) {
     CHECK(s[2].kind == ST_MACHINE && s[2].value == 40 && s[2].nargs == 3);
     CHECK(s[3].kind == ST_COND && s[3].relop == T_IN && s[3].rhs.kind == PR_CODE);
     CHECK(s[4].expr.a.nidx == 2 && s[4].expr.a.idx[1].op == T_MINUS);
-    CHECK(s[5].expr.kind == EX_ADDR && s[6].expr.kind == EX_SHIFT && s[6].expr.count == 2);
+    CHECK(s[5].expr.kind == EX_ADDR && s[6].expr.kind == EX_SHIFT && s[6].expr.b.kind == PR_NUM && s[6].expr.b.num == 2);
     CHECK(s[7].kind == ST_CALL && s[7].nargs == 0);
 }
 TEST(machine_command_fields) {
@@ -75,7 +75,7 @@ TEST(opaque_command) {
     arena_free(a);
 }
 TEST(rejected_syntax) {
-    static const char *bad[] = { "A:=B+C×D", "A:=A←K", "A:=(B)", "x:=A[K+1+2]", "L: M: x:=1", "P(a+b)",
+    static const char *bad[] = { "A:=B+C×D", "A:=A←", "A:=(B)", "x:=A[K+1+2]", "L: M: x:=1", "P(a+b)",
                                  "x:=−1", "x+1", "12: стоп", "x:=1 y:=2" };
     for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
         char src[128]; snprintf(src, sizeof src, "начало %s конец*", bad[i]);

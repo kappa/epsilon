@@ -84,11 +84,9 @@ static void emit(Expander *x, const Token *t) {
     VEC_PUSH(x->a, x->out, *t);
 }
 
-static bool call_position(const Expander *x) {
-    if (!x->out.len) return false;
-    TokKind k = x->out.data[x->out.len - 1].kind;
-    return k == T_BEGIN || k == T_SEMI || k == T_COLON;
-}
+static bool starts_statement(TokKind before) { return before == T_BEGIN || before == T_SEMI || before == T_COLON; }
+
+static bool call_position(const Expander *x) { return x->out.len && starts_statement(x->out.data[x->out.len - 1].kind); }
 
 /* Location of s[j], or of `fallback` past the end of the sequence. */
 static SrcLoc loc_at(const Token *s, size_t n, size_t j, const Token *fallback) {
@@ -136,11 +134,16 @@ static const int32_t *map_formals(Expander *x, const Token *formals, size_t nfor
     return formal_of;
 }
 
-/* s[i] is T_OPEN. Records the declaration and returns the index after its конец. */
-static size_t define(Expander *x, const Token *s, size_t n, size_t i) {
+/* s[i] is T_OPEN and `starts` tells whether it begins a statement. Records the declaration,
+   and those nested in it, and returns the index after its конец.
+   [SYS72] §1.7.3.1 а): a declaration inside a body is an ordinary declaration, and no
+   declaration is copied when a body is inserted. */
+static size_t define(Expander *x, const Token *s, size_t n, size_t i, bool starts, unsigned nesting) {
     const Token *open = &s[i];
     size_t j = i + 1;
-    if (!call_position(x))
+    if (nesting >= DEPTH_MAX)
+        diag_fail(x->d, E_NESTING, open->loc, "open procedure declarations nested deeper than %u levels", (unsigned)DEPTH_MAX);
+    if (!starts)
         diag_fail(x->d, E_OPEN_SYNTAX, open->loc, "an open procedure declaration must start a statement");
     if (j >= n || s[j].kind != T_PROC)
         diag_fail(x->d, E_OPEN_SYNTAX, loc_at(s, n, j, open), "expected 'процедура' after 'открытая'");
@@ -182,6 +185,19 @@ static size_t define(Expander *x, const Token *s, size_t n, size_t i) {
     m.body = s + body; m.nbody = j - body;
     m.formal_of = map_formals(x, formals.data, formals.len, m.body, m.nbody);
     check_inner(x, &m);
+    TokenVec own = { 0 };
+    bool nested = false;
+    for (size_t k = body; k < j;) {
+        if (s[k].kind != T_OPEN) { VEC_PUSH(x->a, own, s[k]); k++; continue; }
+        k = define(x, s, j, k, starts_statement(s[k - 1].kind), nesting + 1);
+        nested = true;
+    }
+    if (nested) {
+        m.body = own.data; m.nbody = own.len;
+        m.formal_of = map_formals(x, formals.data, formals.len, m.body, m.nbody);
+    }
+    if (find(x, m.name))
+        diag_fail(x->d, E_DUP_NAME, m.name->loc, "open procedure '%s' is already declared", m.name->text);
     add_macro(x, m);
     return j + 1;
 }
@@ -202,8 +218,9 @@ static size_t call(Expander *x, const Macro *m, const Token *s, size_t n, size_t
     struct { Slice *data; size_t len, cap; } actuals = { 0 };
     if (j < n && s[j].kind == T_LPAREN) {
         const Token *lparen = &s[j++];
-        if (j < n && s[j].kind == T_RPAREN) j++;
-        else for (size_t start = j, nest = 0;; j++) {
+        if (j < n && s[j].kind == T_RPAREN)
+            diag_fail(x->d, E_OPEN_SYNTAX, s[j].loc, "empty parentheses; a call with no actuals is written without them");
+        for (size_t start = j, nest = 0;; j++) {
             if (j >= n)
                 diag_fail(x->d, E_OPEN_SYNTAX, lparen->loc, "actual parameters of '%s' are not closed by ')'",
                           site->text);
@@ -246,7 +263,7 @@ static size_t call(Expander *x, const Macro *m, const Token *s, size_t n, size_t
 static void scan(Expander *x, const Token *s, size_t n, unsigned depth) {
     for (size_t i = 0; i < n;) {
         const Macro *m = NULL;
-        if (s[i].kind == T_OPEN) { i = define(x, s, n, i); continue; }
+        if (s[i].kind == T_OPEN) { i = define(x, s, n, i, call_position(x), 0); continue; }
         if (is_name(&s[i]) && call_position(x) && !(i + 1 < n && s[i + 1].kind == T_COLON)) m = find(x, &s[i]);
         if (m) { i = call(x, m, s, n, i, depth); continue; }
         emit(x, &s[i++]);

@@ -70,9 +70,8 @@ Memory is an array of words addressed from 1. Address 0 is never valid.
 
 | Cells | Contents |
 |---|---|
-| 1 … N | Named storage, one cell per scalar, word, vector head and closed-procedure formal, in textual order of first appearance (destination before right-hand side). N = `nsyms` |
-| N+1 … `static_cells` | Call temporaries, as many as the largest number of actuals in any closed call with two or more actuals |
-| `static_cells`+1 … `static_cells`+`ndata` | Stored texts, then data words: the contents of `data`, defined before the first instruction and writable |
+| 1 … `static_cells` | Named storage, one cell per scalar, word, vector head and closed-procedure formal, in textual order of first appearance (destination before right-hand side). `static_cells` = `nsyms` |
+| `static_cells`+1 … `static_cells`+`ndata` | Stored texts, then data words, then the cells of addressed numbers, constants and codes: the contents of `data`, defined before the first instruction and writable |
 | `static_cells`+`ndata`+1 … | Heap. Bump-allocated by `alloc`, never freed |
 
 A vector head is an ordinary cell holding the address of the vector's first
@@ -97,8 +96,8 @@ Each cell also carries a mask of the bits that have been written; see
 | `codesets`, `ncodesets` | One entry per `код` declaration, in declaration order |
 | `syms`, `nsyms` | Named storage in address order: `syms[i].addr == i+1`. `name` is the name as written, cut to the machine's significant characters. `hidden` is true for a private name (beginning `ь` or `Ь`) of a needed file: `--dump` skips such entries, so it names only the main file's private names and the global ones |
 | `procs`, `nprocs` | Body range of each closed procedure, in ascending `entry` order |
-| `static_cells` | Number of static cells (named storage plus call temporaries) |
-| `data`, `ndata` | The stored texts of all strings, laid out from cell `static_cells`+1, in the order the strings occur in the program after splicing and expansion, so the texts of needed files come first; then the data words (`docs/fesm.md`, "Data words"), one cell each, in source order. Empty without strings and data words |
+| `static_cells` | Number of static cells, all of them named storage |
+| `data`, `ndata` | The stored texts of all strings, laid out from cell `static_cells`+1, in the order the strings occur in the program after splicing and expansion, so the texts of needed files come first; then the data words (`docs/fesm.md`, "Data words"), one cell each, in source order; then one cell for each distinct value whose address the program takes with `↑` of a number, a constant or a code, in order of first use. Empty when the program has none of the three |
 | `exps`, `nexps` | Open-procedure expansion table, indexed by `loc.exp`, for "expanded from" notes on runtime failures. The VM backend currently takes these from the `Diag` instead |
 
 `epsilon ir` prints only `instrs`. Layouts, code sets, stored texts, data words, symbols
@@ -234,8 +233,8 @@ written last. A failure leaves the destination untouched.
 |---|---|---|---|
 | `I_MOVE` | `move D <- A` | `D := A` | |
 | `I_BIN` | `bin D <- A s B` | `D := A s B`; `sub` is one of `+ - * / & \| ^` | see below |
-| `I_SHL` | `shl D <- A n` | `D := (A << n)` truncated to the word; `aux` = n | |
-| `I_SHR` | `shr D <- A n` | `D := A >> n`; `aux` = n | |
+| `I_SHL` | `shl D <- A B` | `D := (A << B)` truncated to the word | `R_SHIFT_COUNT` |
+| `I_SHR` | `shr D <- A B` | `D := A >> B` | `R_SHIFT_COUNT` |
 | `I_ADDR` | `addr D <- A` | `D :=` address of `A` | |
 | `I_ALLOC` | `alloc D <- A w` | Allocate a vector of `A` elements; `aux` = element width `w`, or 0 for a vector of words; `D` is the head cell | `R_OUT_OF_MEMORY` |
 | `I_JUMP` | `jump ->T` | Go to instruction `target` | |
@@ -254,8 +253,9 @@ Details:
   `R_NEGATIVE`. Division by zero is `R_DIV_ZERO`; otherwise the quotient is
   truncated.
 - **`bin` bitwise (`& | ^`).** Operate on the full word with no range check.
-- **Shifts.** The count is a literal fixed at translation time (0…`word_bits`).
-  Bits shifted out are dropped and zeros enter. No arithmetic range check.
+- **Shifts.** The count is an operand, read after `A`. A count above `word_bits`
+  is `R_SHIFT_COUNT`; a count equal to it gives 0. Bits shifted out are dropped
+  and zeros enter. No arithmetic range check.
 - **Comparisons.** Unsigned, on the full word.
 - **`addr`.** For `OPD_CELL` and `OPD_SYLLABLE` the result is the static address
   `v`, with no access at all. For `OPD_ELEM`, `OPD_WCELL` and `OPD_WSYLLABLE` it
@@ -287,7 +287,7 @@ Each executed instruction is one step for `--max-steps` (`R_STEP_LIMIT`).
 | `x := a` | `move` |
 | `x := a op b` | `bin` |
 | `x := a ← n`, `x := a → n` | `shl`, `shr` |
-| `x := ↑a` | `addr` |
+| `x := ↑a` | `addr`; for a number, a constant or a code, `move` of the immediate address of its cell in `data` |
 | `на М` | `jump` |
 | `a rel b ? да М` | `br` |
 | `a ∈ 'к' ? да М`, `a ∉ 'к' ? да М` | `br_in` |
@@ -373,7 +373,7 @@ strings are two different immediates.
 0003 move @4[2] <- #0
 0004 move @4[2].s[1] <- #31
 0005 move @5 <- @4[2].s[@6-1]
-0006 shl @7 <- @5 3
+0006 shl @7 <- @5 #3
 0007 addr @8 <- @4[2]
 0008 br_in @5 !0 ->0009
 0009 stop
@@ -411,26 +411,23 @@ Results come back through the same cells or any other storage.
 0005 bin @1 <- @1 - @2
 0006 jump ->0001
 0007 ret
-0008 move @4 <- #48
-0009 move @5 <- #18
-0010 move @1 <- @4
-0011 move @2 <- @5
-0012 call ->0001
-0013 move @3 <- @1
-0014 stop
-0015 trap R_FELL_OFF_END
+0008 move @1 <- #48
+0009 move @2 <- #18
+0010 call ->0001
+0011 move @3 <- @1
+0012 stop
+0013 trap R_FELL_OFF_END
 ```
 
-Cells: `a`=1, `b`=2, `r`=3, temporaries 4 and 5. `procs` = `{entry 1, end 7}`.
+Cells: `a`=1, `b`=2, `r`=3. `procs` = `{entry 1, end 7}`.
 
 - **Declaration.** The body is emitted in place, preceded by a `jump` to the
   instruction after its `ret`, so that control reaching the declaration
   skips it.
-- **Call with one actual.** `move formal <- actual`, then `call`.
-- **Call with two or more actuals.** Every actual is first copied to a
-  temporary (in order), then every temporary to its formal (in order), then
-  `call`. An actual that mentions a formal therefore sees the value from
-  before the call.
+- **Call.** One `move formal <- actual` per actual, in order, then `call`
+  ([SYS72] §1.6.5.3). An actual that names an earlier formal of the same
+  procedure therefore sees the value just assigned: after `П(q, p)` on formals
+  `p`, `q` both hold the old `q`.
 - **Return stack.** `call` pushes the index of the following instruction
   together with the called procedure. The stack holds at most 1024 frames;
   one more is `R_CALL_DEPTH`.
@@ -478,8 +475,8 @@ index    = 4 decimal digits (more if the program is longer)
 instr    = "move"  SP opd " <- " opd
          | "addr"  SP opd " <- " opd
          | "bin"   SP opd " <- " opd SP binop SP opd
-         | "shl"   SP opd " <- " opd SP count
-         | "shr"   SP opd " <- " opd SP count
+         | "shl"   SP opd " <- " opd SP opd
+         | "shr"   SP opd " <- " opd SP opd
          | "alloc" SP opd " <- " opd SP width
          | "jump"  SP target
          | "call"  SP target

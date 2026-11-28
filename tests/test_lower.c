@@ -43,10 +43,10 @@ TEST(vectors) {
 }
 TEST(procedures) {
     IrProgram *p = L("замкнутая процедура П(a,b); начало конец; П(x,5); стоп");
-    /* 0 jump->2, 1 ret, 2 t1←x, 3 t2←5, 4 a←t1, 5 b←t2, 6 call->1, 7 stop, 8 trap */
+    /* 0 jump->2, 1 ret, 2 a←x, 3 b←5, 4 call->1, 5 stop, 6 trap */
     CHECK(p->instrs[0].op == I_JUMP && p->instrs[0].target == 2 && p->instrs[1].op == I_RET);
-    CHECK(p->instrs[6].op == I_CALL && p->instrs[6].target == 1 && p->static_cells == 5);
-    CHECK(p->instrs[2].dst.v == 4 && p->instrs[4].a.v == 4 && p->instrs[4].dst.v == 1);
+    CHECK(p->instrs[4].op == I_CALL && p->instrs[4].target == 1 && p->static_cells == 3);
+    CHECK(p->instrs[2].dst.v == 1 && p->instrs[2].a.v == 3 && p->instrs[3].dst.v == 2 && p->instrs[3].a.kind == OPD_IMM);
     CHECK(p->nprocs == 1 && p->procs[0].entry == 1 && p->procs[0].end == 1);
 }
 TEST(codes_and_print) {
@@ -113,17 +113,16 @@ TEST(stored_texts) {
     CHECK(p->instrs[0].a.kind == OPD_IMM && p->instrs[0].a.v == 4);
     CHECK(p->instrs[1].a.v == 7 && p->instrs[2].a.v == 8);
 }
-TEST(stored_texts_after_temporaries) {
+TEST(stored_texts_after_named_storage) {
     IrProgram *p = LS("замкнутая процедура П(а,б); начало конец; П(\"я\", 9); стоп");
-    CHECK(p->static_cells == 4 && p->ndata == 2);                  /* а, б, two temporaries */
-    CHECK(p->instrs[2].op == I_MOVE && p->instrs[2].a.kind == OPD_IMM && p->instrs[2].a.v == 5);
+    CHECK(p->static_cells == 2 && p->ndata == 2);                  /* а, б; a call needs no cells of its own */
+    CHECK(p->instrs[2].op == I_MOVE && p->instrs[2].a.kind == OPD_IMM && p->instrs[2].a.v == 3);
 }
-TEST(stored_texts_after_nested_temporaries) {
-    IrProgram *p = LS("замкнутая процедура R(б,в,г,е); начало конец; "
-                      "замкнутая процедура П(а); начало замкнутая процедура Q(о); начало R(1,2,3,4) конец; Q(а) конец; "
-                      "x:=\"я\"; П(x); стоп");
-    CHECK(p->static_cells == 11 && p->ndata == 2);                 /* seven names, four temporaries */
-    CHECK(p->instrs[17].op == I_MOVE && p->instrs[17].a.kind == OPD_IMM && p->instrs[17].a.v == 12);
+TEST(addressed_constants_after_data_words) {                       /* docs/fesm.md, "Addresses of constants" */
+    IrProgram *p = LS("на Д; Т: (7); Д: x:=\"я\"; y:=↑5; z:=↑5; w:=↑6; стоп");
+    CHECK(p->static_cells == 4 && p->ndata == 5);                  /* text (2), data word, 5, 6 */
+    CHECK(p->data[2] == 7 && p->data[3] == 5 && p->data[4] == 6);
+    CHECK(p->instrs[3].op == I_MOVE && p->instrs[3].a.kind == OPD_IMM && p->instrs[3].a.v == 8 && p->instrs[4].a.v == 8 && p->instrs[5].a.v == 9);
 }
 TEST(stored_text_outside_bmp) {
     IrProgram *p = LS("x:=\"\U0001F600\"; стоп");
@@ -145,8 +144,8 @@ int main(void) {
     RUN(features_from_config);
     RUN(check_only_machine);
     RUN(stored_texts);
-    RUN(stored_texts_after_temporaries);
-    RUN(stored_texts_after_nested_temporaries);
+    RUN(stored_texts_after_named_storage);
+    RUN(addressed_constants_after_data_words);
     RUN(stored_text_outside_bmp);
     RUN(no_strings_no_data);
     return t_summary();

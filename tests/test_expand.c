@@ -46,10 +46,14 @@ TEST(nested_call_in_actual) {
     CHECK_STR(t_expanded(P("открытая процедура a(X); начало X конец; открытая процедура b; начало z:=2 конец; a(b)")),
               "начало ; ; z := 2 конец *");
 }
-TEST(inner_declaration_defined_on_expansion) {
-    CHECK_STR(t_expanded(P("открытая процедура o; начало открытая процедура n; начало q:=1 конец конец; o; n")),
-              "начало ; ; q := 1 конец *");
-    CHECK_STR(t_expanded(P("открытая процедура o; начало открытая процедура n; начало q:=1 конец конец; o; o")), "E_DUP_NAME");
+TEST(inner_declaration_is_an_ordinary_one) {            /* [SYS72] §1.7.3.1 а): declarations are left out of an inserted body */
+    #define ON "открытая процедура o; начало открытая процедура n; начало q:=1 конец; r:=2 конец; "
+    CHECK_STR(t_expanded(P(ON "n")), "начало ; q := 1 конец *");                 /* callable though o is never used */
+    CHECK_STR(t_expanded(P(ON "o; o; n")), "начало ; ; r := 2 ; ; r := 2 ; q := 1 конец *");
+    CHECK_STR(t_expanded(P("открытая процедура o; начало r:=2; открытая процедура n; начало открытая процедура k; начало s:=3 конец конец конец; k; o")),
+              "начало ; s := 3 ; r := 2 ; конец *");
+    CHECK_STR(t_expanded(P(ON "открытая процедура n; начало конец")), "E_DUP_NAME");
+    CHECK_STR(t_expanded(P("открытая процедура o; начало x:=1 открытая процедура n; начало конец конец")), "E_OPEN_SYNTAX");
 }
 TEST(errors) {
     CHECK_STR(t_expanded(P("открытая процедура r; начало r конец; r")), "E_OPEN_DEPTH");
@@ -115,16 +119,21 @@ TEST(many_formals_expand_linearly) {        /* 2000 formals, body uses them in r
     CHECK_STR(v->data[2].text, "y"); CHECK_STR(v->data[2 + 3 + NF - 1].text, "x");
     arena_free(a); free(b.s);
 }
-TEST(nested_declarations_checked_linearly) {
-    enum { N = 20000 };
+static ErrCode nested_declarations(int n) {
     Buf b = {0};
     put(&b, "начало открытая процедура o(Z); начало ", 0);
-    for (int i = 0; i < N; i++) put(&b, "открытая процедура n%d; начало ", i);
-    for (int i = 0; i <= N; i++) put(&b, "конец ", 0);
+    for (int i = 0; i < n; i++) put(&b, "открытая процедура n%d; начало ", i);
+    for (int i = 0; i <= n; i++) put(&b, "конец ", 0);
     put(&b, "; стоп конец*", 0);
     Arena *a = arena_new(); Translation t;
-    CHECK(expand_src(&b, &t, a) == E_OK);
+    ErrCode e = expand_src(&b, &t, a);
     arena_free(a); free(b.s);
+    return e;
+}
+TEST(nested_declarations_limit) {
+    CHECK(nested_declarations(255) == E_OK);                /* 256 declarations deep, o included */
+    CHECK(nested_declarations(256) == E_NESTING);
+    CHECK(nested_declarations(20000) == E_NESTING);
 }
 TEST(doubling_chain_hits_size_limit) {
     enum { LEVELS = 25 };
@@ -142,7 +151,7 @@ int main(void) {
     RUN(actual_splitting);
     RUN(no_params_and_position);
     RUN(nested_call_in_actual);
-    RUN(inner_declaration_defined_on_expansion);
+    RUN(inner_declaration_is_an_ordinary_one);
     RUN(joining);
     RUN(joined_number_warning);
     RUN(errors);
@@ -151,7 +160,7 @@ int main(void) {
     RUN(duplicate_formal);
     RUN(macro_name_as_label);
     RUN(many_formals_expand_linearly);
-    RUN(nested_declarations_checked_linearly);
+    RUN(nested_declarations_limit);
     RUN(doubling_chain_hits_size_limit);
     return t_summary();
 }

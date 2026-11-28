@@ -40,9 +40,20 @@ TEST(closed_calls) {
     CHECK(t_run(P("замкнутая процедура Σ(n); начало s:=0; Ц: s:=s+n; n:=n−1; n>0? да Ц конец; Σ(10); стоп"), "s,n", v) == E_OK);
     CHECK(v[0] == 55 && v[1] == 0);
     CHECK(t_run(P("замкнутая процедура П(a,b); начало конец; a:=1; b:=2; П(b,a); стоп"), "a,b", v) == E_OK);
-    CHECK(v[0] == 2 && v[1] == 1);                                        /* actuals evaluated before any formal is assigned */
+    CHECK(v[0] == 2 && v[1] == 2);                                        /* a:=b, then b:=a ([SYS72] §1.6.5.3) */
     CHECK(t_run(P("замкнутая процедура Р; начало Р конец; Р; стоп"), "", v) == R_CALL_DEPTH);
     CHECK(t_run(P("на В; замкнутая процедура Р; начало В: x:=1 конец; стоп"), "", v) == R_RETURN_WITHOUT_CALL);
+}
+TEST(ls_0_4) {                                                    /* [SYS72] §§1.3.7, 1.4.3, 1.6.5.3 */
+    CHECK(t_run(P("k:=3; a:=1; a:=a←k; b:=a→k; k:=45; c:=a←k; стоп"), "a,b,c", v) == E_OK && v[0] == 8 && v[1] == 1 && v[2] == 0);
+    CHECK(t_run(P("k:=46; a:=1; a:=a←k; стоп"), "a", v) == R_SHIFT_COUNT);
+    CHECK(t_run(P("код 's'=10**, 'r'=0010:1010; a:='s'; b:='r'; стоп"), "a,b", v) == E_OK && v[0] == 8 && v[1] == 2);
+    CHECK(t_run(P("константа c='7'; код 's'=10**; список Ф[0×45]; Ф:=↑5; a:=Ф[1]; Ф:=↑c; b:=Ф[1]; Ф:=↑'s'; d:=Ф[1]; стоп"),
+                "a,b,d", v) == E_OK && v[0] == 5 && v[1] == 7 && v[2] == 8);
+    CHECK(t_run(P("a:=↑5; b:=↑5; d:=↑6; стоп"), "a,b,d", v) == E_OK && v[0] == v[1] && v[2] != v[0]);
+    /* actuals are assigned to the formals one by one, in order */
+    CHECK(t_run(P("замкнутая процедура П(p,q); начало a:=p; b:=q конец; p:=1; q:=2; П(q,p); стоп"), "a,b", v) == E_OK
+          && v[0] == 2 && v[1] == 2);
 }
 TEST(jump_out_of_body_abandons_call) {                          /* LS §7.8 */
     CHECK(t_run(P("замкнутая процедура П; начало на Д конец; i:=0; Ц: П; Д: i:=i+1; i<2000? да Ц; стоп"), "i", v) == E_OK);
@@ -161,6 +172,7 @@ int main(void) {
     RUN(comparisons);
     RUN(membership);
     RUN(closed_calls);
+    RUN(ls_0_4);
     RUN(jump_out_of_body_abandons_call);
     RUN(termination);
     RUN(printer);

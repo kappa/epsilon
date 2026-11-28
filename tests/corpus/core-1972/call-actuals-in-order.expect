@@ -1,0 +1,5 @@
+source: LS §7.8; [SYS72] §1.6.5.3
+args: run --dump a,b
+exit: 0
+stdout: a=2
+stdout: b=2

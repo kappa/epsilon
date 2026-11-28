@@ -39,15 +39,17 @@ file").
 | `−` below zero | Failure | `R_NEGATIVE` |
 | `/` by zero | Failure; otherwise integer part of the quotient | `R_DIV_ZERO` |
 | `& ∨ ⊕`, comparisons | Full 45-bit unsigned | |
-| `← →` | Literal count 0…45 (larger is a translation error `E_SHIFT_COUNT`); bits leaving the word are dropped, zeros enter | |
+| `← →` | The count is any operand, 0…45. A larger count is `E_SHIFT_COUNT` when it is a number, a constant or a code, else a failure at run time. Bits leaving the word are dropped, zeros enter; a count of 45 gives 0 | `E_SHIFT_COUNT`, `R_SHIFT_COUNT` |
+| Value of a code | Its pattern with every `*` as 0; for a range, the lower end (LS §4.3) | |
+| `↑` of a number, a constant or a code | The address of a cell that holds the value. Equal values share one cell, whatever they were written as. The cells follow the data words; they are ordinary writable memory, and writing one does not change the constant | |
 | Value too wide for a syllable / vector element | Failure | `R_WIDTH_OVERFLOW` |
-| Memory | Word-addressed. Address 0 is never valid. Cells 1…S are static: one per scalar, word and vector head, in textual order of first appearance (destination before right-hand side), then call temporaries. The stored texts of strings (`строки`, `docs/strings.md`) follow in T cells S+1…S+T, then the data words ([Data words](#data-words)), one cell each, all defined from the start and writable. The heap starts after them, bump-allocated, never freed. Default limit 1 048 576 words (`--memory`) | `R_OUT_OF_MEMORY` |
+| Memory | Word-addressed. Address 0 is never valid. Cells 1…S are static: one per scalar, word and vector head, in textual order of first appearance (destination before right-hand side). The stored texts of strings (`строки`, `docs/strings.md`) follow in T cells S+1…S+T, then the data words ([Data words](#data-words)), one cell each, then the cells of addressed constants, all defined from the start and writable. The heap starts after them, bump-allocated, never freed. Default limit 1 048 576 words (`--memory`) | `R_OUT_OF_MEMORY` |
 | Vector declaration | Allocates ⌈len / ⌊45/width⌋⌉ fresh cells each execution. Zero cells needed ⇒ head := 0 | |
 | Element / syllable access | Element number 0 fails; the computed cell must lie in 1…heap top. No per-vector bounds check (heads are freely reassignable, LS §2.6) | `R_INDEX_ZERO`, `R_BAD_ADDRESS`, `R_SYLLABLE_INDEX` |
 | Uninitialised storage | Per-bit "defined" mask. A whole-cell write defines all 45 bits; a syllable or element write defines only its bits. A read narrower than the word (a syllable, or a vector element narrower than 45 bits) fails unless all its bits are defined. A whole-word read (a scalar, word, vector head, element of a vector of words or 45-bit vector element) fails unless at least one bit is defined, and sees undefined bits as zero | `R_UNINIT` |
 | `∈` on pattern of n bits | True iff value < 2ⁿ and `lo ≤ (value & mask) ≤ hi` | |
 | Evaluation order | Right-hand side operands left to right, then destination subscripts | |
-| Closed call | All actuals evaluated first, then assigned to formals left to right. Return stack depth 1024. Recursion runs mechanically on the shared global formals; no reentrancy is promised. A taken `на` or conditional jump whose target lies outside the body of the procedure on top of the return stack abandons that call (LS §7.8), repeatedly, until the target is inside the top call's body or the stack is empty | `R_CALL_DEPTH`, `R_RETURN_WITHOUT_CALL` |
+| Closed call | Each actual is assigned to its formal in turn, left to right, so an actual that names an earlier formal sees its new value ([SYS72] §1.6.5.3). A call has parentheses exactly when it has actuals; `П()` is `E_SYNTAX`. Return stack depth 1024. Recursion runs mechanically on the shared global formals; no reentrancy is promised. A taken `на` or conditional jump whose target lies outside the body of the procedure on top of the return stack abandons that call (LS §7.8), repeatedly, until the target is inside the top call's body or the stack is empty | `R_CALL_DEPTH`, `R_RETURN_WITHOUT_CALL` |
 | Reaching `конец*` | Failure | `R_FELL_OFF_END` |
 | Step limit | `--max-steps N`, default unlimited | `R_STEP_LIMIT` |
 | Machine commands | Only those of [Machine commands](#machine-commands); any other is rejected at translation | `M_COMMAND` |
@@ -58,7 +60,9 @@ file").
 | Names beginning `ь` or `Ь` | Private to the file they are written in (`docs/program-header.md`, "Private names"), in the main file too. Under `--strict-1972` a value, program or code name beginning so is rejected at its declaration or first use (LS §3.5) | `E_RESERVED_NAME` |
 | A name used in two files | One name. Declaring it again, of any kind, or using another file's procedure or label as a value, is a clash, reported in the file loaded later and citing the other (`docs/program-header.md`, "Names shared between files") | `E_DUP_NAME` |
 | `список слов` | Supported, as on every machine here | |
-| Limits | Source ≤ 16 MiB (each needed file too); open-procedure nesting ≤ 256; closed-procedure declaration nesting ≤ 256; expanded program ≤ 4 000 000 tokens; files needing files ≤ 256 deep | `E_SOURCE_TOO_BIG` (`E_LIBRARY` for a needed file), `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE`, `E_FEATURE_DEPENDENCY` |
+| Open procedure declared inside another | An ordinary declaration: it can be called whether or not the outer procedure is, and it is left out when the outer body is inserted, so expanding the outer procedure twice does not declare it twice ([SYS72] §1.7.3.1). A formal of the outer procedure may not be mentioned inside it. A call with no actuals has no parentheses | `E_OPEN_FORMAL_IN_INNER`, `E_OPEN_SYNTAX` |
+| Subscripts and vector lengths | A number, a constant, a scalar, or also a whole word or a data label; LS §6.5 has only the first three, and the authors' 1973 programs subscript by whole words | |
+| Limits | Source ≤ 16 MiB (each needed file too); open-procedure nesting ≤ 256; open- and closed-procedure declaration nesting ≤ 256 each (`E_NESTING`); expanded program ≤ 4 000 000 tokens; files needing files ≤ 256 deep | `E_SOURCE_TOO_BIG` (`E_LIBRARY` for a needed file), `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE`, `E_FEATURE_DEPENDENCY` |
 
 Further facts of this implementation:
 
@@ -287,7 +291,7 @@ accepted anywhere.
   own. Operators do not count.
 - The program still ends with `*` after the final `end`.
 - Free text may follow an open-procedure header as well as a closed one
-  (PR74 p. 427; LS §3.6 has it only after a closed one), in either language.
+  (LS §3.6; PR74 p. 427), in either language.
 - The free text after a procedure header ends at the first `начало` or
   `begin`, so that prose cannot contain the word `begin` on its own. Under
   `--strict-1972` only `начало` ends it.

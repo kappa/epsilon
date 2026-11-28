@@ -10,8 +10,8 @@ from its reference manual. It checks source and runs it on a deterministic
 |---|---|
 | `docs/README.md` | The list of all documents, with what each is and whether it is implemented |
 | `docs/upstream.md` | How to read LS and PE: they come from outside, are never edited, and our documents override them. Lists every difference |
-| `docs/EPSILON-Language-Specification-v0.3.md` ("LS") | The language. Binding authority for behaviour |
-| `docs/EPSILON-Profiles-and-Extensions-v0.2.md` ("PE") | Proposed architecture: profiles (our machines), extensions, services, libraries, conformance corpus layout |
+| `docs/EPSILON-Language-Specification-v0.4.md` ("LS") | The language. Binding authority for behaviour |
+| `docs/EPSILON-Profiles-and-Extensions-v0.4.md` ("PE") | Proposed architecture: profiles (our machines), extensions, services, libraries, conformance corpus layout |
 | `docs/program-header.md` | The header before `начало`: entries, ids, must-understand, needing a file, private `ь` names, clashes between files, the command line |
 | `docs/katun.md` | The library Katun: the contract `lib/Катунь.eps` implements |
 | `docs/vvodvyvod.md` | The library ВводВывод: `input`, `output`, the cell format, `СВВ` |
@@ -113,10 +113,10 @@ Done:
   `feature_table`, accepted on every machine. A string is an operand whose
   value is the address of its stored text: `1 + n` cells, the length and then
   one code point per cell. Lowering puts all texts in `IrProgram.data`
-  (`ndata` cells), placed after the call temporaries and before the heap, and
+  (`ndata` cells), placed after the named storage and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (128 programs), docs.
+- CLI, conformance corpus (134 programs), docs.
 
 Not started:
 
@@ -254,6 +254,13 @@ one the input is empty.
   still created in textual order. A command written directly after a data
   block belongs to the block. The parser keeps the raw tokens of every
   parenthesised statement (`Stmt.raw`); a one-field `(n)` has `nargs` 0.
+- **An open procedure declared inside another is an ordinary declaration.**
+  `define` in `expand.c` records it when the outer one is read and leaves it
+  out of the outer body, so nesting has no meaning beyond where the text
+  stands ([SYS72] §1.7.3.1).
+- **`↑5` has an address.** A number, a constant or a code under `↑` gets a
+  cell in `IrProgram.data` after the data words, one per distinct value;
+  lowering emits a `move` of that address.
 - **Open procedures are macros.** They are substituted on tokens before the
   parser runs, so the parser, sema and IR never see them. Tokens produced by
   an expansion carry `loc.exp`, an index into `Diag.exps`, which drives the
@@ -269,13 +276,13 @@ one the input is empty.
 - **Definedness is per bit.** A partial read needs all its bits written; a
   whole-word read needs at least one, and sees the rest as zero.
 - **Closed-procedure formals are static cells.** No data stack; recursion
-  overwrites the caller's formals. Actuals are copied through temporaries when
-  there are two or more.
+  overwrites the caller's formals. Actuals are assigned to the formals one by
+  one, in order, so `П(q, p)` on formals `p`, `q` does not swap.
 - **Jumping out of a closed procedure abandons the call** (LS §7.8). The VM
   pops return frames using the body ranges in `IrProgram.procs`. Any new
   backend must do the same.
 - **Limits.** Source 16 MB, each needed file too; open-procedure nesting
-  256; closed-procedure declaration nesting 256 (`E_NESTING`); a chain of
+  256; open- and closed-procedure declaration nesting 256 each (`E_NESTING`); a chain of
   needed files 256 deep (`E_FEATURE_DEPENDENCY`); 4M tokens copied during
   expansion (`E_OPEN_SIZE`); call depth 1024; memory 1,048,576 words by
   default.

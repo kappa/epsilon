@@ -6,8 +6,8 @@ versions may arrive at any time.
 
 | Short name | File | Version | What it is |
 |---|---|---|---|
-| **LS** | [EPSILON-Language-Specification-v0.3.md](EPSILON-Language-Specification-v0.3.md) | 0.3, 2026-11-21 | The reference language, reconstructed from the 1972 manual [KR72], the 1970 Tbilisi proceedings [TB70] and Pottosin and Rar's Trondheim paper [PR74] |
-| **PE** | [EPSILON-Profiles-and-Extensions-v0.2.md](EPSILON-Profiles-and-Extensions-v0.2.md) | 0.2, 2026-11-21 | A proposed architecture around the language: profiles, extensions, services, libraries, a conformance corpus |
+| **LS** | [EPSILON-Language-Specification-v0.4.md](EPSILON-Language-Specification-v0.4.md) | 0.4, 2026-11-27 | The reference language, restated from the formal definition in the 1972 monograph [SYS72], with the manual [KR72], the 1970 Tbilisi proceedings [TB70] and Pottosin and Rar's Trondheim paper [PR74] |
+| **PE** | [EPSILON-Profiles-and-Extensions-v0.4.md](EPSILON-Profiles-and-Extensions-v0.4.md) | 0.4, 2026-11-27 | A proposed architecture around the language: profiles, extensions, services, libraries, a conformance corpus |
 
 Every other document says "LS" and "PE" and means these files.
 
@@ -39,10 +39,16 @@ Every other document says "LS" and "PE" and means these files.
 | Names beginning `ь` are reserved; user source must not create them (LS §3.5) | Private to the file they are written in. `--strict-1972` keeps the LS rule | [program-header.md](program-header.md) |
 | Катунь is a historical preprocessing and output-formatting system, to be kept apart from modern I/O (PE §5.5) | `Катунь-1` is our reconstruction of its output procedures as a library in EPSILON. It prints and does nothing else | [katun.md](katun.md) |
 | Spacing inside unquoted names is implementation-defined (LS §3.2) | Insignificant, as in ALGOL 60 and as the authors' own `vel tag` / `v el tag` implies: `id list` is `idlist`, `50 000` is 50000. Not in the header | [fesm.md](fesm.md) |
-| Free text may follow a closed procedure header (LS §3.6) | Also an open procedure header, as in the authors' 1973 compiler (PR74 p. 427) | [fesm.md](fesm.md) |
 | LS Appendix E lists English source spellings as information and requires no translator to accept both forms | Both are accepted, with no mode, and English header words are added. `proc` is not accepted | [fesm.md](fesm.md) |
 | Program-resident data: when labelled program storage is readable as data, with writability undecided (PE §2) | On `ФЭСМ` a label used as data makes its parenthesised words data words: in memory, writable, never executed. Where the program lives is a property of a machine | [fesm.md](fesm.md), [machines.md](machines.md) |
 | `input` and `output` are historical standard procedures with two calling forms; medium, coding, end of input and errors are not established (LS §8, PE §5.1) | The library `ВводВывод-1`, in EPSILON: two arguments only (address, length in cells), a cell as a line of 15 octal digits, status in `СВВ`. Under it, the reader command of `ФЭСМ-3` | [vvodvyvod.md](vvodvyvod.md), [machines.md](machines.md) |
+| A subscript or a vector length is a number, a constant or a scalar (LS §6.5) | Also a whole word, as the authors' 1973 programs write (`con list [t2]`), and a data label | [fesm.md](fesm.md) |
+| A closed formal may be any simple variable, a label included (LS §7.8) | A label cannot be a formal: on `ФЭСМ` a label is not a cell unless it stands on a data word. Kept so until a program needs it | [fesm.md](fesm.md) |
+| A closed library procedure is inserted because the program calls a name it does not declare, just before the first such call; the program's own declaration of the name wins (LS §7.9–7.10, [SYS72] §1.7.3.1 в–г) | A file is needed by name in the header and spliced whole after `начало`; a name declared in both is a clash | [program-header.md](program-header.md) |
+| A formal of an outer open procedure inside a nested declaration is just a name there ([SYS72] §1.7.3.1 а) | Rejected, `E_OPEN_FORMAL_IN_INNER`: it reads as if the actual would arrive | [fesm.md](fesm.md) |
+| A shift count has a machine-defined limit `R`; an assignment that loses a set bit, a subscript outside the vector, an unassigned scalar are undefined or machine-dependent (LS §§6.3, 7.4, 9.3) | `ФЭСМ` fails with a named code in each case; `R` is the word size | [fesm.md](fesm.md) |
+| `portable-45` should not inherit the M-220's 36-bit arithmetic; its range is open (PE §2) | `ФЭСМ-3` keeps 36-bit arithmetic in 45-bit words, deliberately: it is the range the historical programs were written for, and nothing we have needs more. Signed and wider numbers are separate planned features | [fesm.md](fesm.md) |
+| Minsk-22 words are 37 bits with the sign (LS §2.1) | `Минск22-1` has 36, the bits a program can use | [fesm.md](fesm.md) |
 | No string literals (LS §3) | The extension `строки` | [strings.md](strings.md) |
 | Corpus groups (PE §7) | The same layout under our names: `machine-fesm` and `machine-m220` for PE's `profile-…` groups, and our own groups `header`, `ext-strings`, `lib-katun`, `kr72` (examples from the 1972 manual) | `tests/corpus/` |
 | A vector of words is a facility each machine supports or rejects (LS §4.5); the M-220 restricts subscripts to one name or number | Every machine accepts vectors of words and subscript sums. The historical limits were what a translator had not implemented yet, not properties of the machine | [machines.md](machines.md), [fesm.md](fesm.md) |
@@ -62,6 +68,45 @@ Historical `input` and `output` (LS §8, PE §5.1) are provided by the library
    [README.md](README.md), `AGENTS.md` and the top-level `README.md`. No
    other document names the files.
 5. Check every `LS §` and `PE §` citation whose section was renumbered.
+
+### 2026-11-27: LS 0.3 → 0.4, PE 0.2 → 0.4
+
+The versions rest on the formal definition of the language in the 1972
+monograph [SYS72], chapter 1. LS gained the original grammar (Appendix F) and
+the debugger's command language (Appendix G, outside this project). Section
+numbers did not change. PE has no version 0.3.
+
+Changed in the translator to follow LS:
+
+- **A shift count is any operand** (LS §6.3): `a←k`. It was a number only.
+  The count is checked at run time, `R_SHIFT_COUNT`; the IR instructions
+  `shl` and `shr` take it as an operand.
+- **Every code has a value** (LS §4.3): the pattern with `*` as 0, or the
+  lower end of a range. A pattern or range code was `E_KIND` as an operand.
+- **`↑` applies to a number, a constant and a code** (LS §6.4). Each such
+  value gets a cell after the data words.
+- **Actuals are assigned in turn** (LS §7.8). They were all read first, so
+  `П(q, p)` swapped; now both formals end with the old `q`. The IR lost its
+  call temporaries.
+- **No empty parentheses** (LS App. A): `П()` is `E_SYNTAX`, for closed and
+  open procedures.
+- **A nested open declaration is an ordinary one** (LS §7.9, [SYS72]
+  §1.7.3.1 а). It was declared each time the outer procedure was expanded.
+  Declarations nest at most 256 deep.
+
+Already so, now confirmed: free text after an open procedure header (LS
+§3.6), which is no longer a difference; vectors of words and subscript sums
+on every machine (LS §2.1 calls the historical omissions no limit on a modern
+implementation).
+
+Noted, nothing changed: the formal list of separators includes the space
+(LS §3.2), and LS still leaves spacing to the implementation; library result
+scalars conventionally began with `Ъ` (LS §3.5), ours are `СВ` and `СВВ`;
+the expected library services are listed without names ([SYS72] §2.10, LS
+§8), and `ВводВывод` and `Катунь` fall under them.
+
+Considered and kept as they were, see the table: a label as a formal of a
+closed procedure, and the arithmetic range of `ФЭСМ`.
 
 ### 2026-11-21: LS 0.1 → 0.3, PE 0.1 → 0.2
 

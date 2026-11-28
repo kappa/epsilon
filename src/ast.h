@@ -18,7 +18,7 @@ typedef enum { PR_NUM, PR_CODE, PR_REF, PR_STRING } PrimKind;
 typedef struct { PrimKind kind; uint64_t num; const char *name;  /* PR_CODE: code-name key; PR_STRING: num indexes Program.strings */
                  int nidx; IndexExpr idx[2]; SrcLoc loc; } Primary;
 typedef enum { EX_PRIM, EX_BIN, EX_SHIFT, EX_ADDR } ExprKind;
-typedef struct { ExprKind kind; TokKind op; Primary a, b; uint64_t count; } Expr;  /* EX_BIN: a op b; EX_SHIFT: a op count; EX_ADDR: a */
+typedef struct { ExprKind kind; TokKind op; Primary a, b; } Expr;  /* EX_BIN: a op b; EX_SHIFT: a shifted by b; EX_ADDR: a */
 typedef struct { unsigned nbits; uint64_t mask, lo, hi; bool simple; } CodeSet;    /* mask: 1 = compared bit; lo, hi already masked */
 typedef enum { ST_EMPTY, ST_ASSIGN, ST_GOTO, ST_COND, ST_STOP, ST_CONST, ST_CODE,
                ST_WORD, ST_VECTOR, ST_WORDVECTOR, ST_PROC, ST_CALL, ST_MACHINE } StmtKind;

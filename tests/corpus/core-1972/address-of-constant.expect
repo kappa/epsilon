@@ -1,0 +1,6 @@
+source: LS §6.4
+args: run --dump a,b,d
+exit: 0
+stdout: a=5
+stdout: b=7
+stdout: d=8

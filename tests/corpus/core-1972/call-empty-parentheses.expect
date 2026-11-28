@@ -1,0 +1,4 @@
+source: LS App. A, constraint 4
+args: check
+exit: 1
+stderr: E_SYNTAX

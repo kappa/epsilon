@@ -14,8 +14,8 @@ code), *record* (kept for history; not maintained).
 | Document | What it is | Status |
 |---|---|---|
 | [upstream.md](upstream.md) | How this project reads the two upstream documents below: never edited, latest version only, overridden by our own documents. Lists every difference and what each new version changed | implemented |
-| [EPSILON-Language-Specification-v0.3.md](EPSILON-Language-Specification-v0.3.md) | "LS". Upstream. The 1972 reference language, reconstructed from the manual and the authors' 1973 Trondheim paper: lexical rules, declarations, statements, procedures, what is left to each machine. The authority for the translator's behaviour | reference |
-| [EPSILON-Profiles-and-Extensions-v0.2.md](EPSILON-Profiles-and-Extensions-v0.2.md) | "PE". Upstream. A proposed architecture around the language: profiles (our machines), extensions, services, libraries, the conformance corpus, a decision register | reference |
+| [EPSILON-Language-Specification-v0.4.md](EPSILON-Language-Specification-v0.4.md) | "LS". Upstream. The 1972 reference language, restated from the formal definition in the monograph [SYS72] with the manual and the authors' 1973 Trondheim paper: lexical rules, declarations, statements, procedures, what is left to each machine, the original grammar. The authority for the translator's behaviour | reference |
+| [EPSILON-Profiles-and-Extensions-v0.4.md](EPSILON-Profiles-and-Extensions-v0.4.md) | "PE". Upstream. A proposed architecture around the language: profiles (our machines), extensions, services, libraries, the conformance corpus, a decision register | reference |
 | [EPSILON-Katun-1972-Translation.md](EPSILON-Katun-1972-Translation.md) | The manual's section on the «Катунь» processor, pp. 53–56: English translation, Russian transcription, and what the text does and does not establish | reference |
 
 ## What a program can rely on
