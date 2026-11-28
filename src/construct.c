@@ -77,7 +77,7 @@ static const struct { const char *text; TokKind kind; } spellings[] = {
 /* Writes the text of one construct. In `text`, words are separated by spaces:
    $V and $N are the two arguments, $W1 … the widths; @x is a name of this one
    expansion; %x a private name of the library part; anything else is itself. */
-static void write(Maker *m, const char *text, const Token *call, Run v, Run n, const Run *widths) {
+static void emit(Maker *m, const char *text, const Token *call, Run v, Run n, const Run *widths) {
     VEC_PUSH(m->a, m->d->exps, ((Expansion){ call->loc, call->text, true }));
     SrcLoc here = call->loc, there = call->loc;
     here.exp = there.exp = (uint32_t)(m->d->exps.len - 1);
@@ -118,7 +118,7 @@ static void add(Text *x, const char *fmt, ...) {
 }
 
 /* t[i] is the construct's name and t[i + 1] its '('. Returns the index after its ')'. */
-static size_t transfer(Maker *m, const Token *t, size_t i, bool in) {
+static size_t rewrite(Maker *m, const Token *t, size_t i, bool input) {
     size_t end = closer(t, i + 1), comma = 0, depth = 0, commas = 0;
     for (size_t k = i + 2; end && k < end; k++) {
         if (t[k].kind == T_LPAREN || t[k].kind == T_LBRACK) depth++;
@@ -127,7 +127,7 @@ static size_t transfer(Maker *m, const Token *t, size_t i, bool in) {
     }
     if (!end || commas != 1 || comma == i + 2 || comma + 1 == end)
         diag_fail(m->d, E_SYNTAX, t[i].loc, "'%s' takes two arguments: a vector or an address, and how many to %s",
-                  t[i].text, in ? "input" : "output");
+                  t[i].text, input ? "input" : "output");
     Run v = { &t[i + 2], comma - (i + 2) }, n = { &t[comma + 1], end - comma - 1 }, cell = { NULL, 0 };
     const Vec *vec = v.n == 1 && v.t[0].kind == T_NAME ? find_vec(m, v.t) : NULL;
     const Run *widths = vec ? vec->widths : &cell;
@@ -142,39 +142,39 @@ static size_t transfer(Maker *m, const Token *t, size_t i, bool in) {
         else if (vec->words) snprintf(unit, sizeof unit, "$V [ @и , %zu ]", u + 1);
         else snprintf(unit, sizeof unit, "$V [ @и ]");
         if (widths[u].n) snprintf(width, sizeof width, "$W%zu", u + 1);
-        if (in && u > 0)                                /* the input ended between the syllables of a word: inside an element */
+        if (input && u > 0)                                /* the input ended between the syllables of a word: inside an element */
             add(&x, "%%ьВвЭл ( %s ) ; СВВ ≠ 1 ? да @п%zu ; СВВ := 7 ; @п%zu : СВВ ≠ 0 ? да @к ; %s := %%ьэл ; ", width, u, u, unit);
-        else if (in) add(&x, "%%ьВвЭл ( %s ) ; СВВ ≠ 0 ? да @к ; %s := %%ьэл ; ", width, unit);
+        else if (input) add(&x, "%%ьВвЭл ( %s ) ; СВВ ≠ 0 ? да @к ; %s := %%ьэл ; ", width, unit);
         else add(&x, "%%ьВывЭл ( %s , %s ) ; СВВ ≠ 0 ? да @к ; ", unit, width);
     }
     add(&x, "СЧВВ := @и ; на @ц ; @к :");
-    write(m, x.s, &t[i], v, n, widths);
+    emit(m, x.s, &t[i], v, n, widths);
     return end + 1;
 }
 
-static const struct { const char *name; bool in; } constructs[] = {
+static const struct { const char *name; bool input; } constructs[] = {
     { "ВВОД", true }, { "input", true }, { "ВЫВОД", false }, { "output", false },
 };
 
-TokenVec construct_expand(Arena *a, Diag *d, const Config *c, TokenVec in) {
+TokenVec construct_expand(Arena *a, Diag *d, const Config *c, TokenVec prog) {
     Maker m = { .a = a, .d = d };
     bool any = config_has(c, FEATURE);
     for (size_t k = 0; k < c->nneeded; k++) {
         if (strcmp(c->needed[k].name, FEATURE) == 0) m.lib = &c->needed[k];
         any = any || features_have(c->needed[k].features, c->needed[k].nfeatures, FEATURE);
     }
-    if (!any) return in;
+    if (!any) return prog;
     if (d->exps.len == 0) VEC_PUSH(a, d->exps, ((Expansion){ { 0, 0, 0, 0 }, NULL, false }));
-    const Token *t = in.data;
+    const Token *t = prog.data;
     scan_vectors(&m, t);
-    for (size_t i = 0; i < in.len;) {
+    for (size_t i = 0; i < prog.len;) {
         size_t which = sizeof constructs / sizeof *constructs;
         if (t[i].kind == T_NAME && t[i + 1].kind == T_LPAREN && config_file_has(c, t[i].loc.file, FEATURE))
             for (which = 0; which < sizeof constructs / sizeof *constructs; which++)
                 if (strcmp(t[i].text, constructs[which].name) == 0) break;
         if (which < sizeof constructs / sizeof *constructs && i > 0 && t[i - 1].kind == T_PROC)
             diag_fail(d, E_DUP_NAME, t[i].loc, "'%s' is a construct of %s here, so a procedure cannot have that name", t[i].text, FEATURE);
-        if (which < sizeof constructs / sizeof *constructs) i = transfer(&m, t, i, constructs[which].in);
+        if (which < sizeof constructs / sizeof *constructs) i = rewrite(&m, t, i, constructs[which].input);
         else VEC_PUSH(a, m.out, t[i++]);
     }
     return m.out;

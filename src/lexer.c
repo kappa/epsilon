@@ -171,7 +171,7 @@ TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict, uint32_t
     Lexer lx = { a, d, strict, false, src, src + n, { 1, 1, 0, file }, { 0 } };
     if (n >= 3 && memcmp(src, "\xEF\xBB\xBF", 3) == 0) lx.p += 3;
 
-    bool after_closed = false;        /* inside a procedure header */
+    bool in_header = false;        /* inside a procedure header */
     unsigned depth = 0;               /* parentheses open in that header */
     for (;;) {
         int len; uint32_t cp = 0;
@@ -197,11 +197,11 @@ TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict, uint32_t
 
         switch (lx.toks.data[lx.toks.len - 1].kind) {
         case T_BEGIN: lx.begun = true; break;
-        case T_CLOSED: case T_OPEN: after_closed = true; depth = 0; break;
-        case T_LPAREN: if (after_closed) depth++; break;
-        case T_RPAREN: if (after_closed && depth) depth--; break;
+        case T_CLOSED: case T_OPEN: in_header = true; depth = 0; break;
+        case T_LPAREN: if (in_header) depth++; break;
+        case T_RPAREN: if (in_header && depth) depth--; break;
         case T_SEMI:
-            if (after_closed && !depth) { after_closed = false; skip_annotation(&lx); }
+            if (in_header && !depth) { in_header = false; skip_annotation(&lx); }
             break;
         default: break;
         }
