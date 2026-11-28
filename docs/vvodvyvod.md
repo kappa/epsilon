@@ -404,7 +404,10 @@ This prints the file `данные.txt` on standard output.
 - **The length of a file** is its `ПОЗИЦИЯ` right after it is opened
   `ДЛЯ ДОПИСЫВАНИЯ`. On such a channel `ПЕРЕМОТАТЬ` does not change where
   output goes: it is always added at the end.
-- **A character left waiting** after a cut line is dropped when the input
+- **A character left waiting** after a cut line has not been taken yet:
+  `ПОЗИЦИЯ` gives the byte it starts at, and a `ВВОД` of bytes on a file
+  begins with it. On standard input, which cannot be moved back, `ВВОД`
+  of bytes loses it. It is dropped when the input
   channel is selected, positioned or closed. A `ПЕРЕМОТАТЬ` or
   `ЗАКРЫТЬ ФАЙЛ` that is refused (`СВВ` 9) changes nothing, and the
   character stays.

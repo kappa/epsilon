@@ -1,0 +1,8 @@
+source: docs/vvodvyvod.md
+args: run --dump обрезана,где,б1,б2,дальше
+exit: 0
+stdout: обрезана=4
+stdout: где=3
+stdout: б1=100
+stdout: б2=101
+stdout: дальше=102

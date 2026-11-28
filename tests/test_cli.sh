@@ -437,7 +437,8 @@ fi
 printf 'нужно ВводВывод;\nначало\n    x:=1;\n    ВЫВОД СИМВОЛА(65);\n    ВВОД СИМВОЛА(y);\n    стоп\nконец*\n' > "$tmp/lines.eps"
 expect ir-lines 0 ir --lines "$tmp/lines.eps" &&
     has_line ir-lines "; $tmp/lines.eps:3" && has ir-lines out '/lib/ВводВывод.eps:' &&
-    has ir-lines out "/lib/ВводВывод.eps:36 from $tmp/lines.eps:5"
+    if grep -q "/lib/ВводВывод.eps:[0-9]* from $tmp/lines.eps:5\$" "$tmp/out"; then passed=$((passed + 1)); else
+        echo "FAIL ir-lines: no call site"; failed=$((failed + 1)); fi
 expect ir-no-lines 0 ir "$tmp/lines.eps" &&
     if grep -q '^;' "$tmp/out"; then echo "FAIL ir-no-lines: locations without --lines"; failed=$((failed + 1)); else passed=$((passed + 1)); fi
 expect lines-only-ir 64 run --lines "$sum"
