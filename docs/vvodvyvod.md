@@ -405,7 +405,9 @@ This prints the file `данные.txt` on standard output.
   `ДЛЯ ДОПИСЫВАНИЯ`. On such a channel `ПЕРЕМОТАТЬ` does not change where
   output goes: it is always added at the end.
 - **A character left waiting** after a cut line is dropped when the input
-  channel is selected, positioned or closed.
+  channel is selected, positioned or closed. A `ПЕРЕМОТАТЬ` or
+  `ЗАКРЫТЬ ФАЙЛ` that is refused (`СВВ` 9) changes nothing, and the
+  character stays.
 - **Closing.** Output to a file is safely written when the file is closed.
   A file still open at `стоп` is closed then; a failure of that late
   writing no longer reaches the program, and ends the run with exit 2.

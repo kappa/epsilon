@@ -1,0 +1,8 @@
+source: docs/vvodvyvod.md
+args: run --dump обрезана,закрыть,первый,мотать,второй
+exit: 0
+stdout: обрезана=4
+stdout: закрыть=9
+stdout: первый=100
+stdout: мотать=9
+stdout: второй=102
