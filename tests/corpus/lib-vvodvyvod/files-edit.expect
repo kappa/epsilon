@@ -1,0 +1,9 @@
+source: docs/vvodvyvod.md
+args: run --dump всего,итог,в1,в2,в3,в4
+exit: 0
+stdout: всего=4
+stdout: итог=1
+stdout: в1=1
+stdout: в2=9
+stdout: в3=3
+stdout: в4=4

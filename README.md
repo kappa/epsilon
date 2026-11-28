@@ -95,8 +95,8 @@ in two layers. Text: `ВВОД СИМВОЛА` and `ВЫВОД СИМВОЛА` f
 `ВВОД СТРОКИ` and `ВЫВОД СТРОКИ` for one line. Raw bytes: `ВВОД(v, n)` and
 `ВЫВОД(v, n)` for `n` elements of a vector, each as the bytes its declared
 width needs; these are also the `input` and `output` of the authors' 1973
-programs. The machine has a byte command each way as well, `(3, x, 1, r)`
-and `(4, 0, 0, r)`.
+programs. Files are opened with `ФАЙЛ` and selected with `КАНАЛ ВВОДА`
+and `КАНАЛ ВЫВОДА`; everything else then works on them unchanged.
 
 ## Usage
 

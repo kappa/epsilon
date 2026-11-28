@@ -209,6 +209,11 @@ fi
 expect undecodable-bad-value 64 run --undecodable maybe "$sum"
 expect undecodable-only-run 64 check --undecodable stop "$sum"
 
+# Channel 2 is the standard error (docs/fesm.md, "Channels").
+printf 'нужно ВводВывод, строки; начало КАНАЛ ВЫВОДА(2); ВЫВОД СТРОКИ("беда"); КАНАЛ ВЫВОДА(1); ВЫВОД СТРОКИ("дело"); стоп конец*\n' > "$tmp/err.eps"
+expect channel-stderr 0 run "$tmp/err.eps" &&
+    stdout_is channel-stderr 'дело' && has channel-stderr err 'беда'
+
 printf 'нужно Сам; начало стоп конец*\n' > "$tmp/Сам.eps"
 expect need-itself 1 check --library-path "$tmp" "$tmp/Сам.eps" &&
     has need-itself err E_FEATURE_DEPENDENCY

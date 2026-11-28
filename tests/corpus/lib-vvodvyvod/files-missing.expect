@@ -1,0 +1,8 @@
+source: docs/vvodvyvod.md
+args: run --dump открыт,нет,ввод,вывод
+exit: 0
+stdout: Я
+stdout: открыт=8
+stdout: нет=1
+stdout: ввод=3
+stdout: вывод=3

@@ -1,0 +1,10 @@
+source: docs/vvodvyvod.md
+args: run --dump открыт,закрыт,дважды
+exit: 0
+stdout: на стандартный вывод
+stdout: первая
+stdout: вторая
+stdout: третья
+stdout: открыт=0
+stdout: закрыт=0
+stdout: дважды=9

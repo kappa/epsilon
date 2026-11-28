@@ -31,7 +31,7 @@ code), *record* (kept for history; not maintained).
 | [fesm.md](fesm.md) | The machine the translator implements, `ФЭСМ-4` (formerly `portable-45@0.1`): arithmetic, memory, every case the language leaves undefined with its failure code; machine commands, the printer and the reader; data words; what a ФЭСМ backend must provide | implemented |
 | [strings.md](strings.md) | The `строки` extension: double-quoted strings, stored texts, where a string may stand | implemented |
 | [katun.md](katun.md) | The Катунь output library: `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, the status scalar `СВ`, limits, and what is reconstructed against what is ours. Implemented by `lib/Катунь.eps` | implemented |
-| [vvodvyvod.md](vvodvyvod.md) | ВводВывод, input and output in two layers, a feature in two parts. Text, in `lib/ВводВывод.eps`: `ВВОД СИМВОЛА`, `ВВОД СТРОКИ`, `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ`. Raw bytes, constructs of the translator: `ВВОД(v, n)` and `ВЫВОД(v, n)`, also `input` and `output`, each element as the bytes its declared width needs. The status scalar `СВВ` and the count `СЧВВ` | implemented |
+| [vvodvyvod.md](vvodvyvod.md) | ВводВывод, input and output in two layers, a feature in two parts. Text, in `lib/ВводВывод.eps`: `ВВОД СИМВОЛА`, `ВВОД СТРОКИ`, `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ`. Raw bytes, constructs of the translator: `ВВОД(v, n)` and `ВЫВОД(v, n)`, also `input` and `output`, each element as the bytes its declared width needs. Files: `ФАЙЛ`, `ЗАКРЫТЬ ФАЙЛ`, selecting the current channels, positions. The status scalar `СВВ` and the count `СЧВВ` | implemented |
 
 ## Historical programs
 

@@ -34,6 +34,8 @@ This copies its standard input to its standard output, line by line.
   sends and takes exactly the bytes its declarations describe.
 - **A stream is text or it is bytes.** Using both layers on one stream is
   not promised to work.
+- **Input and output go to the standard streams** until the program selects
+  a file ([Files](#files)).
 
 What a cell, a machine word and a character are is in
 `docs/cells-words-characters.md`.
@@ -49,7 +51,7 @@ translator, and everything else is EPSILON (`docs/extending.md`):
 | Part | Where | What |
 |---|---|---|
 | Built in | `src/construct.c` | `ВВОД`, `ВЫВОД` and their English spellings `input`, `output` |
-| Library | `lib/ВводВывод.eps` | `ВВОД СИМВОЛА`, `ВВОД СТРОКИ`, `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ`, `КОНЕЦ ВВОДА`, `СВВ`, `СЧВВ` |
+| Library | `lib/ВводВывод.eps` | `ВВОД СИМВОЛА`, `ВВОД СТРОКИ`, `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ`, the procedures for files, `КОНЕЦ ВВОДА`, `СВВ`, `СЧВВ` |
 
 `нужно ВводВывод;` gives both.
 
@@ -77,7 +79,7 @@ run with these constructs, their declarations as printed (`docs/esel.md`).
 | | |
 |---|---|
 | Feature id | `ВводВывод-1`, an extension with a library part |
-| Machine | `ФЭСМ-4`, for its four commands: characters and bytes, each way (`docs/fesm.md`) |
+| Machine | `ФЭСМ-4`, for its commands: characters and bytes each way, channels and files (`docs/fesm.md`) |
 | Other features | None |
 
 ## Status: `СВВ`
@@ -91,11 +93,13 @@ connect a program to the standard procedures do in the 1972 manual.
 | 0 | Done | all |
 | 1 | The input has ended | input |
 | 2 | Input that is not a character, when the machine reports it | `ВВОД СИМВОЛА`, `ВВОД СТРОКИ` |
-| 3 | The device failed, on input or on output | all |
+| 3 | The device failed, on input or on output; also a channel that is not open, or not open for that direction | all |
 | 4 | The line is longer than the room given | `ВВОД СТРОКИ` |
 | 5 | The bytes read hold a value wider than the element | `ВВОД` |
 | 6 | A value that is not a character | `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ` |
 | 7 | The input ended inside an element | `ВВОД` |
+| 8 | The file was not opened | `ФАЙЛ` |
+| 9 | The channel is not an opened file, or the file refused | `ЗАКРЫТЬ ФАЙЛ`, `ПЕРЕМОТАТЬ`, `ПОЗИЦИЯ` |
 
 A program may test `СВВ` and may ignore it. Nothing here ends the program
 for a condition of the outside world. `СВВ` is 0 before the first call.
@@ -340,6 +344,68 @@ and `ВЫВОД (v, n)`:
 - The names `ВВОД`, `ВЫВОД`, `input` and `output` followed by `(` cannot be
   used for anything else in a file that needs ВводВывод.
 
+## Files
+
+All input comes from the current input channel and all output goes to the
+current output channel. Both start as the standard streams. A program opens
+a file, gets a channel number, and selects it; nothing else about input and
+output changes.
+
+```
+нужно ВводВывод, строки;
+начало
+    список С[81×45];
+    ФАЙЛ("данные.txt", ДЛЯ ЧТЕНИЯ, к);
+    СВВ≠0? да Нет;
+    КАНАЛ ВВОДА(к);
+Ц:  ВВОД СТРОКИ(С, 80);
+    СВВ≠0? да К;
+    ВЫВОД СТРОКИ(С); на Ц;
+К:  ЗАКРЫТЬ ФАЙЛ(к);
+Нет: стоп
+конец*
+```
+
+This prints the file `данные.txt` on standard output.
+
+| Procedure | Does | `СВВ` |
+|---|---|---|
+| `ФАЙЛ(имя, режим, к)` | Opens the file named by the stored text `имя` and puts its channel number into `к` | 0, or 8 with `НЕТ КАНАЛА` in `к` |
+| `КАНАЛ ВВОДА(к)` | All later input comes from channel `к` | 0 |
+| `КАНАЛ ВЫВОДА(к)` | All later output goes to channel `к` | 0 |
+| `ЗАКРЫТЬ ФАЙЛ(к)` | Closes the channel. If it was selected, that direction returns to the standard stream | 0, or 9 |
+| `ПЕРЕМОТАТЬ(к, n)` | The next transfer on channel `к` will be at byte `n` from the start of the file | 0, or 9 |
+| `ПОЗИЦИЯ(к, x)` | Puts into `x` the byte at which the next transfer on channel `к` will be | 0, or 9 |
+
+| Mode | Opens for | A file that exists | A file that does not |
+|---|---|---|---|
+| `ДЛЯ ЧТЕНИЯ` | Input | Is read from its start | Is not opened |
+| `ДЛЯ ЗАПИСИ` | Output | Loses its contents | Is created |
+| `ДЛЯ ДОПИСЫВАНИЯ` | Output, added at its end | Is kept | Is created |
+| `ДЛЯ ПРАВКИ` | Both | Is kept, and both start at its beginning | Is not opened |
+
+- **Channel numbers.** 0 is standard input, 1 standard output, 2 standard
+  error: `КАНАЛ ВЫВОДА(2)`. Opened files are 3 and up, at most 61 at once.
+- **The name** is a stored text: a string, with `строки`, or one the program
+  built. It means what the host says it means; nothing limits what a program
+  may open (`docs/fesm.md`, "Channels").
+- **Selecting does not check.** A channel that is not open, or not open for
+  that direction, shows at the next transfer, as `СВВ` 3. `НЕТ КАНАЛА` is
+  such a channel, so a program that ignores a failed `ФАЙЛ` does not
+  quietly use the standard streams instead.
+- **A file opened `ДЛЯ ПРАВКИ`** is selected with both `КАНАЛ ВВОДА` and
+  `КАНАЛ ВЫВОДА`; it has one position for both.
+- **Positions are in bytes**, in the text layer as well.
+- **A character left waiting** after a cut line is dropped when the input
+  channel is selected, positioned or closed.
+- **Closing.** Output to a file is safely written when the file is closed.
+  A file still open at `стоп` is closed then.
+- **Katun** prints through the current output channel; its `КАНАЛ(к)` is
+  `КАНАЛ ВЫВОДА(к)`.
+
+The current channels are state inside the library. That is the price of
+keeping every input and output call as short as it was.
+
 ## Names
 
 | Name | Kind |
@@ -347,7 +413,11 @@ and `ВЫВОД (v, n)`:
 | `ВВОД`, `ВЫВОД`, `input`, `output` | Constructs of the translator |
 | `ВВОД СИМВОЛА` | Open procedure |
 | `ВВОД СТРОКИ`, `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ` | Closed procedures |
+| `ФАЙЛ`, `ПОЗИЦИЯ` | Open procedures |
+| `ЗАКРЫТЬ ФАЙЛ`, `КАНАЛ ВВОДА`, `КАНАЛ ВЫВОДА`, `ПЕРЕМОТАТЬ` | Closed procedures |
 | `КОНЕЦ ВВОДА` | Constant, 1114112 |
+| `ДЛЯ ЧТЕНИЯ`, `ДЛЯ ЗАПИСИ`, `ДЛЯ ДОПИСЫВАНИЯ`, `ДЛЯ ПРАВКИ` | Constants, 1 to 4 |
+| `НЕТ КАНАЛА` | Constant, 4095 |
 | `СВВ`, `СЧВВ` | Scalars |
 
 Every other name in the library begins with `ь` and is private to it
@@ -361,7 +431,5 @@ Every other name in the library begins with `ь` and is private to it
   loop on `ВВОД СИМВОЛА` does anything else.
 - Numbers as text. `ВВОД СИМВОЛА` is enough to write that in EPSILON, and
   Katun prints them.
-- Channels or files: only standard input and standard output. If they come,
-  they come as a selecting procedure in a later version, in the manner of
-  Katun's `КАНАЛ`.
+- Removing or renaming files, or listing a directory.
 - The procedures of the 1972 manual's listing 22 (`ввод`, `текст`, `лента`).

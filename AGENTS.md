@@ -129,7 +129,10 @@ Done:
   element or syllable travels as the bytes its declared width needs, most
   significant first: 1 up to 8 bits, 2 up to 16, 6 for 45. Output never
   refuses a value; input bytes that exceed the width give `СВВ` 5, input
-  ending inside an element 7. `СЧВВ` counts what a transfer moved.
+  ending inside an element 7. `СЧВВ` counts what a transfer moved. Files:
+  `ФАЙЛ(имя, режим, к)`, `ЗАКРЫТЬ ФАЙЛ(к)`, `КАНАЛ ВВОДА(к)` and
+  `КАНАЛ ВЫВОДА(к)` to select the current channels, which are state in the
+  library, `ПЕРЕМОТАТЬ`, `ПОЗИЦИЯ`.
 - The library `Катунь-1` (`docs/katun.md`): `lib/Катунь.eps`, written in
   EPSILON on `ВЫВОД СИМВОЛА` of ВводВывод, which it needs; it uses no
   machine command. No C code knows its name.
@@ -147,7 +150,7 @@ Done:
   (`ndata` cells), placed after the named storage and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (163 programs), docs.
+- CLI, conformance corpus (168 programs), docs.
 
 Not started:
 
@@ -327,6 +330,8 @@ one the input is empty.
   default.
 - **Historical machines do not enforce their alphabets**, only the
   restrictions listed in `docs/machines.md`.
+- **Some corpus programs write files** under `build/`, named
+  `corpus-*`; `make clean` removes them with the rest.
 - **The printer transmits on a line break.** The VM flushes the stream after
   code point 10 and before every read of the reader; other characters wait
   in the stdio buffer until a line break, a read, a full buffer or the end

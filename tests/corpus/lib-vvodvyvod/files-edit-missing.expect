@@ -1,0 +1,6 @@
+source: docs/vvodvyvod.md
+args: run --dump правка,нет,чтение
+exit: 0
+stdout: правка=8
+stdout: нет=1
+stdout: чтение=8

@@ -1,0 +1,9 @@
+source: docs/vvodvyvod.md
+args: run --dump после,б1,теперь,дальше,б2,плохо
+exit: 0
+stdout: после=4
+stdout: б1=772
+stdout: теперь=4
+stdout: дальше=1
+stdout: б2=772
+stdout: плохо=9
