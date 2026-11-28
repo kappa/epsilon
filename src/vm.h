@@ -16,7 +16,7 @@
 typedef struct { uint64_t memory_words, max_steps; unsigned max_call_depth; FILE *out, *in;
                  bool undecodable_stops;             /* the reader reports input that is not a character; else it gives U+FFFD */
                  FILE *err; } VmOpts;                /* channel 2 */
-#define VM_DEFAULTS ((VmOpts){ 1u << 20, 0, 1024, NULL, NULL, false, NULL })     /* max_steps 0 = unlimited */
+#define VM_DEFAULTS ((VmOpts){ .memory_words = 1u << 20, .max_call_depth = 1024 })     /* max_steps 0 = unlimited */
 
 typedef struct Vm Vm;
 

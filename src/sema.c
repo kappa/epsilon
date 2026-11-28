@@ -208,13 +208,13 @@ static void check_ref(Checker *c, const Primary *x, bool dest) {
     Symbol *s = value_name(c, x->name, x->loc, dest);
     if (dest && s->kind == SY_CONST) diag_fail(c->d, E_KIND, x->loc, "constant '%s' cannot be assigned", x->name);
     unsigned most = max_subscripts(s->kind);
-    if ((unsigned)x->nidx > most) {
+    if (x->nidx > most) {
         if (!most) diag_fail(c->d, E_KIND, x->loc, "%s '%s' takes no subscript", kind_word(s->kind), x->name);
-        diag_fail(c->d, E_KIND, x->loc, "%s '%s' takes at most %u subscript, not %d",
+        diag_fail(c->d, E_KIND, x->loc, "%s '%s' takes at most %u subscript, not %u",
                   kind_word(s->kind), x->name, most, x->nidx);
     }
-    int syl = s->kind == SY_WORD ? 0 : s->kind == SY_WORDVECTOR ? 1 : -1;
-    for (int i = 0; i < x->nidx; i++) {
+    unsigned syl = s->kind == SY_WORD ? 0 : s->kind == SY_WORDVECTOR ? 1 : UINT_MAX;   /* which subscript numbers a syllable */
+    for (unsigned i = 0; i < x->nidx; i++) {
         const IndexExpr *ix = &x->idx[i];
         uint64_t v;
         bool known = check_atom(c, &ix->a, true, &v);
@@ -460,7 +460,7 @@ static void mark_primary(Checker *c, const Primary *x) {
     if (x->kind != PR_REF) return;
     Symbol *s = find(c, x->name);
     if (s && s->kind == SY_LABEL) s->as_data = true;
-    for (int i = 0; i < x->nidx; i++) {
+    for (unsigned i = 0; i < x->nidx; i++) {
         mark_atom(c, &x->idx[i].a);
         if (x->idx[i].op != T_EOF) mark_atom(c, &x->idx[i].b);
     }

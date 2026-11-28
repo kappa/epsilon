@@ -2,6 +2,7 @@
 /* NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
 #define _POSIX_C_SOURCE 200809L
 
+#include <inttypes.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdbool.h>
@@ -144,7 +145,7 @@ static void print_tokens(const Diag *d, const TokenVec *v) {
         const Token *t = &v->data[i];
         const char *q = t->kind == T_QUOTED ? "'" : t->kind == T_STRING ? "\"" : "";
         if (t->loc.file != 0) printf("%s:", diag_file_name(d, t->loc.file));
-        printf("%lu:%lu %s %s%s%s\n", (unsigned long)t->loc.line, (unsigned long)t->loc.col,
+        printf("%" PRIu32 ":%" PRIu32 " %s %s%s%s\n", t->loc.line, t->loc.col,
                tok_name(t->kind), q, t->text, q);
     }
 }

@@ -16,7 +16,7 @@ typedef struct { bool is_num; uint64_t num; const char *name; SrcLoc loc; } Atom
 typedef struct { Atom a, b; TokKind op; } IndexExpr;            /* op: T_EOF (a only), T_PLUS, T_MINUS */
 typedef enum { PR_NUM, PR_CODE, PR_REF, PR_STRING } PrimKind;
 typedef struct { PrimKind kind; uint64_t num; const char *name;  /* PR_CODE: code-name key; PR_STRING: num indexes Program.strings */
-                 int nidx; IndexExpr idx[2]; SrcLoc loc; } Primary;
+                 unsigned nidx; IndexExpr idx[2]; SrcLoc loc; } Primary;
 typedef enum { EX_PRIM, EX_BIN, EX_SHIFT, EX_ADDR } ExprKind;
 typedef struct { ExprKind kind; TokKind op; Primary a, b; } Expr;  /* EX_BIN: a op b; EX_SHIFT: a shifted by b; EX_ADDR: a */
 typedef struct { unsigned nbits; uint64_t mask, lo, hi; bool simple; } CodeSet;    /* mask: 1 = compared bit; lo, hi already masked */

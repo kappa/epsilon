@@ -1,5 +1,6 @@
 #include "token.h"
 
+#include <inttypes.h>
 #include <string.h>
 
 static const char *const tok_names[] = {
@@ -163,8 +164,8 @@ static void skip_annotation(Lexer *lx) {
         }
     }
     diag_fail(lx->d, E_SYNTAX, lx->loc,
-              "end of file in the annotation starting at %lu:%lu; expected 'начало'",
-              (unsigned long)from.line, (unsigned long)from.col);
+              "end of file in the annotation starting at %" PRIu32 ":%" PRIu32 "; expected 'начало'",
+              from.line, from.col);
 }
 
 TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict, uint32_t file) {

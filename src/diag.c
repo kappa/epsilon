@@ -1,5 +1,6 @@
 #include "diag.h"
 
+#include <inttypes.h>
 #include <stdarg.h>
 #include <string.h>
 
@@ -53,20 +54,20 @@ static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, con
         fprintf(out, "command line: %s[%s]: %s\n", class_word(code), err_name(code), msg);
         return;
     }
-    fprintf(out, "%s:%lu:%lu: %s[%s]: %s\n", diag_file_name(d, loc.file), (unsigned long)loc.line,
-            (unsigned long)loc.col, class_word(code), err_name(code), msg);
+    fprintf(out, "%s:%" PRIu32 ":%" PRIu32 ": %s[%s]: %s\n", diag_file_name(d, loc.file), loc.line,
+            loc.col, class_word(code), err_name(code), msg);
     size_t steps = 0;
     const Expansion *first_unprinted = NULL;
     for (uint32_t i = loc.exp; i != 0 && i < d->exps.len && steps < d->exps.len; i = d->exps.data[i].call.exp) {
         const Expansion *e = &d->exps.data[i];
         if (steps++ == NOTES_MAX) first_unprinted = e;
         if (steps > NOTES_MAX) continue;
-        fprintf(out, "%s:%lu:%lu: note: in expansion of %s '%s'\n", diag_file_name(d, e->call.file),
-                (unsigned long)e->call.line, (unsigned long)e->call.col, e->construct ? "the construct" : "open procedure", e->macro);
+        fprintf(out, "%s:%" PRIu32 ":%" PRIu32 ": note: in expansion of %s '%s'\n", diag_file_name(d, e->call.file),
+                e->call.line, e->call.col, e->construct ? "the construct" : "open procedure", e->macro);
     }
     if (first_unprinted)
-        fprintf(out, "%s:%lu:%lu: note: … and %zu more expansion level%s\n", diag_file_name(d, first_unprinted->call.file),
-                (unsigned long)first_unprinted->call.line, (unsigned long)first_unprinted->call.col,
+        fprintf(out, "%s:%" PRIu32 ":%" PRIu32 ": note: … and %zu more expansion level%s\n", diag_file_name(d, first_unprinted->call.file),
+                first_unprinted->call.line, first_unprinted->call.col,
                 steps - NOTES_MAX, steps - NOTES_MAX == 1 ? "" : "s");
 }
 
