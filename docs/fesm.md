@@ -25,8 +25,8 @@ and exit codes in `docs/translator.md`.
 | Area | Decision | Failure code |
 |---|---|---|
 | Word | 45 bits in a `uint64_t`; upper 19 bits always zero | |
-| `+ − × /` | Both operands and the result must be ≤ 2³⁶−1 = 68719476735 | `R_ARITH_RANGE` |
-| `−` below zero | Failure | `R_NEGATIVE` |
+| `+ - × /` | Both operands and the result must be ≤ 2³⁶-1 = 68719476735 | `R_ARITH_RANGE` |
+| `-` below zero | Failure | `R_NEGATIVE` |
 | `/` by zero | Failure; otherwise integer part of the quotient | `R_DIV_ZERO` |
 | `& ∨ ⊕`, comparisons | Full 45-bit unsigned | |
 | `← →` | The count is any operand, 0…45. A larger count is `E_SHIFT_COUNT` when it is a number, a constant or a code, else a failure at run time. Bits leaving the word are dropped, zeros enter; a count of 45 gives 0 | `E_SHIFT_COUNT`, `R_SHIFT_COUNT` |
@@ -56,7 +56,7 @@ Further facts:
   means unlimited, the default.
 - Syllable number 0 is `R_SYLLABLE_INDEX`, like a syllable number above the
   word's syllable count.
-- Subscript sums and differences (`A[i+j]`, `A[i−j]`) are not subject to the
+- Subscript sums and differences (`A[i+j]`, `A[i-j]`) are not subject to the
   36-bit arithmetic range. Only `R_NEGATIVE` (for a difference below zero) and
   the address check (`R_BAD_ADDRESS`) apply.
 

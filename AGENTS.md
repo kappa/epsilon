@@ -120,7 +120,7 @@ Done:
   (`ndata` cells), placed after the named storage and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (156 programs), docs.
+- CLI, conformance corpus (159 programs), docs.
 
 Not started:
 
@@ -183,7 +183,7 @@ Tests:
 | `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
 | `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, both extensions, exact case, directories named `.eps`) |
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
-| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `lib-vvodvyvod` the ВводВывод programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names) and their whole ESEL compiler and interpreter (`docs/esel.md`; `test_cli.sh` checks that the compiler's output is the head of `esel-interpreter.in`), `sys72` examples from the 1972 monograph (`docs/sys72.md`), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
+| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `lib-vvodvyvod` the ВводВывод programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `source-text` comments, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names) and their whole ESEL compiler and interpreter (`docs/esel.md`; `test_cli.sh` checks that the compiler's output is the head of `esel-interpreter.in`), `sys72` examples from the 1972 monograph (`docs/sys72.md`), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |
 
 A corpus `.expect` file:
@@ -241,7 +241,8 @@ one the input is empty.
   `конец`, `стоп`, `на`, `да`, …) or their English spellings (`begin`, `end`,
   `stop`, `goto`, `yes`, …), with no mode; mixing them in one file draws
   `W_MIXED_KEYWORDS`. Tests and documents use the Russian ones unless English
-  is the point. Latin and Cyrillic look-alikes are distinct
+  is the point. A comment is `{ … }` (`docs/source-text.md`, "Comments"),
+  skipped by the lexer, rejected under `--strict-1972`. Latin and Cyrillic look-alikes are distinct
   names; mixing them draws `W_CONFUSABLE`.
 
 ## Things that will surprise you
@@ -270,11 +271,11 @@ one the input is empty.
   parser runs, so the parser, sema and IR never see them. Tokens produced by
   an expansion carry `loc.exp`, an index into `Diag.exps`, which drives the
   "expanded from" notes.
-- **Arithmetic is 36-bit, words are 45-bit.** `+ − × /` reject operands or
-  results above 2³⁶−1 (`R_ARITH_RANGE`); bitwise operators, shifts and
+- **Arithmetic is 36-bit, words are 45-bit.** `+ - × /` reject operands or
+  results above 2³⁶-1 (`R_ARITH_RANGE`); bitwise operators, shifts and
   comparisons use the full word. Subscript sums are exempt. The limit is one
   field in the machine table.
-- **There are no negative numbers.** `a − b` with `a < b` is `R_NEGATIVE`.
+- **There are no negative numbers.** `a - b` with `a < b` is `R_NEGATIVE`.
 - **Vectors are heap-allocated when their declaration executes**, each time it
   executes, and never freed. A vector head is a plain cell holding an address;
   there is no per-vector bounds check.

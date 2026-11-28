@@ -37,8 +37,8 @@ static const struct { const char *text; TokKind kind; const char *canonical; } o
     { "?", T_QUESTION, NULL }, { "(", T_LPAREN, NULL }, { ")", T_RPAREN, NULL }, { "[", T_LBRACK, NULL },
     { "]", T_RBRACK, NULL }, { "*", T_STAR, NULL }, { "+", T_PLUS, NULL }, { "/", T_SLASH, NULL },
     { "&", T_AND, NULL }, { "<", T_LT, NULL }, { ">", T_GT, NULL },
-    { "-", T_MINUS, "−" }, { "|", T_OR, "∨" }, { "^", T_XOR, "⊕" }, { "@", T_UP, "↑" }, { "~", T_IN, "∈" },
-    { "−", T_MINUS, NULL }, { "×", T_TIMES, NULL }, { "∨", T_OR, NULL }, { "⊕", T_XOR, NULL },
+    { "-", T_MINUS, NULL }, { "|", T_OR, "∨" }, { "^", T_XOR, "⊕" }, { "@", T_UP, "↑" }, { "~", T_IN, "∈" },
+    { "×", T_TIMES, NULL }, { "∨", T_OR, NULL }, { "⊕", T_XOR, NULL },
     { "←", T_SHL, NULL }, { "→", T_SHR, NULL }, { "↑", T_UP, NULL }, { "≤", T_LE, NULL },
     { "≥", T_GE, NULL }, { "≠", T_NE, NULL }, { "∈", T_IN, NULL }, { "∉", T_NOTIN, NULL },
 };
@@ -114,6 +114,18 @@ static void lex_quoted(Lexer *lx, char delim, TokKind kind) {
     advance(lx, (uint32_t)delim, 1);
 }
 
+/* docs/source-text.md, "Comments": `{ … }`, as [PR74] prints its notes; no nesting. */
+static void skip_comment(Lexer *lx) {
+    SrcLoc open = lx->loc;
+    if (lx->strict) diag_fail(lx->d, E_COMMENT_IN_STRICT, open, "a comment in braces is not allowed under --strict-1972");
+    for (;;) {
+        if (lx->p == lx->end) diag_fail(lx->d, E_UNTERMINATED_COMMENT, open, "the comment opened here is not closed by '}'");
+        int len; uint32_t cp = peek(lx, &len);
+        advance(lx, cp, len);
+        if (cp == '}') return;
+    }
+}
+
 static void lex_operator(Lexer *lx, uint32_t cp) {
     size_t left = (size_t)(lx->end - lx->p);
     for (size_t i = 0; i < sizeof operators / sizeof operators[0]; i++) {
@@ -128,6 +140,8 @@ static void lex_operator(Lexer *lx, uint32_t cp) {
         lx->loc.col += (operators[i].text[0] & 0x80) ? 1 : (uint32_t)n;   /* non-ASCII ones are one code point */
         return;
     }
+    if (cp == 0x2212)
+        diag_fail(lx->d, E_BAD_CHAR, lx->loc, "character U+2212 (minus sign) is not an EPSILON symbol; subtraction is written '-'");
     diag_fail(lx->d, E_BAD_CHAR, lx->loc, "character U+%04lX is not an EPSILON symbol", (unsigned long)cp);
 }
 
@@ -163,6 +177,7 @@ TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict, uint32_t
         int len; uint32_t cp = 0;
         while (lx.p < lx.end && is_space(cp = peek(&lx, &len))) advance(&lx, cp, len);
         if (lx.p == lx.end) break;
+        if (cp == '{') { skip_comment(&lx); continue; }
 
         const char *start = lx.p; SrcLoc at = lx.loc;
         if (is_letter(cp) || is_digit(cp)) {

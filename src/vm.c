@@ -171,7 +171,7 @@ static ErrCode eval_index(Vm *vm, const Index *ix, uint64_t *out) {
     switch (ix->op) {
     case '+': *out = a + b; return E_OK;
     case '-':
-        if (a < b) return fail(vm, R_NEGATIVE, "subscript %" PRIu64 " − %" PRIu64 " is negative", a, b);
+        if (a < b) return fail(vm, R_NEGATIVE, "subscript %" PRIu64 " - %" PRIu64 " is negative", a, b);
         *out = a - b;
         return E_OK;
     }
@@ -355,14 +355,14 @@ static ErrCode read_char(Vm *vm, const Instr *in) {
 static const char *arith_sign(const Vm *vm, char op) {
     switch (op) {
     case '+': return "+";
-    case '-': return "−";
+    case '-': return "-";
     case '*': return "×";
     case '/': return "/";
     }
     bad_ir(vm, "unknown arithmetic operator");
 }
 
-/* ФЭСМ: both operands and the result of + − × / lie in 0…2^arith_bits−1. */
+/* ФЭСМ: both operands and the result of + - × / lie in 0…2^arith_bits-1. */
 static ErrCode arith(Vm *vm, char op, uint64_t a, uint64_t b, uint64_t *r) {
     uint64_t max = vm->arith_max;
     const char *s = arith_sign(vm, op);
@@ -376,7 +376,7 @@ static ErrCode arith(Vm *vm, char op, uint64_t a, uint64_t b, uint64_t *r) {
         *r = a + b;
         return E_OK;
     case '-':
-        if (a < b) return fail(vm, R_NEGATIVE, "%" PRIu64 " − %" PRIu64 " is negative", a, b);
+        if (a < b) return fail(vm, R_NEGATIVE, "%" PRIu64 " - %" PRIu64 " is negative", a, b);
         *r = a - b;
         return E_OK;
     case '*':

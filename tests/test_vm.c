@@ -10,12 +10,12 @@ TEST(example_7_12) {
     CHECK_U64(v[0], 55); CHECK_U64(v[1], 10);
 }
 TEST(arithmetic) {
-    CHECK(t_run(P("a:=7/2; b:=12&10; c:=12∨10; d:=12⊕10; e:=9−9; стоп"), "a,b,c,d,e", v) == E_OK);
+    CHECK(t_run(P("a:=7/2; b:=12&10; c:=12∨10; d:=12⊕10; e:=9-9; стоп"), "a,b,c,d,e", v) == E_OK);
     CHECK(v[0] == 3 && v[1] == 8 && v[2] == 14 && v[3] == 6 && v[4] == 0);
     CHECK(t_run(P("x:=68719476735; y:=x+1; стоп"), "", v) == R_ARITH_RANGE);
     CHECK(t_run(P("x:=68719476736; y:=x+0; стоп"), "", v) == R_ARITH_RANGE);
     CHECK(t_run(P("x:=262144; y:=x×x; стоп"), "", v) == R_ARITH_RANGE);
-    CHECK(t_run(P("x:=3; y:=x−5; стоп"), "", v) == R_NEGATIVE);
+    CHECK(t_run(P("x:=3; y:=x-5; стоп"), "", v) == R_NEGATIVE);
     CHECK(t_run(P("z:=0; y:=5/z; стоп"), "", v) == R_DIV_ZERO);
 }
 TEST(shifts) {
@@ -37,7 +37,7 @@ TEST(membership) {
     CHECK(t_run(P(IN("0100:1101", "14")), "r", v) == E_OK && v[0] == 0);
 }
 TEST(closed_calls) {
-    CHECK(t_run(P("замкнутая процедура Σ(n); начало s:=0; Ц: s:=s+n; n:=n−1; n>0? да Ц конец; Σ(10); стоп"), "s,n", v) == E_OK);
+    CHECK(t_run(P("замкнутая процедура Σ(n); начало s:=0; Ц: s:=s+n; n:=n-1; n>0? да Ц конец; Σ(10); стоп"), "s,n", v) == E_OK);
     CHECK(v[0] == 55 && v[1] == 0);
     CHECK(t_run(P("замкнутая процедура П(a,b); начало конец; a:=1; b:=2; П(b,a); стоп"), "a,b", v) == E_OK);
     CHECK(v[0] == 2 && v[1] == 2);                                        /* a:=b, then b:=a ([SYS72] §1.6.5.3) */

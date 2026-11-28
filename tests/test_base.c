@@ -8,7 +8,7 @@
 #include "backend.h"
 
 TEST(utf8) {
-    uint32_t cp; const char *s = "н−";
+    uint32_t cp; const char *s = "н\xE2\x88\x92";
     CHECK(utf8_decode(s, s + 5, &cp) == 2 && cp == 0x43D);
     CHECK(utf8_decode(s + 2, s + 5, &cp) == 3 && cp == 0x2212);
     const char *bad = "\xff";
@@ -20,7 +20,7 @@ TEST(utf8_encode) {
     char b[4];
     CHECK(utf8_encode(0x41, b) == 1 && b[0] == 'A');
     CHECK(utf8_encode(0x434, b) == 2 && memcmp(b, "д", 2) == 0);
-    CHECK(utf8_encode(0x2212, b) == 3 && memcmp(b, "−", 3) == 0);
+    CHECK(utf8_encode(0x2212, b) == 3 && memcmp(b, "\xE2\x88\x92", 3) == 0);
     CHECK(utf8_encode(0x1F600, b) == 4 && memcmp(b, "\xF0\x9F\x98\x80", 4) == 0);
     CHECK(utf8_encode(0xD800, b) == 0 && utf8_encode(0xDFFF, b) == 0 && utf8_encode(0x110000, b) == 0);
     CHECK(utf8_encode(0x7F, b) == 1 && utf8_encode(0x80, b) == 2 && utf8_encode(0x7FF, b) == 2);

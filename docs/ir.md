@@ -90,7 +90,7 @@ Each cell also carries a mask of the bits that have been written; see
 | `machine_id` | Id of the machine the program was lowered for, e.g. `ФЭСМ-3` |
 | `features`, `nfeatures` | Ids (`name-version`) of the built-in features the main file's configuration selected, in the order first named. Needed files are not recorded, nor the features they select for their own text |
 | `word_bits` | Word size in bits (45) |
-| `arith_bits` | Operands and results of `+ − × /` must fit in this many bits (36) |
+| `arith_bits` | Operands and results of `+ - × /` must fit in this many bits (36) |
 | `instrs`, `ninstrs` | The instructions. Execution starts at index 0. The last one is always `trap R_FELL_OFF_END` |
 | `layouts`, `nlayouts` | Syllable layouts, one per word and per vector of words, in declaration order |
 | `codesets`, `ncodesets` | One entry per `код` declaration, in declaration order |
@@ -158,12 +158,12 @@ value). Heap addresses appear only at run time, inside vector heads.
 
 ### Indexes
 
-An `Index` is one atom, or two atoms joined by `+` or `−`. An atom is a
+An `Index` is one atom, or two atoms joined by `+` or `-`. An atom is a
 literal (`7`) or a static cell whose contents are read (`@3`). The listing
 prints them without spaces: `@1[@3+1]:9`, `@4[2].s[@6-1]`.
 
 - Index atoms are whole-word reads and fail with `R_UNINIT` like any other.
-- `a − b` with `a < b` fails with `R_NEGATIVE`.
+- `a - b` with `a < b` fails with `R_NEGATIVE`.
 - `a + b` is **not** checked against the arithmetic range; an oversized result
   is caught by the address check.
 
@@ -180,10 +180,10 @@ partial operands. The steps run in this order, and the first failure wins.
    1…`nsyllables` fails with `R_SYLLABLE_INDEX`.
 4. Compute the cell:
    - `OPD_CELL`, `OPD_SYLLABLE`: `v`.
-   - `OPD_WCELL`, `OPD_WSYLLABLE`: `h + k − 1`.
+   - `OPD_WCELL`, `OPD_WSYLLABLE`: `h + k - 1`.
    - `OPD_ELEM` with width `w` and `per = ⌊word_bits / w⌋` elements per cell:
-     cell `h + ⌊(k−1) / per⌋`, bit range of width `w` at shift
-     `word_bits − ((k−1) mod per + 1) × w`. Element 1 sits in the highest bits.
+     cell `h + ⌊(k-1) / per⌋`, bit range of width `w` at shift
+     `word_bits - ((k-1) mod per + 1) × w`. Element 1 sits in the highest bits.
 5. The cell must lie in 1…heap top, else `R_BAD_ADDRESS`.
 
 There is no per-vector bounds check: a head is just an address, so an element
@@ -249,7 +249,7 @@ written last. A failure leaves the destination untouched.
 Details:
 
 - **`bin` arithmetic (`+ - * /`).** Both operands and the result must be
-  ≤ 2^`arith_bits` − 1, else `R_ARITH_RANGE`. `a − b` with `a < b` is
+  ≤ 2^`arith_bits` - 1, else `R_ARITH_RANGE`. `a - b` with `a < b` is
   `R_NEGATIVE`. Division by zero is `R_DIV_ZERO`; otherwise the quotient is
   truncated.
 - **`bin` bitwise (`& | ^`).** Operate on the full word with no range check.
@@ -359,7 +359,7 @@ strings are two different immediates.
 начало
     код 'пм'=10**;
     список A[n×9]; A[k+1]:=7;
-    список слов W[3×5:40]; W[2]:=0; W[2,1]:=31; x:=W[2,i−1];
+    список слов W[3×5:40]; W[2]:=0; W[2,1]:=31; x:=W[2,i-1];
     y:=x←3; p:=↑W[2];
     x∉'пм'? да Д;
 Д:  стоп
@@ -394,8 +394,8 @@ Results come back through the same cells or any other storage.
     начало
     Ц:  a=b? да Выход;
         a>b? да М;
-        b:=b−a; на Ц;
-    М:  a:=a−b; на Ц;
+        b:=b-a; на Ц;
+    М:  a:=a-b; на Ц;
     Выход:
     конец;
     НОД(48,18); r:=a; стоп

@@ -44,7 +44,7 @@ significant; a constant is decimal.
 | `→` | 141 | 2 | `v → x`: assign |
 | `∨` `&` | 120 121 | 3 4 | Bitwise |
 | `=` `≠` `>` `≥` `<` `≤` | 025 034 036 117 035 116 | 5 | 1 or 0 |
-| `+` `−` | 012 013 | 6 | |
+| `+` `-` | 012 013 | 6 | |
 | `×` `/` | 024 014 | 7 | |
 | `↑` | 021 | 8 | Power |
 | `of` | 341 | 9 | `i of v`: element `i` of vector `v` |
@@ -60,7 +60,7 @@ The sample, with spaces added for reading:
 
 ```
 scalar n; scalar s; in n; in s;
-label l; s + n → s; n − 1 → n; n ≥ 1 then l;
+label l; s + n → s; n - 1 → n; n ≥ 1 then l;
 out s; out ((s + 2) × 3);
 3 elems in v; in v; 1 of v + 2 of v → 3 of v; out v end
 ```

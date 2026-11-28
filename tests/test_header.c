@@ -52,7 +52,7 @@ TEST(errors) {
     CHECK(hp("нужно Катунь-1 начало", false) == E_HEADER_SYNTAX && D.loc.col == 16);
     CHECK(hp("нужно 'Катунь'; начало", false) == E_HEADER_SYNTAX);
     CHECK(hp("нужно Катунь - 1; начало", false) == E_HEADER_SYNTAX);
-    CHECK(hp("нужно Катунь−1; начало", false) == E_HEADER_SYNTAX);      /* U+2212 is not a hyphen */
+    CHECK(t_err("нужно Катунь\xE2\x88\x92" "1; начало стоп конец*", NULL, STAGE_SEMA) == E_BAD_CHAR);   /* U+2212 is not a hyphen */
     CHECK(hp("нужно 5; начало", false) == E_HEADER_SYNTAX);
     CHECK(hp("нужно Катунь-4294967296; начало", false) == E_HEADER_SYNTAX);
     CHECK(hp("нужно ; начало", false) == E_HEADER_SYNTAX);

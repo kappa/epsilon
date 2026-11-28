@@ -84,7 +84,7 @@ first call.
 
 ### `output(p, n)`
 
-Writes the cells `p` … `p+n−1`, each as one line.
+Writes the cells `p` … `p+n-1`, each as one line.
 
 - `p` is an address. A vector's bare name is the address of its first cell:
   `output(record, n)`.
@@ -100,7 +100,7 @@ Writes the cells `p` … `p+n−1`, each as one line.
 
 ### `input(p, n)`
 
-Reads `n` lines into the cells `p` … `p+n−1`.
+Reads `n` lines into the cells `p` … `p+n-1`.
 
 - A cell is written only after its whole line has been read and found
   correct, and it is written whole, so all its bits are defined.

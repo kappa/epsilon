@@ -43,7 +43,7 @@ TEST(declarations) {
 }
 TEST(statements) {
     Program *p = t_parse(P("замкнутая процедура НОД(a,b); пояснение начало Выход: конец;"
-                           " НОД(x,y); Мa:(50,2500,0,0); A[i]∈'буква'? да L; x:=L[i,j−1]; y:=↑A[2]; z:=z←2; Q"));
+                           " НОД(x,y); Мa:(50,2500,0,0); A[i]∈'буква'? да L; x:=L[i,j-1]; y:=↑A[2]; z:=z←2; Q"));
     Stmt *s = p->stmts.data;
     CHECK(s[0].kind == ST_PROC && s[0].nformals == 2 && s[0].body.len == 1 && s[0].body.data[0].kind == ST_EMPTY);
     CHECK(s[1].kind == ST_CALL && s[1].nargs == 2);
@@ -76,7 +76,7 @@ TEST(opaque_command) {
 }
 TEST(rejected_syntax) {
     static const char *bad[] = { "A:=B+C×D", "A:=A←", "A:=(B)", "x:=A[K+1+2]", "L: M: x:=1", "P(a+b)",
-                                 "x:=−1", "x+1", "12: стоп", "x:=1 y:=2" };
+                                 "x:=-1", "x+1", "12: стоп", "x:=1 y:=2" };
     for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
         char src[128]; snprintf(src, sizeof src, "начало %s конец*", bad[i]);
         CHECK(t_err(src, "ФЭСМ", STAGE_PARSE) == E_SYNTAX);

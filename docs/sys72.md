@@ -21,7 +21,7 @@ The book is the record; a corpus program is a working copy.
 | Printed | Here |
 |---|---|
 | ‘ ’ around code names and octal constants | `'` |
-| `—` for subtraction | `−` |
+| `—` for subtraction | `-` |
 | `ε`, `ε̄` | `∈`, `∉` |
 | A keyword used as a name (`код`, `начало`, `слово` …) | Renamed; in print keywords were marked symbols (`docs/upstream.md`) |
 | `Замкнутая` | `замкнутая` |

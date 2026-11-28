@@ -121,10 +121,10 @@ Appends the number `x` to the line in decimal.
 |---|---|
 | `вид` | How `x` is stored. Must be 0, an unsigned whole number. Other values are reserved for kinds of number the language does not yet have |
 | `формат` | The minimum width in characters. A shorter number is preceded by spaces. 0 means no padding. A longer number is printed in full |
-| `x` | The number, from 0 to 2³⁶−1 = 68719476735 |
+| `x` | The number, from 0 to 2³⁶-1 = 68719476735 |
 
 Sets `СВ` to 0; to 1 if the padded number does not fit; to 3 if `вид` is not 0
-or `x` is above 2³⁶−1. The arguments are checked first: a bad argument gives
+or `x` is above 2³⁶-1. The arguments are checked first: a bad argument gives
 3 even when the line is full. A width of any size is accepted; one above 256
 never fits.
 
@@ -243,6 +243,6 @@ written as UTF-8. Values printed by `--dump` appear after all program output.
 
 - `РАЗМЕТКА` and `КАНАЛ` (reserved, see above).
 - The "number of copies" of `СТРОКА`.
-- Sign position and spacing in `ЧИСЛО`; numbers above 2³⁶−1.
+- Sign position and spacing in `ЧИСЛО`; numbers above 2³⁶-1.
 - Any input. Katun prints. Reading is the reader command of ФЭСМ-3
   (`docs/machines.md`) and the library ВводВывод (`docs/vvodvyvod.md`).

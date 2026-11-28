@@ -48,9 +48,9 @@ s=55
 Errors carry a stable code and a location:
 
 ```sh
-$ printf 'начало x:=−1; стоп конец*' > neg.eps
+$ printf 'начало x:=-1; стоп конец*' > neg.eps
 $ ./build/epsilon check neg.eps
-neg.eps:1:11: error[E_SYNTAX]: expected a number, code name or value name, found '−'
+neg.eps:1:11: error[E_SYNTAX]: expected a number, code name or value name, found '-'
 ```
 
 Exit codes: 0 `стоп` reached or check passed, 1 translation error, 2 runtime
@@ -113,10 +113,10 @@ epsilon --print-config [options] [FILE]    print the configuration, with FILE's 
 ```
 
 Keywords may be written in English, as in the authors' 1973 programs:
-`begin i:=0; … i<10? yes M1; stop end*`. Options may come before or after FILE. Operators are written in Unicode (`−`
-`×` `∨` `↑` `∈` …); ASCII aliases such as `-` and `*` are accepted unless
-`--strict-1972` is given. Spaces inside a name or a number mean nothing, as
-in ALGOL 60: `S лев` is the name `Sлев` and `50 000` is 50000. The machines `М220`, `БЭСМ6` and `Минск22` check
+`begin i:=0; … i<10? yes M1; stop end*`. Options may come before or after FILE. Operators are written in Unicode (`×` `∨` `↑` `∈` …); ASCII aliases such as `*` and `!=` are accepted unless
+`--strict-1972` is given. Subtraction is the ASCII `-` only. Spaces inside a name or a number mean nothing, as
+in ALGOL 60: `S лев` is the name `Sлев` and `50 000` is 50000. A comment is
+written in braces, `{ … }`. The machines `М220`, `БЭСМ6` and `Минск22` check
 historical restrictions but do not execute:
 
 ```sh

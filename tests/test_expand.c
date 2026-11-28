@@ -31,8 +31,8 @@ TEST(joined_number_warning) {
     CHECK(t_err("начало x := 1234 567; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == W_JOINED_NUMBER);
 }
 TEST(book_example) {                                   /* KR72 p. 34 */
-    CHECK_STR(t_expanded(P(SEL "выборка(i−1, i<1? да Г); стоп")),
-              "начало ; i := i − 1 ; i < 1 ? да Г ; S := A [ i ] ; стоп конец *");
+    CHECK_STR(t_expanded(P(SEL "выборка(i-1, i<1? да Г); стоп")),
+              "начало ; i := i - 1 ; i < 1 ? да Г ; S := A [ i ] ; стоп конец *");
 }
 TEST(actual_splitting) {
     CHECK_STR(t_expanded(P("открытая процедура m(X,Y); начало X; Y конец; m(B[i,j]:=1, (50,2500,0,0); x:=1)")),

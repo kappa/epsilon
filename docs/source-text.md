@@ -17,17 +17,63 @@ LS §3.2–3.3 leave the source encoding implementation-defined. Source files ar
 - The header words `язык машина описание описания библиотека нужно` and `language machine description descriptions library needs` are not reserved: after `начало` they are ordinary names.
 - Invalid UTF-8 anywhere in the source, including inside quoted code names and
   annotations, is `E_BAD_UTF8`.
-- ASCII aliases, rejected with `E_ALIAS_IN_STRICT` under `--strict-1972`:
+- Subtraction is the ASCII `-` and nothing else. The minus sign U+2212, which
+  LS uses in its examples, is not a symbol here (`E_BAD_CHAR`, with a hint):
+  in most fonts it cannot be told from the hyphen. No other dash is accepted
+  either.
+- Eleven operators are written with one character outside ASCII. Each has an
+  ASCII alias, rejected with `E_ALIAS_IN_STRICT` under `--strict-1972`:
 
-| Canonical | `−` | `×` | `∨` | `⊕` | `←` | `→` | `↑` | `≤` | `≥` | `≠` | `∈` | `∉` |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Alias | `-` | `*` | `\|` | `^` | `<<` | `>>` | `@` | `<=` | `>=` | `!=` | `~` | `!~` |
+| Operator | `×` | `∨` | `⊕` | `←` | `→` | `↑` | `≤` | `≥` | `≠` | `∈` | `∉` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Code point | U+00D7 | U+2228 | U+2295 | U+2190 | U+2192 | U+2191 | U+2264 | U+2265 | U+2260 | U+2208 | U+2209 |
+| Alias | `*` | `\|` | `^` | `<<` | `>>` | `@` | `<=` | `>=` | `!=` | `~` | `!~` |
+
+  These eleven and the Greek letters are the only characters of the language
+  outside ASCII and the Russian alphabet.
 
 `*` always lexes as `T_STAR`; the parser accepts it as `×` in expressions and vector declarations unless strict.
 
 Names are case-sensitive and never normalised. Latin `A` and Cyrillic `А` are
 different names; `W_CONFUSABLE` warns when a new implicit scalar looks
 identical to an existing name.
+
+## Comments
+
+EPSILON as defined has no comments: the only free text is the one after a
+procedure header (LS §3.6). Here a program may carry explanations in braces:
+
+```
+начало
+    {Сумма чисел от 1 до 10}
+    i:=0; s:=0;
+М1: i:=i+1;            {счётчик}
+    s:=s+i;
+    i<10? да М1;
+    стоп
+конец*
+```
+
+The notation is the authors' own: their 1973 paper prints its notes on
+EPSILON listings in braces (PR74 pp. 426–434), and says they are not part of
+the program. Braces are no symbols of the language, so no existing program
+changes meaning.
+
+- A comment begins at `{` and ends at the first `}` after it. It may run
+  over several lines. Comments do not nest: a `{` inside one is text.
+- A comment may stand wherever a space may, in the header as well as in the
+  program text. It separates nothing that a space would not: `id {note}
+  list` is the name `idlist`, as `id list` is.
+- Inside a comment nothing is read: quotes, `начало`, `конец*` and `;` mean
+  nothing there. It must still be valid UTF-8.
+- Inside a quoted code name or a string a brace is an ordinary character:
+  `код '{'=…` declares a code named `{`.
+- In the free text after a procedure header braces mean nothing either: that
+  text ends at `начало` whatever it contains.
+- A comment that is not closed is `E_UNTERMINATED_COMMENT`, reported where it
+  opens. A `}` with no comment open is `E_BAD_CHAR`.
+- `--strict-1972` rejects a comment, `E_COMMENT_IN_STRICT`.
+- `epsilon tokens` does not show comments.
 
 ## English spellings
 
@@ -149,7 +195,7 @@ consequences:
 
 The letter `x` is a name, never `×`; the ASCII spelling of `×` is `*`.
 
-No extension syntax is accepted unless a feature selects it: no comments, no
+No extension syntax is accepted unless a feature selects it: no
 nested expressions, no negative literals (LS §3.6, App. A item 5; PE §3). A
 double-quoted string lexes as a token so that the header can use one; from
 `начало` on it is `E_BAD_CHAR` unless the configuration selects `строки`.

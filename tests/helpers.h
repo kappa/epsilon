@@ -23,7 +23,7 @@ const Sema *t_sema(const char *src);                 /* ФЭСМ, checked; NULL 
 ErrCode     t_run(const char *src, const char *names, uint64_t *vals);          /* VM_DEFAULTS */
 ErrCode     t_run_with(const char *src, VmOpts, const char *names, uint64_t *vals);
 /* As t_run, with the printer's output, as far as the run got, copied to out
-   (at most n − 1 bytes, NUL-terminated). */
+   (at most n - 1 bytes, NUL-terminated). */
 ErrCode     t_run_out(const char *src, const char *names, uint64_t *vals, char *out, size_t n);
 ErrCode     t_warn(void);                            /* code of the last warning of the last translation, E_OK if none */
 SrcLoc      t_warn_loc(void);

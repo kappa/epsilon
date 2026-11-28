@@ -39,7 +39,7 @@ TEST(storage_failures) {
     CHECK(t_run(P("список A[4×9]; i:=0; A[i]:=1; стоп"), "", v) == R_INDEX_ZERO);
     CHECK(t_run(P("список A[4×9]; A[1000]:=1; стоп"), "", v) == R_BAD_ADDRESS);
     CHECK(t_run(P("список A[0×7]; x:=A[1]; стоп"), "", v) == R_BAD_ADDRESS);
-    CHECK(t_run(P("список A[4×9]; i:=1; j:=2; A[i−j]:=1; стоп"), "", v) == R_NEGATIVE);
+    CHECK(t_run(P("список A[4×9]; i:=1; j:=2; A[i-j]:=1; стоп"), "", v) == R_NEGATIVE);
     CHECK(t_run_with(P("список A[1000×45]; стоп"), (VmOpts){ 64, 0, 1024, NULL, NULL }, "", v) == R_OUT_OF_MEMORY);
 }
 TEST(definedness_per_bit) {                                     /* LS §6.1 */
@@ -49,7 +49,7 @@ TEST(definedness_per_bit) {                                     /* LS §6.1 */
     CHECK_U64(v[0], 2);
 }
 TEST(failure_location) {
-    CHECK(t_run("начало\n x:=1;\n y:=x−5;\n стоп\nконец*", "", v) == R_NEGATIVE);
+    CHECK(t_run("начало\n x:=1;\n y:=x-5;\n стоп\nконец*", "", v) == R_NEGATIVE);
     CHECK(t_loc().line == 3);
 }
 TEST(strings_in_memory) {
@@ -59,14 +59,14 @@ TEST(strings_in_memory) {
     CHECK(t_run(RS("список S[0×45]; S:=\"да\"; S[2]:=33; c:=S[2]; стоп"), "c", v) == E_OK && v[0] == 33);   /* writable */
 }
 TEST(strings_are_separate) {
-    CHECK(t_run(RS("a:=\"я\"; b:=\"я\"; r:=0; a=b? да М; r:=1; М: d:=b−a; стоп"), "r,d", v) == E_OK);
+    CHECK(t_run(RS("a:=\"я\"; b:=\"я\"; r:=0; a=b? да М; r:=1; М: d:=b-a; стоп"), "r,d", v) == E_OK);
     CHECK(v[0] == 1 && v[1] == 2);
-    CHECK(t_run(RS("открытая процедура м(т, к); начало к:=т конец; м(\"я\", a); м(\"я\", b); d:=b−a; стоп"), "d", v) == E_OK);
+    CHECK(t_run(RS("открытая процедура м(т, к); начало к:=т конец; м(\"я\", a); м(\"я\", b); d:=b-a; стоп"), "d", v) == E_OK);
     CHECK(v[0] == 2);
-    CHECK(t_run(RS("a:=\"я\"; b:=\"я\"+1; d:=b−a; стоп"), "d", v) == E_OK && v[0] == 3);
+    CHECK(t_run(RS("a:=\"я\"; b:=\"я\"+1; d:=b-a; стоп"), "d", v) == E_OK && v[0] == 3);
 }
 TEST(strings_then_heap) {
-    CHECK(t_run(RS("t:=\"абв\"; список L[2×45]; L[1]:=7; h:=L; d:=h−t; стоп"), "d", v) == E_OK);
+    CHECK(t_run(RS("t:=\"абв\"; список L[2×45]; L[1]:=7; h:=L; d:=h-t; стоп"), "d", v) == E_OK);
     CHECK(v[0] == 4);                                              /* the vector starts right after the 4-cell text */
     VmOpts o = VM_DEFAULTS; o.memory_words = 2;
     CHECK(t_run_with(RS("t:=\"абв\"; стоп"), o, "", v) == R_OUT_OF_MEMORY);
