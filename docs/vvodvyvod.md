@@ -478,6 +478,7 @@ This prints the file `данные.txt` on standard output.
 | `ФАЙЛ(имя, режим, к)` | Opens the file named by the stored text `имя` and puts its channel number into `к` | 0, or 8 with `НЕТ КАНАЛА` in `к` |
 | `КАНАЛ ВВОДА(к)` | All later input comes from channel `к` | 0 |
 | `КАНАЛ ВЫВОДА(к)` | All later output goes to channel `к` | 0 |
+| `КАНАЛЫ(в, ы)` | Puts the selected input channel into `в` and the selected output channel into `ы`, so that a procedure can change one and put it back | unchanged |
 | `ЗАКРЫТЬ ФАЙЛ(к)` | Closes the channel. If it was selected, that direction returns to the standard stream | 0; 3 if it is closed but its last output could not be written; 9 if `к` is not an opened file: nothing changes then, the selection included |
 | `ПЕРЕМОТАТЬ(к, n)` | The next transfer on channel `к` will be at byte `n` from the start of the file | 0, or 9 |
 | `ПОЗИЦИЯ(к, x)` | Puts into `x` the byte at which the next transfer on channel `к` will be | 0, or 9 |
@@ -528,7 +529,7 @@ keeping every input and output call as short as it was.
 | `ВВОД`, `ВЫВОД`, `input`, `output` | Constructs of the translator |
 | `ВВОД СИМВОЛА`, `ВВОД ЧИСЛА` | Open procedures |
 | `ВВОД СТРОКИ`, `ВВОД ПОЛЯ`, `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ` | Closed procedures |
-| `ФАЙЛ`, `ПОЗИЦИЯ` | Open procedures |
+| `ФАЙЛ`, `ПОЗИЦИЯ`, `КАНАЛЫ` | Open procedures |
 | `ЗАКРЫТЬ ФАЙЛ`, `КАНАЛ ВВОДА`, `КАНАЛ ВЫВОДА`, `ПЕРЕМОТАТЬ` | Closed procedures |
 | `КОНЕЦ ВВОДА` | Constant, 1114112 |
 | `ДЛЯ ЧТЕНИЯ`, `ДЛЯ ЗАПИСИ`, `ДЛЯ ДОПИСЫВАНИЯ`, `ДЛЯ ПРАВКИ` | Constants, 1 to 4 |
