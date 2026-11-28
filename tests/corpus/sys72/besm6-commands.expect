@@ -1,0 +1,3 @@
+source: SYS72 p. 49, §2.6
+args: check --machine БЭСМ6
+exit: 0

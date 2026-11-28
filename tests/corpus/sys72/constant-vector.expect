@@ -1,0 +1,5 @@
+source: SYS72 p. 51, §2.7.3
+args: run --dump x,y
+exit: 0
+stdout: x=28673
+stdout: y=28678

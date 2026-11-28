@@ -1,0 +1,4 @@
+source: SYS72 p. 21, §1.6.0.2
+args: run --dump a
+exit: 0
+stdout: a=2

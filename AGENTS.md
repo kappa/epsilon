@@ -15,6 +15,7 @@ from its reference manual. It checks source and runs it on a deterministic
 | `docs/program-header.md` | The header before `начало`: entries, ids, must-understand, needing a file, private `ь` names, clashes between files, the command line |
 | `docs/katun.md` | The library Katun: the contract `lib/Катунь.eps` implements |
 | `docs/vvodvyvod.md` | The library ВводВывод: `input`, `output`, the cell format, `СВВ` |
+| `docs/sys72.md` | Programs taken from the 1972 monograph [SYS72]: what is in the corpus, how print notation is written here, every change |
 | `docs/esel.md` | The authors' ESEL compiler and interpreter as corpus programs: how to run them, ESEL's coding, every change to the printed listings |
 | `docs/machines.md` | What a machine is: command sets (none, opaque, defined), the four-field command form, backends belong to one machine |
 | `docs/fesm.md` | The machine ФЭСМ-3: arithmetic, memory, every case LS leaves undefined with its failure code; its machine commands; data words; what a ФЭСМ backend must provide |
@@ -118,7 +119,7 @@ Done:
   (`ndata` cells), placed after the named storage and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (134 programs), docs.
+- CLI, conformance corpus (155 programs), docs.
 
 Not started:
 
@@ -181,7 +182,7 @@ Tests:
 | `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
 | `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, exact case, directories named `.eps`) |
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
-| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `lib-vvodvyvod` the ВводВывод programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names) and their whole ESEL compiler and interpreter (`docs/esel.md`; `test_cli.sh` checks that the compiler's output is the head of `esel-interpreter.in`), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
+| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `lib-vvodvyvod` the ВводВывод programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names) and their whole ESEL compiler and interpreter (`docs/esel.md`; `test_cli.sh` checks that the compiler's output is the head of `esel-interpreter.in`), `sys72` examples from the 1972 monograph (`docs/sys72.md`), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |
 
 A corpus `.expect` file:

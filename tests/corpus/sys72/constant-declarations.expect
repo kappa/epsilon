@@ -1,0 +1,6 @@
+source: SYS72 p. 24, §1.6.1.4.2
+args: run --dump x,y,z
+exit: 0
+stdout: x=9
+stdout: y=509
+stdout: z=11

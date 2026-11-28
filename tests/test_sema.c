@@ -161,6 +161,10 @@ TEST(data_words) {                             /* docs/fesm.md, "Data words"; KR
     CHECK(S("замкнутая процедура П; начало на M; T:(7); M: x:=T конец; П", PO) == E_OK);
     CHECK(S("Мa:(50,2500,0,0); Мa:=Мa+1", "М220") == E_OK);                    /* unchanged, KR72 p. 37 */
     CHECK(S("T: x:=1; y:=T", "М220") == M_LABEL_AS_DATA);                      /* unchanged */
+    CHECK(S("R:=↑КТХ; стоп; КТХ: ", "М220") == E_OK);                          /* the address of any label, [SYS72] p. 63 */
+    CHECK(S("T: x:=1; y:=↑T", "БЭСМ6") == E_OK);
+    CHECK(S("T: x:=1; y:=↑T", PO) == M_LABEL_AS_DATA);                         /* on ФЭСМ the program is not in memory */
+    CHECK(S("замкнутая процедура П; начало конец; y:=↑П", "М220") == E_KIND);
     CHECK(S("на К; К: (1,65,0,r); К:=2", PO) == M_LABEL_AS_DATA && t_loc().col == 29);   /* a jump target is a command: the use is the error */
     CHECK(S("на К; К: (7); x:=К", PO) == M_COMMAND && strstr(t_msg(), "jump target"));
     const Sema *s = t_sema("начало на M; T:(055,0450,4405,6057); (7); M: x:=T конец*");

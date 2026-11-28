@@ -247,11 +247,19 @@ static bool fixed_value(Checker *c, const Primary *x, uint64_t *v) {
     return true;
 }
 
+/* Where the program is in memory every label has an address, whatever it stands on. */
+static bool address_of_label(Checker *c, const Primary *x) {
+    if (c->p->commands.kind != CS_OPAQUE || x->kind != PR_REF || x->nidx) return false;
+    const Symbol *s = find(c, x->name);
+    return s && s->kind == SY_LABEL;
+}
+
 static void check_expr(Checker *c, const Expr *e) {
     uint64_t v;
     switch (e->kind) {
     case EX_ADDR:
         if (e->a.kind == PR_STRING) diag_fail(c->d, E_KIND, e->a.loc, "'↑' cannot be applied to a string; the string is already an address");
+        if (address_of_label(c, &e->a)) break;
         check_operand(c, &e->a);
         if (fixed_value(c, &e->a, &v))
             diag_warn(c->d, W_CONSTANT_ADDRESS, e->a.loc, "this is the address of a cell shared by every constant of value %" PRIu64

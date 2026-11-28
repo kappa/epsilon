@@ -1,0 +1,5 @@
+source: SYS72 pp. 27, 30, §§1.6.1.6.2, 1.6.5.2
+args: run --dump s,R
+exit: 0
+stdout: s=2
+stdout: R=3

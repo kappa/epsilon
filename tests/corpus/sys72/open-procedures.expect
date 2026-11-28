@@ -1,0 +1,9 @@
+source: SYS72 pp. 28, 31, §§1.6.1.7.2, 1.6.6.2
+args: run --dump y,x,z,Z,a,b
+exit: 0
+stdout: y=5
+stdout: x=2
+stdout: z=3
+stdout: Z=2
+stdout: a=20
+stdout: b=20

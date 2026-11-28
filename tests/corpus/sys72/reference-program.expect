@@ -1,0 +1,4 @@
+source: SYS72 p. 33, §1.7.2
+args: run --dump A
+exit: 0
+stdout: A=8246337208320

@@ -1,0 +1,7 @@
+source: SYS72 pp. 97–101, §6.1
+args: run --dump a,c,f,k
+exit: 0
+stdout: a=6
+stdout: c=10
+stdout: f=1
+stdout: k=225

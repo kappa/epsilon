@@ -299,7 +299,11 @@ The 1972 manual lacks vectors of words on the M-220 and BESM-6 and subscript
 sums on the M-220 (KR72 p. 13); those translators had not implemented them
 yet, and the authors' own M-220 programs in [PR74] use both.
 
-Using any other label as data is `M_LABEL_AS_DATA` on every machine.
+Reading or assigning any other label is `M_LABEL_AS_DATA` on every machine.
+On these three machines the program is in memory, so `↑` gives the address
+of any label, as the EPSILON-M translator takes the end of its own text with
+`КТХ: ;` and `↑ КТХ` ([SYS72] p. 63). On `ФЭСМ` only a label on a data word
+has an address.
 
 ## A stress test: a `linux` machine
 

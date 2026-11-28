@@ -35,6 +35,7 @@ code), *record* (kept for history; not maintained).
 
 | Document | What it is | Status |
 |---|---|---|
+| [sys72.md](sys72.md) | Programs from the 1972 monograph: the examples of its formal chapters and the statement forms of its M-220 tables as corpus programs, the notation used for them, every change to the printed text | implemented |
 | [esel.md](esel.md) | The ESEL compiler and interpreter from the authors' 1973 paper, running as `tests/corpus/pr74/esel-compiler.eps` and `esel-interpreter.eps`: how to run them, ESEL's operators and coding, every change to the printed listings, defects left as printed | implemented |
 
 ## Inside the translator
