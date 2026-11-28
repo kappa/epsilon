@@ -2,6 +2,7 @@
 
 #include <inttypes.h>
 #include <limits.h>
+#include <string.h>
 
 enum { CLOSED_NESTING_MAX = 256,
        STATEMENTS_MAX = 100000 };       /* a statement is large in memory; see docs/translator.md, "Limits" */       /* same as open-procedure nesting; bounds the recursion of every stage */
@@ -100,9 +101,12 @@ static Primary parse_primary(Parser *p) {
     x.kind = t->kind == T_QUOTED ? PR_CODE : PR_REF;
     x.name = key(p, t);
     if (x.kind == PR_REF && accept(p, T_LBRACK)) {
-        x.idx[x.nidx++] = parse_index(p);
-        if (accept(p, T_COMMA)) x.idx[x.nidx++] = parse_index(p);
+        IndexExpr two[2];
+        two[x.nidx++] = parse_index(p);
+        if (accept(p, T_COMMA)) two[x.nidx++] = parse_index(p);
         expect(p, T_RBRACK, "',' or ']'");
+        x.idx = arena_alloc(p->a, x.nidx * sizeof *x.idx);
+        memcpy(x.idx, two, x.nidx * sizeof *x.idx);
     }
     return x;
 }
