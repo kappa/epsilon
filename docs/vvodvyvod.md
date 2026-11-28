@@ -396,6 +396,9 @@ This prints the file `данные.txt` on standard output.
 - **A file opened `ДЛЯ ПРАВКИ`** is selected with both `КАНАЛ ВВОДА` and
   `КАНАЛ ВЫВОДА`; it has one position for both.
 - **Positions are in bytes**, in the text layer as well.
+- **The length of a file** is its `ПОЗИЦИЯ` right after it is opened
+  `ДЛЯ ДОПИСЫВАНИЯ`. On such a channel `ПЕРЕМОТАТЬ` does not change where
+  output goes: it is always added at the end.
 - **A character left waiting** after a cut line is dropped when the input
   channel is selected, positioned or closed.
 - **Closing.** Output to a file is safely written when the file is closed.

@@ -192,6 +192,7 @@ TEST(channels) {
     CHECK(v[0] == 65 && v[1] == 1103 && v[2] == 256 && v[3] == 3 && v[4] == 0xD1 && v[5] == 0x8F && v[6] == 1);   /* opened to read */
     CHECK(t_run(F("(5, " NAME ", 3, k); (3, 67, k, r); (6, 0, k, c); (5, " NAME ", 1, k); (7, 3, k, s); (4, 0, k, a); (2, 0, k, b);"),
                 "a,b", v) == E_OK && v[0] == 67 && v[1] == 1114112);                          /* appended; then the end */
+    CHECK(t_run(F("(5, " NAME ", 3, k); (10, 0, k, p);"), "p", v) == E_OK && v[0] == 4);    /* appending starts at the end, and says so */
     CHECK(t_run(F("(5, " NAME ", 4, k); (4, 0, k, a); (7, 0, k, s); (3, 90, k, r); (7, 0, k, s); (4, 0, k, b); (7, 4, k, s); (10, 0, k, p);"),
                 "a,b,p", v) == E_OK && v[0] == 65 && v[1] == 90 && v[2] == 4);                /* both ways, not truncated */
     CHECK(t_run(F("(5, " NAME ", 2, k); (6, 0, k, c); (5, " NAME ", 1, k); (4, 0, k, a);"), "a", v) == E_OK && v[0] == 256);   /* truncated */

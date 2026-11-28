@@ -457,7 +457,8 @@ static ErrCode open_channel(Vm *vm, const Instr *in) {
     if (ok && k < CHANNELS) {
         if (mode == MODE_IN) f = fopen(name, "rb");
         else if (mode == MODE_OUT) f = fopen(name, "wb");
-        else if (mode == MODE_APPEND) f = fopen(name, "ab");
+        /* cppcheck-suppress seekOnAppendedFile -- not for the writes: so that the position told at once is the length, which C leaves open */
+        else if (mode == MODE_APPEND && (f = fopen(name, "ab"))) fseek(f, 0, SEEK_END);
         else if (mode == MODE_BOTH) f = fopen(name, "r+b");
     }
     if (!f) return write_opd(vm, &in->dst, 0);

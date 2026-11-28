@@ -1,0 +1,5 @@
+source: docs/vvodvyvod.md
+args: run --dump длина,после
+exit: 0
+stdout: длина=5
+stdout: после=7

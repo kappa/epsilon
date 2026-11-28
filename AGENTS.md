@@ -151,7 +151,7 @@ Done:
   (`ndata` cells), placed after the named storage and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (169 programs), docs.
+- CLI, conformance corpus (170 programs), docs.
 
 Not started:
 

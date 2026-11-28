@@ -144,6 +144,8 @@ open.
 **Positions are counted in bytes** from the start of the file, for the
 character commands as well. Moving discards the end-of-input state, so a
 file can be read again. Channels 0, 1 and 2 cannot be closed or positioned.
+A file opened in mode 3 starts at its end, so its position then is its
+length; whatever it is moved to, everything sent to it is added at the end.
 
 **Transmission.** Channels 1 and 2 transmit at a line break sent as a
 character, as described below for the printer. A file is transmitted when it
