@@ -135,7 +135,8 @@ Done:
   library, `ПЕРЕМОТАТЬ`, `ПОЗИЦИЯ`.
 - The library `Катунь-1` (`docs/katun.md`): `lib/Катунь.eps`, written in
   EPSILON on `ВЫВОД СИМВОЛА` of ВводВывод, which it needs; it uses no
-  machine command. No C code knows its name.
+  machine command; its `КАНАЛ(k)` selects the output channel. No C code
+  knows its name.
 - Data words (`docs/fesm.md`, "Data words"): on ФЭСМ a label that is read,
   assigned or under `↑`, or that stands on numbers only, makes the
   parenthesised statements from it onward a data block, unless it is a jump
@@ -150,7 +151,7 @@ Done:
   (`ndata` cells), placed after the named storage and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (168 programs), docs.
+- CLI, conformance corpus (169 programs), docs.
 
 Not started:
 

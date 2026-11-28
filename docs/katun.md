@@ -40,7 +40,7 @@ is a **reconstruction inspired by it**, not a reproduction.
 | The names `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, `РАЗМЕТКА`, `КАНАЛ` | The meaning of every parameter the manual leaves unstated |
 | `ТЕКСТ` takes a string or stored text | How text is stored; strings as a separate extension, `строки` |
 | `ЧИСЛО` has three parameters: storage form, output format, the number | The values of the first two |
-| `РАЗМЕТКА` has six numeric parameters | `КАНАЛ` having one |
+| `РАЗМЕТКА` has six numeric parameters | `КАНАЛ` having one, a channel number |
 | Output accumulates in a vector `КЛ` and is printed by `СТРОКА` | The size of `КЛ` |
 | Scalars beginning `СВ` connect the standard procedures | A single status scalar `СВ` and its values |
 | The library is written in EPSILON | |
@@ -158,13 +158,19 @@ bottom margin.
 **In version 1 this procedure does nothing and sets `СВ` to 4.** It will be defined
 in a later version of Katun. A program should not rely on its doing nothing.
 
-### `КАНАЛ(k)` — not yet defined
+### `КАНАЛ(k)`
 
-Reserved for choosing the output device.
+Chooses where `СТРОКА` prints: channel `k` of ВводВывод
+(`docs/vvodvyvod.md`, "Files"). 1 is standard output, 2 standard error, and
+a file opened with `ФАЙЛ` has its own number.
 
-**In version 1 this procedure does nothing and sets `СВ` to 4.** It will be defined
-in a later version of Katun, and its parameters may change then: the manual
-does not state them. A program should not rely on its doing nothing.
+Sets `СВ` to 0. It is the same as `КАНАЛ ВЫВОДА(k)`: the choice holds for
+everything printed afterwards, by Katun or through ВводВывод directly, until
+it is changed or the channel is closed. The line being built is not
+affected; it goes wherever the channel points when `СТРОКА` is called.
+
+The manual names `КАНАЛ` among Katun's procedures and does not state its
+parameters; one channel number is ours.
 
 ## Texts
 
@@ -242,7 +248,7 @@ written as UTF-8. Values printed by `--dump` appear after all program output.
 
 ## Not in version 1
 
-- `РАЗМЕТКА` and `КАНАЛ` (reserved, see above).
+- `РАЗМЕТКА` (reserved, see above).
 - The "number of copies" of `СТРОКА`.
 - Sign position and spacing in `ЧИСЛО`; numbers above 2³⁶-1.
 - Any input. Katun prints. Input is ВводВывод (`docs/vvodvyvod.md`).

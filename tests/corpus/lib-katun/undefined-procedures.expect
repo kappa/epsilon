@@ -1,5 +1,4 @@
 source: docs/katun.md
-args: run --dump a,b
+args: run --dump a
 exit: 0
 stdout: a=4
-stdout: b=4

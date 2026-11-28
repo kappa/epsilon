@@ -1,0 +1,6 @@
+source: docs/katun.md
+args: run --dump первый
+exit: 0
+stdout: на печать
+stdout: в файл 42
+stdout: первый=0
