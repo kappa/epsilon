@@ -156,7 +156,9 @@ static size_t transfer(Maker *m, const Token *t, size_t i, bool in) {
         else if (vec->words) snprintf(unit, sizeof unit, "$V [ @и , %zu ]", u + 1);
         else snprintf(unit, sizeof unit, "$V [ @и ]");
         if (widths[u].n) snprintf(width, sizeof width, "$W%zu", u + 1);
-        if (in) add(&x, "%%ьВвЭл ( %s ) ; СВВ ≠ 0 ? да @к ; %s := %%ьэл ; ", width, unit);
+        if (in && u > 0)                                /* the input ended between the syllables of a word: inside an element */
+            add(&x, "%%ьВвЭл ( %s ) ; СВВ ≠ 1 ? да @п%zu ; СВВ := 7 ; @п%zu : СВВ ≠ 0 ? да @к ; %s := %%ьэл ; ", width, u, u, unit);
+        else if (in) add(&x, "%%ьВвЭл ( %s ) ; СВВ ≠ 0 ? да @к ; %s := %%ьэл ; ", width, unit);
         else add(&x, "%%ьВывЭл ( %s , %s ) ; СВВ ≠ 0 ? да @к ; ", unit, width);
     }
     add(&x, "СЧВВ := @и ; на @ц ; @к :");

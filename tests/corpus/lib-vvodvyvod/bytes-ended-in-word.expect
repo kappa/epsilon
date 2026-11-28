@@ -1,0 +1,6 @@
+source: docs/vvodvyvod.md
+args: run --dump итог,сколько,первый
+exit: 0
+stdout: итог=7
+stdout: сколько=1
+stdout: первый=99

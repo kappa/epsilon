@@ -258,9 +258,11 @@ them needs the same declaration as whoever wrote them.
 - **Output never refuses a value.** It stops only when the device fails
   (`СВВ` 3).
 - **Input stops** at the end of input before an element (`СВВ` 1) or inside
-  one (7), at a device failure (3), or when the bytes of an element hold a
-  value wider than the element (5): for a 9-bit element, two bytes above
-  `01 FF`. Those bytes are consumed.
+  one (7); for a vector of words the element is the word, so input that
+  ends between two syllables of one word is 7. It stops also at a device
+  failure (3), or when the bytes of an element hold a value wider than the
+  element (5): for a 9-bit element, two bytes above `01 FF`. Those bytes
+  are consumed.
 - **What was transferred before a stop stays transferred**, and `СЧВВ`
   counts it. Nothing is added to the stream and nothing is expected in it:
   no line breaks, no length.
