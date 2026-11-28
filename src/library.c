@@ -13,7 +13,7 @@
 
 #include "translate.h"
 
-static const char EXT[] = ".eps";
+const char *const library_exts[2] = { ".eps", ".эпс" };
 
 LibPath libpath_build(Arena *a, const char **flag_dirs, size_t nflags, const char *env, const char *dflt) {
     size_t cap = nflags + (dflt != NULL);
@@ -30,43 +30,50 @@ LibPath libpath_build(Arena *a, const char **flag_dirs, size_t nflags, const cha
     return p;
 }
 
+/* The entry of dir named exactly name + ext: its path if it is a regular file, else NULL
+   with *odd set to the path. On no such entry, *hint may be set to a name that differs in case. */
+static const char *find_in(Arena *a, const char *dirname, const char *name, const char *ext, const char **hint, const char **odd) {
+    DIR *dir = opendir(dirname);
+    if (!dir) return NULL;
+    size_t nlen = strlen(name), elen = strlen(ext);
+    char *want = arena_alloc(a, nlen + elen + 1);
+    memcpy(want, name, nlen);
+    memcpy(want + nlen, ext, elen + 1);
+    char *found = NULL;
+    for (const struct dirent *e; (e = readdir(dir)) != NULL;) {
+        size_t len = strlen(e->d_name);
+        if (strcmp(e->d_name, want) == 0) {
+            size_t dlen = strlen(dirname);
+            found = arena_alloc(a, dlen + 1 + len + 1);
+            memcpy(found, dirname, dlen);
+            found[dlen] = '/';
+            memcpy(found + dlen + 1, e->d_name, len + 1);
+            struct stat st;
+            if (stat(found, &st) != 0 || !S_ISREG(st.st_mode)) {
+                if (!*odd) *odd = found;
+                found = NULL;
+            }
+            break;
+        }
+        /* The extension is compared exactly, the base name after case folding. */
+        if (!*hint && len > elen && strcmp(e->d_name + len - elen, ext) == 0 && name_fold_equal(e->d_name, want))
+            *hint = arena_strndup(a, e->d_name, len - elen);
+    }
+    closedir(dir);
+    return found;
+}
+
 const char *library_find(Arena *a, const LibPath *p, const char *name, const char **hint, const char **odd) {
     *hint = NULL;
     *odd = NULL;
-    size_t nlen = strlen(name), elen = sizeof EXT - 1;
-    if (!nlen) return NULL;
-    char *want = arena_alloc(a, nlen + elen + 1);
-    memcpy(want, name, nlen);
-    memcpy(want + nlen, EXT, elen + 1);
-    for (size_t i = 0; i < p->ndirs; i++) {
-        DIR *dir = opendir(p->dirs[i]);
-        if (!dir) continue;
-        char *found = NULL;
-        for (const struct dirent *e; (e = readdir(dir)) != NULL;) {
-            size_t len = strlen(e->d_name);
-            if (strcmp(e->d_name, want) == 0) {
-                size_t dlen = strlen(p->dirs[i]);
-                found = arena_alloc(a, dlen + 1 + len + 1);
-                memcpy(found, p->dirs[i], dlen);
-                found[dlen] = '/';
-                memcpy(found + dlen + 1, e->d_name, len + 1);
-                struct stat st;
-                if (stat(found, &st) != 0 || !S_ISREG(st.st_mode)) {
-                    if (!*odd) *odd = found;
-                    found = NULL;
-                }
-                break;
-            }
-            /* Both end in ".eps", which folds to itself, so this compares the base names. */
-            if (!*hint && len > elen && strcmp(e->d_name + len - elen, EXT) == 0 && name_fold_equal(e->d_name, want))
-                *hint = arena_strndup(a, e->d_name, len - elen);
-        }
-        closedir(dir);
-        if (found) {
+    if (!*name) return NULL;
+    for (size_t i = 0; i < p->ndirs; i++)
+        for (size_t x = 0; x < sizeof library_exts / sizeof *library_exts; x++) {
+            const char *found = find_in(a, p->dirs[i], name, library_exts[x], hint, odd);
+            if (!found) continue;
             *hint = *odd = NULL;
             return found;
         }
-    }
     return NULL;
 }
 

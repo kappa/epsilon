@@ -264,7 +264,7 @@ can be translated on its own.
 
 `нужно Катунь` first looks among the features built into the translator
 (extensions and services). Failing that, it looks for the file `Катунь.eps`
-in the library directories, in this order:
+or `Катунь.эпс` in the library directories, in this order:
 
 1. each `--library-path DIR` on the command line;
 2. each directory in the environment variable `EPSILON_LIB`, separated by
@@ -273,11 +273,13 @@ in the library directories, in this order:
    it to the absolute path of `lib/` in the source tree; `epsilon` with no
    arguments prints it.
 
-The first file found is the one used. Empty entries in `EPSILON_LIB` are
-ignored, and so is a directory that cannot be opened.
+The first file found is the one used. Within one directory `Катунь.eps` is
+tried before `Катунь.эпс`; a directory earlier in the order wins whatever the
+extension. Empty entries in `EPSILON_LIB` are ignored, and so is a directory
+that cannot be opened.
 
 - **The match is exact.** A directory entry matches only if it is, byte for
-  byte, `Катунь.eps`, and only if it is a regular file (a symbolic link to one
+  byte, `Катунь.eps` or `Катунь.эпс`, and only if it is a regular file (a symbolic link to one
   counts). This holds on a file system that ignores case. If nothing matches,
   the error lists the directories searched; if some directory holds a file
   whose name differs only by case, it adds "did you mean" with that name.

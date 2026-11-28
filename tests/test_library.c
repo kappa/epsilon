@@ -24,6 +24,15 @@ TEST(exact_case_and_hint) {
     CHECK_STR(h, "Малая");
     CHECK(find(a, 2, "Малая.eps", &h) == NULL);
 }
+TEST(both_extensions) {                             /* docs/program-header.md, "Needing a file" */
+    const char *ab[] = { "tests/lib/a", "tests/lib/b" }, *ba[] = { "tests/lib/b", "tests/lib/a" }, *h;
+    CHECK_STR(find(ab, 2, "Русская", &h), "tests/lib/a/Русская.эпс");       /* the directory decides before the extension */
+    CHECK_STR(find(ba, 2, "Русская", &h), "tests/lib/b/Русская.eps");
+    CHECK_STR(find(ab, 1, "Двойная", &h), "tests/lib/a/Двойная.eps");       /* in one directory .eps comes first */
+    CHECK(find(ab, 1, "русская", &h) == NULL);
+    CHECK_STR(h, "Русская");
+    CHECK(find(ab, 1, "Русская.эпс", &h) == NULL);
+}
 TEST(empty_name) {
     const char *a[] = { "tests/lib/a" }, *h;
     CHECK(find(a, 1, "", &h) == NULL && h == NULL);
@@ -65,6 +74,7 @@ TEST(read_directory) {
 int main(void) {
     RUN(search_order);
     RUN(exact_case_and_hint);
+    RUN(both_extensions);
     RUN(empty_name);
     RUN(directory_is_not_a_match);
     RUN(path_building);

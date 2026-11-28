@@ -83,7 +83,8 @@ Done:
   Double-quoted strings are tokens, allowed in the header and, with `строки`,
   in the program text.
 - Needed files. A `нужно` name that is not in `feature_table` is the file
-  `NAME.eps`, matched byte for byte, in each `--library-path DIR`, then each
+  `NAME.eps` or `NAME.эпс` (in one directory `.eps` first), matched byte for
+  byte, in each `--library-path DIR`, then each
   directory of `EPSILON_LIB`, then the default directory `EPSILON_LIBDIR`
   (the Makefile sets it to the absolute path of `lib/`). Each file is lexed
   and its header read like a program's, its own needs loaded first, and its
@@ -180,7 +181,7 @@ Tests:
 | `tests/test.h`, `tests/harness.c` | Minimal harness: `TEST`, `RUN`, `CHECK`, `CHECK_U64`, `CHECK_STR` |
 | `tests/helpers.[ch]` | `t_err`, `t_err_strict`, `t_sel`, `t_libs` (library directories for every later `t_sel`; default none), `t_kinds`, `t_expanded`, `t_parse`, `t_run`, `t_run_with`, `t_run_out` (captures printer output), `t_run_io` (also gives the program its standard input), `t_loc` (includes `file`), `t_msg` |
 | `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
-| `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, exact case, directories named `.eps`) |
+| `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, both extensions, exact case, directories named `.eps`) |
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
 | `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `lib-vvodvyvod` the ВводВывод programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names) and their whole ESEL compiler and interpreter (`docs/esel.md`; `test_cli.sh` checks that the compiler's output is the head of `esel-interpreter.in`), `sys72` examples from the 1972 monograph (`docs/sys72.md`), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |

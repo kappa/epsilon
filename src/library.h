@@ -11,9 +11,12 @@ typedef struct { const char **dirs; size_t ndirs; } LibPath;     /* in search or
 /* Appends, in this order: each flag dir, each non-empty entry of env (colon-separated, may be NULL), then dflt
    (may be NULL). */
 LibPath libpath_build(Arena *, const char **flag_dirs, size_t nflags, const char *env, const char *dflt);
-/* The path of the first directory entry named exactly NAME.eps that is a regular file, or NULL.
-   On NULL, *hint is the base name (without .eps) of an entry that equals NAME after case folding,
-   or NULL; *odd is the path of the first entry named exactly NAME.eps that is not a regular file,
+/* A library file is NAME.eps or NAME.эпс; in one directory .eps is tried first. */
+extern const char *const library_exts[2];
+
+/* The path of the first directory entry named exactly NAME.eps or NAME.эпс that is a regular file, or NULL.
+   On NULL, *hint is the base name (without its extension) of an entry that equals NAME after case folding,
+   or NULL; *odd is the path of the first entry named exactly so that is not a regular file,
    or NULL. */
 const char *library_find(Arena *, const LibPath *, const char *name, const char **hint, const char **odd);
 /* The file's bytes, NUL-terminated, with *n set; or NULL with *why set to a short reason that carries

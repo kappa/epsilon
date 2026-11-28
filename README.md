@@ -104,7 +104,7 @@ epsilon tokens [--expanded] [options] FILE    one token per line: LINE:COL KIND 
 epsilon --print-config [options] [FILE]    print the configuration, with FILE's header if given
 
 --machine ID        default ФЭСМ; also М220, БЭСМ6, Минск22
---need ID           as if the header said нужно ID: строки, or a file ID.eps
+--need ID           as if the header said нужно ID: строки, or a file ID.eps or ID.эпс
 --library-path DIR  look for needed files in DIR, before $EPSILON_LIB and the default directory; may be repeated; not empty
 --strict-1972       reject ASCII aliases and any header
 --backend NAME      default: the machine's; vm for ФЭСМ
@@ -240,7 +240,7 @@ The one library that comes with the translator is Катунь,
 
 ### Writing a library
 
-There is no library kind of file. Any `.eps` file can be needed, and can
+There is no library kind of file. Any `.eps` or `.эпс` file can be needed, and can
 still be checked on its own. The names it offers are ordinary names; names
 beginning with `ь` are private to the file, so they never meet the names of
 the program or of another library. A name used in two files is one name, and

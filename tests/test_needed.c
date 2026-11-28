@@ -137,6 +137,10 @@ TEST(each_file_has_its_own_spelling) {
     CHECK(t_err("нужно Смесь; начало x := 1 конец*", "ФЭСМ", STAGE_SEMA) == E_OK);
     CHECK(t_warn() == W_MIXED_KEYWORDS && t_warn_loc().file != 0 && t_warn_loc().line == 2 && t_warn_loc().col == 19);
 }
+TEST(cyrillic_extension) {
+    CHECK(t_run("нужно Кир-2; начало ДайКир; стоп конец*", "кир", v) == E_OK && v[0] == 7);
+    CHECK(t_err("нужно Чужая; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_LIBRARY);   /* its entry names another file */
+}
 TEST(data_words_in_a_needed_file) {
     CHECK(t_run("нужно Табл; начало ьтабл := 1; x := Табл; ДайЛичное; y := ьтабл; стоп конец*", "x,личное,y", v) == E_OK);
     CHECK(v[0] == 5 && v[1] == 6 && v[2] == 1);                      /* the library's ьтабл is its own data word */
@@ -149,6 +153,7 @@ int main(void) {
     RUN(failures);
     RUN(spaced_names_in_a_needed_file);
     RUN(each_file_has_its_own_spelling);
+    RUN(cyrillic_extension);
     RUN(data_words_in_a_needed_file);
     RUN(data_labels_between_files);
     RUN(stop_in_a_needed_file);

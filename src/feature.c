@@ -86,8 +86,8 @@ _Noreturn static void no_file(Loader *L, const Id *id, const char *by, const cha
     if (odd)
         diag_fail(L->d, code, id->loc, "%s%s%sunknown feature '%s': not built in, and '%s' is not a regular file%s%s%s",
                   q, who, needs, id->name, diag_path(L->a, odd), hint1, hint, hint2);
-    diag_fail(L->d, code, id->loc, "%s%s%sunknown feature '%s': not built in, and no file '%s.eps' %s%s%s%s%s",
-              q, who, needs, id->name, id->name, L->libs->ndirs ? "in " : "with no library directory to search", dirs,
+    diag_fail(L->d, code, id->loc, "%s%s%sunknown feature '%s': not built in, and no file '%s.eps' or '%s.эпс' %s%s%s%s%s",
+              q, who, needs, id->name, id->name, id->name, L->libs->ndirs ? "in " : "with no library directory to search", dirs,
               hint1, hint, hint2);
 }
 
@@ -167,7 +167,7 @@ static const Feature *need(Loader *L, const Id *id, const char *by) {
             const Needed *n = &L->needed.data[i];
             if (n->has_version && strcmp(n->name, id->name) != 0)   /* its библиотека entry names n->name */
                 diag_fail(L->d, E_LIBRARY, id->loc, "'%s' is the file '%s', whose entry 'библиотека' names '%s'; "
-                          "it belongs in '%s.eps'", diag_path(L->a, path), diag_path(L->a, n->path), n->name, n->name);
+                          "it belongs in '%s.eps' or '%s.эпс'", diag_path(L->a, path), diag_path(L->a, n->path), n->name, n->name, n->name);
             check_version(L->a, L->d, id, n);
             return NULL;
         }
@@ -250,16 +250,19 @@ Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
 }
 
 void library_entry_check(Arena *a, Diag *d, const Header *h, const char *path) {
-    static const char ext[] = ".eps";
     const char *slash = strrchr(path, '/'), *base = slash ? slash + 1 : path;
-    size_t n = strlen(base), next = sizeof ext - 1;
-    bool eps = n > next && strcmp(base + n - next, ext) == 0;
+    size_t n = strlen(base), next = 0;
+    bool eps = false;
+    for (size_t x = 0; !eps && x < sizeof library_exts / sizeof *library_exts; x++) {
+        next = strlen(library_exts[x]);
+        eps = n > next && strcmp(base + n - next, library_exts[x]) == 0;
+    }
     for (size_t i = 0; i < h->nentries; i++) {
         if (h->entries[i].word != HE_LIBRARY) continue;
         const Id *id = &h->entries[i].items[0].id;
         if (!eps || strlen(id->name) != n - next || memcmp(id->name, base, n - next) != 0)
-            diag_fail(d, E_LIBRARY, id->loc, "entry 'библиотека' names '%s', but the file is '%s'; it belongs in '%s.eps'",
-                      id->name, diag_path(a, base), id->name);
+            diag_fail(d, E_LIBRARY, id->loc, "entry 'библиотека' names '%s', but the file is '%s'; it belongs in '%s.eps' or '%s.эпс'",
+                      id->name, diag_path(a, base), id->name, id->name);
     }
 }
 
