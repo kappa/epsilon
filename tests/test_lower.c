@@ -20,6 +20,7 @@ static IrProgram *LS(const char *body) {
     static Arena *a; if (!a) a = arena_new();
     static Diag d; static Translation t; char *src = arena_alloc(a, strlen(body) + 64);
     sprintf(src, "нужно строки; начало %s конец*", body);
+    d = (Diag){0}; diag_add_file(&d, a, "test.eps");            /* the file of строки is found beside it */
     return translate(a, &d, t_sel("ФЭСМ"), src, strlen(src), false, STAGE_LOWER, &t) ? t.ir : NULL;
 }
 TEST(example_7_12) {

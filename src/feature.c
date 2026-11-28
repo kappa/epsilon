@@ -219,14 +219,16 @@ static const Feature **resolve_needs(Loader *L, const Header *h, const Selection
     }
     for (size_t i = 0; i < ncli; i++) {
         const Id *id = &s->needs[i];
-        const Feature *f = need(L, id, by);
         size_t k = 0;
+        const char *near;
+        find_feature(L->d, id, L->table, L->ntable, &near);          /* a version no row has, before a conflict or a file */
         while (k < n && strcmp(m[k].id.name, id->name) != 0) k++;
-        if (k == n) { m[n++] = (Mention){ f, *id }; continue; }
-        if (!id->has_version) continue;
-        if (m[k].id.has_version && m[k].id.version != id->version)
+        if (k < n && id->has_version && m[k].id.has_version && m[k].id.version != id->version)
             diag_fail(L->d, E_FEATURE_CONFLICT, m[k].id.loc, "feature '%s' is needed at version %u and at version %u",
                       id->name, m[k].id.version, id->version);
+        const Feature *f = need(L, id, by);
+        if (k == n) { m[n++] = (Mention){ f, *id }; continue; }
+        if (!id->has_version) continue;
         m[k].f = f; m[k].id.version = id->version; m[k].id.has_version = true;
     }
 

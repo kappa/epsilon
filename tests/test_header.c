@@ -101,7 +101,8 @@ static ErrCode rs(const char *src, const char *machine, const char *need) {
     if (hp(src, false) != E_OK) return D.code;
     Id m = { 0 }, n = { 0 };
     if ((machine && !id_parse(A, machine, &m)) || (need && !id_parse(A, need, &n))) return E_HEADER_SYNTAX;
-    Selection s = { m, machine != NULL, need ? &n : NULL, need != NULL, { NULL, 0 } };
+    static const char *dirs[] = { "tests/lib/f" };                   /* the files of the features in T */
+    Selection s = { m, machine != NULL, need ? &n : NULL, need != NULL, { dirs, 1 } };
     if (setjmp(D.jb)) return D.code;
     C = config_resolve(A, &D, &H, &s, T, sizeof T / sizeof T[0]);
     return D.code;

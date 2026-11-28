@@ -9,12 +9,13 @@
 static TokenVec splice(Arena *a, TokenVec prog, const Config *c) {
     if (!c->nneeded || prog.data[0].kind != T_BEGIN) return prog;   /* an empty file has no начало */
     size_t len = prog.len;
-    for (size_t i = 0; i < c->nneeded; i++) len += c->needed[i].nbody + 1;
+    for (size_t i = 0; i < c->nneeded; i++) len += c->needed[i].nbody + 1;   /* an empty body adds nothing */
     TokenVec v = { arena_alloc(a, len * sizeof *v.data), 0, len };
     v.data[v.len++] = prog.data[0];
     for (size_t i = 0; i < c->nneeded; i++) {
         const Needed *n = &c->needed[i];
-        if (n->nbody) memcpy(v.data + v.len, n->body, n->nbody * sizeof *n->body);
+        if (!n->nbody) continue;
+        memcpy(v.data + v.len, n->body, n->nbody * sizeof *n->body);
         v.len += n->nbody;
         v.data[v.len++] = (Token){ T_SEMI, ";", 1, n->end };
     }
