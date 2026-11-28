@@ -145,7 +145,7 @@ TEST(conflicts) {
 TEST(through_translate) {
     uint64_t v[2];
     CHECK(t_run("описание \"а\"; начало язык:=1; нужно:=2; стоп конец*", "язык,нужно", v) == E_OK && v[0] == 1 && v[1] == 2);
-    CHECK(t_err("машина М220; начало список Ф[0×7]; замкнутая процедура П(Ф); начало конец; стоп конец*", "М220", STAGE_SEMA) == M_FORMAL);
+    CHECK(t_err("машина М220; начало Выборка1:=1; слово Выборка2[3]; стоп конец*", "М220", STAGE_SEMA) == E_USE_BEFORE_DECL);   /* five significant characters */
     CHECK(t_err("машина М220; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_CONFLICT);
     CHECK(t_err("стоп конец*", "ФЭСМ", STAGE_PARSE) == E_SYNTAX);                    /* no начало: not a header error */
     CHECK(t_err("описание \"x\"; начало x:=\"а\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_CHAR && t_loc().col == 25);
@@ -167,8 +167,8 @@ TEST(no_begin_no_header) {
     CHECK(t_err("", NULL, STAGE_HEADER) == E_OK);
 }
 TEST(machine_from_header_only) {
-    CHECK(t_err("машина М220; начало список Ф[0×7]; замкнутая процедура П(Ф); начало конец; стоп конец*", NULL, STAGE_SEMA) == M_FORMAL);
-    CHECK(t_err("начало список Ф[0×7]; замкнутая процедура П(Ф); начало конец; стоп конец*", NULL, STAGE_SEMA) == E_OK);
+    CHECK(t_err("машина М220; начало Выборка1:=1; слово Выборка2[3]; стоп конец*", NULL, STAGE_SEMA) == E_USE_BEFORE_DECL);
+    CHECK(t_err("начало Выборка1:=1; слово Выборка2[3]; стоп конец*", NULL, STAGE_SEMA) == E_OK);
 }
 TEST(error_location_counts_header_lines) {
     CHECK(t_err("описание \"а\";\nначало\n  $ конец*", "ФЭСМ", STAGE_LEX) == E_BAD_CHAR && t_loc().line == 3);

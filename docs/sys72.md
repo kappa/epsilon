@@ -1,7 +1,6 @@
 # Programs from the 1972 monograph
 
-**Status: the small examples and the EPSILON-B syntax checker are corpus
-programs; the EPSILON-M translator is not imported yet.**
+**Status: everything is in the corpus.**
 
 The monograph [SYS72] (*ЭПСИЛОН — система автоматизации программирования
 задач символьной обработки*, Новосибирск, 1972) holds, beside the formal
@@ -13,7 +12,7 @@ what of it is in `tests/corpus/sys72/` and what was changed on the way.
 | Examples in the formal chapters | 21–33, 47–51 | 19 programs, run on `ФЭСМ` or checked on `М220` / `БЭСМ6` |
 | The image of every statement form on the M-220 | 96–103 | `statement-forms`: each form once, run on `ФЭСМ` |
 | The syntax checker of EPSILON-B | 89–95 | `besm6-syntax-checker`, proofread against the page images, checked on `БЭСМ6` |
-| The main block of the EPSILON-M translator | 61–88 | Not yet |
+| The main block of the EPSILON-M translator | 61–88 | `m220-translator-main-block`, 1,047 lines read from the page images |
 
 ## How the printed text is written here
 
@@ -87,3 +86,91 @@ the page they are in italics, as names are, and the keywords are in bold.
 Left as printed: `t<8? да выход СК` at the head of mode 1 (p. 92), which
 looks too narrow for "the name continues" but may rest on the unprinted
 table.
+
+## The main block of the EPSILON-M translator
+
+`m220-translator-main-block.eps` is the listing of pp. 61–88: the block that
+turns a checked program into M-220 commands, 30 closed procedures and a main
+part. The book says of it (p. 61) that the authors wrote the algorithm in
+EPSILON first and then, having no translator, converted it to machine code
+by hand; that it shows an early stage; and that about 200 commands of its
+constant tables are replaced by a line of dots.
+
+It is full of M-220 commands, several of which it builds or changes while
+running (`МБ L1:=МБ1+чт;` writes the command under `МБ L1`), so it can only
+be checked.
+
+**Where it stands.** After the changes below the whole text is accepted on
+`М220`, the five significant characters of names included. Getting there
+removed the last special rule of that machine: the manual requires a formal
+to be a name not used before, and this text gives the formal `s1` to two
+procedures, `П2 (s1)` on p. 70 and `В текст (s1, s2)` on p. 71.
+
+**Ours.** `начало` before the first line; `L: стоп` and `конец*` after the
+last. `L` is where the block hands over to the final block; the listing
+jumps to it and does not contain it. The line of dots on p. 88 is left out.
+
+**Renamed.** The scalar `код` is `пркод`. The labels `начало`, `конец` and
+`на` are `НАЧАЛО`, `КОНЕЦ` and `НА`. (`на1` and `на2` are ordinary names.)
+The label `id` inside the procedure `id` is `id0`.
+
+**Misprints fixed.**
+
+| Page | Printed | Here |
+|---|---|---|
+| 62 | A `код` declaration ended by `,` (six times), by `:` (twice) or by nothing (twice) | `;` |
+| 64 | `константа Г15='70020'` a second time (first on p. 63) | Left out |
+| 64 | `выб≤l ОМА? да В2` | `l выб≤l ОМА` |
+| 64–70 | `Замкнутая` (six times) | `замкнутая` |
+| 66 | `счзап≠4? да Res 3` with no `;` | `;` |
+| 67 | `I1 [ФР]:=ид? на Фα10` | `I1 [ФР]:=ид; на Фα10` |
+| 67, 84 | `'закркав'` | `'закаркав'`, as declared |
+| 68, 71 | `k` (Latin) in `Met [i]:=k+1` and `R9:=k+1` | `к`, the command counter (note on p. 66) |
+| 68 | `ФР:=ид:=0` | `ФР:=0; ид:=0` |
+| 69, 75 | `t1='цифра'? да …` | `t1 ∈ 'цифра'`: the code is a range |
+| 69, 82 | `кав`, `цифра`, `нуль`, `метка`, `←` used as codes with no quotes | Quoted |
+| 70 | `RR2;` | `RR2:` |
+| 70 | The free text of `П5` contains the word `начало` | `Начало`: free text ends at `начало` |
+| 71 | `Память [s1]` | `ПАМЯТЬ`, as declared |
+| 71 | `s2:=0? да ВВ` | `s2=0?` |
+| 72 | `SL:≠I2 [R8]` | `SL:=I2 [R8]` |
+| 72 | `R3: конец;` in `СОС`, while `R3` is a scalar on pp. 86–87 | The unused label left out |
+| 73, 86 | `SL3`, `SL1` | `SL[3]`, `SL[1]` |
+| 75, 85 | A statement ended by `,` | `;` |
+| 76 | `на Arq18` | `Arg18` |
+| 76 | `да Arg14` has no target, and the statement after `на Arg18;` has no label | That statement is labelled `Arg14` |
+| 76 | `команда; да Arg18` | `на Arg18` |
+| 77, 85 | `Arg18;`, `ПРОЦ1;`, `окончание;` | A label, `:` |
+| 79 | `lConst:=Const+1` | `l Const:=l Const+1` |
+| 79 | `γ:=0; ? да нач2` | `γ=0? да нач2` |
+| 79–82 | A missing `;` (seven times) | `;` |
+| 80 | `да на3`; no such label, and `на2` is never used | `да на2` |
+| 81 | `t2=t1;`, `t2:='&'? да Р2`, `R1=ком 2;` (p. 82), `R1 : s;` (p. 83) | `:=` and `=` as the sense requires |
+| 81 | A second `УМН :` on `ком 1:='14'`, while `да УМН1` has no target | `УМН1:` |
+| 82 | `ком 1:='0,4'` | `'04'`, the declared code |
+| 87 | `(4, Г12; R5; R1)` | Commas |
+| 87 | `12[R2]:=SL` | `I2[R2]` |
+| 88 | `(700, 0200,. 0, 0)` | No dot |
+
+**Left as printed, though doubtful.**
+
+- `t` where the symbol just fetched is `t1`: in `СОС`, `АДРЕС`, `Arg 1`,
+  at `нач6`, and all through the recognition of declarations (pp. 84–85).
+- `П1 (5, Ск1)` in `ВЫБ`, where the free text of `П1` gives the other
+  standard name for it.
+- `ВЫБ(Ск)` in `Arg 2`, `ФР1:=ФР←1` in `кодировка`, `st:=st1+1` in
+  `Экономия`, `ts[z]`, `i≤5? да АД4`, two identical tests in `Фα`.
+- `константа ПОРQ=1000 0000 0000 0000` with no quotes, hence binary; the
+  M-220 image table has the octal `'100 0000 0000 0000'` for the same use.
+
+**What the listing shows about the language.**
+
+- A label of a table word is used as a variable with an initial value:
+  `R13: (0, 0, 0, 1);` is assigned, read, and used as a subscript
+  (`ТХ[R13]`). A label that is data may be a subscript here for that reason.
+- The value of a pattern code is used in arithmetic: `s:='Const'+i`.
+- The address of a label on an empty statement marks the end of the program
+  text: `КТХ: ;` and `R1:=↑ КТХ`.
+- Constants are kept one cell per distinct value (procedure `КОНСТ`).
+- Keywords and names share spellings freely; on the page the keywords are
+  bold.

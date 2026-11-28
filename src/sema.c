@@ -186,18 +186,17 @@ static Symbol *value_name(Checker *c, const char *key, SrcLoc loc, bool dest) {
     return s;
 }
 
-/* LS: a subscript atom is a scalar, a constant or an unsubscripted word; a vector
-   length may also be a label allowed as data. */
-static bool atom_kind_ok(const Symbol *s, bool subscript) {
-    if (s->kind == SY_SCALAR || s->kind == SY_CONST || s->kind == SY_WORD) return true;
-    return !subscript && s->kind == SY_LABEL;
+/* LS §6.5 has a constant or a scalar. The authors also write a whole word (PR74) and
+   the label of a table word ([SYS72] p. 70); value_name has checked that the label is data. */
+static bool atom_kind_ok(const Symbol *s) {
+    return s->kind == SY_SCALAR || s->kind == SY_CONST || s->kind == SY_WORD || s->kind == SY_LABEL;
 }
 
 /* A subscript or vector-length atom. Returns true with *v set if its value is static. */
 static bool check_atom(Checker *c, const Atom *x, bool subscript, uint64_t *v) {
     if (x->is_num) { *v = x->num; return true; }
     Symbol *s = value_name(c, x->name, x->loc, false);
-    if (!atom_kind_ok(s, subscript))
+    if (!atom_kind_ok(s))
         diag_fail(c->d, E_KIND, x->loc, "%s '%s' cannot be a %s", kind_word(s->kind), x->name,
                   subscript ? "subscript" : "vector length");
     *v = s->value;
@@ -311,12 +310,9 @@ static void check_formals(Checker *c, const Stmt *s) {
                 diag_fail(c->d, E_DUP_NAME, f->loc, "formal '%s' is repeated", f->name);
         Symbol *old = find(c, f->name);
         if (!old) { new_scalar(c, f->name, f->loc, false); continue; }
-        if (!c->p->formal_any_kind || !has_storage(old->kind)) clash(c, f->name, f->loc, SY_SCALAR, old);
-        if (!c->p->formal_any_kind)
-            diag_fail(c->d, M_FORMAL, f->loc, "formal '%s' must be a new name on this machine; it is a %s",
-                      f->name, kind_word(old->kind));
-        else if (!has_storage(old->kind))
-            diag_fail(c->d, E_KIND, f->loc, "%s '%s' cannot be a formal", kind_word(old->kind), f->name);
+        if (has_storage(old->kind)) continue;
+        clash(c, f->name, f->loc, SY_SCALAR, old);
+        diag_fail(c->d, E_KIND, f->loc, "%s '%s' cannot be a formal", kind_word(old->kind), f->name);
     }
 }
 

@@ -287,17 +287,21 @@ The historical machines do not enforce their source alphabets: every machine
 reads source as `docs/source-text.md` describes. For example `Минск22` accepts
 Cyrillic names although LS §2.1 lists uppercase Latin letters only for it.
 
-| Machine | Word / arithmetic bits | Significant name length | Closed-procedure formals | Raw machine commands |
-|---|---|---|---|---|
-| `М220-1` | 45 / 36 | first 5 code points | must be new names, `M_FORMAL` | accepted; their labels may be used as data |
-| `БЭСМ6-1` | 48 / 40 | first 6 code points | any kind | accepted; their labels may be used as data |
-| `Минск22-1` | 36 / 36 | first 6 code points | any kind | accepted; their labels may be used as data |
+| Machine | Word / arithmetic bits | Significant name length | Raw machine commands |
+|---|---|---|---|
+| `М220-1` | 45 / 36 | first 5 code points | accepted; their labels may be used as data |
+| `БЭСМ6-1` | 48 / 40 | first 6 code points | accepted; their labels may be used as data |
+| `Минск22-1` | 36 / 36 | first 6 code points | accepted; their labels may be used as data |
 
 These rules describe each machine's EPSILON translator of the time, not its
 hardware. Vectors of words and subscript sums are allowed on every machine.
 The 1972 manual lacks vectors of words on the M-220 and BESM-6 and subscript
 sums on the M-220 (KR72 p. 13); those translators had not implemented them
-yet, and the authors' own M-220 programs in [PR74] use both.
+yet, and the authors' own M-220 programs in [PR74] use both. The manual
+also requires a formal on the M-220 to be a scalar not used before (KR72
+pp. 26, 30); the M-220 translator's own text gives two procedures the formal
+`s1` ([SYS72] pp. 70–71), so that rule is not applied either. The machines
+now differ in word size, arithmetic range and name length only.
 
 Reading or assigning any other label is `M_LABEL_AS_DATA` on every machine.
 On these three machines the program is in memory, so `↑` gives the address

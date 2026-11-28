@@ -72,6 +72,10 @@ TEST(strings_then_heap) {
     CHECK(t_run_with(RS("t:=\"абв\"; стоп"), o, "", v) == R_OUT_OF_MEMORY);
 }
 
+TEST(data_label_as_subscript) {                                 /* [SYS72] p. 70: ТХ[R13] */
+    CHECK(t_run("начало на M; T:(2); M: список A[4×9]; A[2]:=5; A[3]:=6; x:=A[T]; y:=A[T+1]; стоп конец*", "x,y", v) == E_OK
+          && v[0] == 5 && v[1] == 6);
+}
 TEST(data_words) {                                              /* docs/fesm.md, "Data words" */
     CHECK(t_run(P("на M; T:(055,0450,4405,6057); (7); M: x:=T; a:=↑T; стоп"), "x,a", v) == E_OK
           && v[0] == (055ULL << 36 | 0450ULL << 24 | 04405ULL << 12 | 06057ULL));
@@ -103,6 +107,7 @@ int main(void) {
     RUN(redeclaration_allocates_fresh);
     RUN(fictitious_header_aliases);
     RUN(word_vectors);
+    RUN(data_label_as_subscript);
     RUN(data_words);
     RUN(storage_failures);
     RUN(definedness_per_bit);

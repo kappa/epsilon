@@ -1,4 +1,4 @@
 source: docs/program-header.md
 args: check
 exit: 1
-stderr: M_FORMAL
+stderr: E_USE_BEFORE_DECL

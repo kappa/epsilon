@@ -47,7 +47,8 @@ TEST(procedures) {
 }
 TEST(machine_m220) {
     CHECK(S("список A[4×9]; x:=A[K+1]", "М220") == E_OK);                                  /* PR74 */
-    CHECK(S("список Ф[0×7]; замкнутая процедура П(Ф); начало конец", "М220") == M_FORMAL);   /* KR72 p. 30 */
+    CHECK(S("список Ф[0×7]; замкнутая процедура П(Ф); начало конец", "М220") == E_OK);       /* KR72 p. 30 forbids it; [SYS72] p. 71 does it */
+    CHECK(S("замкнутая процедура П(s); начало конец; замкнутая процедура Р(s); начало конец", "М220") == E_OK);
     CHECK(S("список слов L[4×3:6]", "М220") == E_OK);                                      /* PR74 */
     CHECK(S("список слов L[4×3:6]", "БЭСМ6") == E_OK);
     CHECK(S("список слов L[4×3:6]", "Минск22") == E_OK);
@@ -59,7 +60,8 @@ TEST(machine_commands) {
     CHECK(S("Ма:(50,2500,0,0); Ма:=Ма+a", "М220") == E_OK);                                   /* KR72 p. 37 */
     CHECK(S("(50,2500,0,0)", PO) == M_COMMAND);
     CHECK(S("Ма:(50,2500,0,0)", PO) == E_OK);                                                 /* numbers under a label: a data word */
-    CHECK(S("Ма:(50,2500,0,0); список A[4×9]; x:=A[Ма]", "М220") == E_KIND);
+    CHECK(S("Ма:(50,2500,0,0); список A[4×9]; x:=A[Ма]", "М220") == E_OK);                   /* ТХ[R13], [SYS72] p. 70 */
+    CHECK(S("Ма: x:=1; список A[4×9]; x:=A[Ма]", "М220") == M_LABEL_AS_DATA);
 }
 TEST(machine_command_checks) {
     CHECK(S("x:=65; (1, x, 0, r); y:=r", PO) == E_OK);
@@ -157,7 +159,7 @@ TEST(data_words) {                             /* docs/fesm.md, "Data words"; KR
     CHECK(S("на M; T:(7); M: x:=1; (1,T,0,r)", PO) == E_OK);                   /* read as a command's input */
     CHECK(S("на M; T:(7); (1,65,0,r); M: x:=T", PO) == E_SYNTAX);              /* a command directly after a block is in it */
     CHECK(S("на M; T:(7); M: список A[T×9]", PO) == E_OK);                     /* read as a vector length */
-    CHECK(S("на M; T:(7); M: список A[4×9]; x:=A[T]", PO) == E_KIND);          /* a label is not a subscript, as on М220 */
+    CHECK(S("на M; T:(7); M: список A[4×9]; x:=A[T]", PO) == E_OK);            /* a data label as a subscript */
     CHECK(S("замкнутая процедура П; начало на M; T:(7); M: x:=T конец; П", PO) == E_OK);
     CHECK(S("Мa:(50,2500,0,0); Мa:=Мa+1", "М220") == E_OK);                    /* unchanged, KR72 p. 37 */
     CHECK(S("T: x:=1; y:=T", "М220") == M_LABEL_AS_DATA);                      /* unchanged */

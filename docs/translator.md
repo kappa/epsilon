@@ -37,8 +37,8 @@ it (`docs/upstream.md` lists the departures).
 | Names beginning `ь` or `Ь` | Private to the file they are written in (`docs/program-header.md`, "Private names"), in the main file too. Under `--strict-1972` a value, program or code name beginning so is rejected at its declaration or first use (LS §3.5) | `E_RESERVED_NAME` |
 | A name used in two files | One name. Declaring it again, of any kind, or using another file's procedure or label as a value, is a clash, reported in the file loaded later and citing the other (`docs/program-header.md`, "Names shared between files") | `E_DUP_NAME` |
 | Open procedure declared inside another | An ordinary declaration, as in LS §7.9. One choice is ours: a formal of the outer procedure may not be mentioned inside it, where [SYS72] §1.7.3.1 would leave it a plain name | `E_OPEN_FORMAL_IN_INNER` |
-| Formals of a closed procedure | A scalar, a word or a vector head. A label cannot be one, though LS §7.8 allows it; on `М220` a formal must also be a new name (`docs/machines.md`) | `E_KIND`, `M_FORMAL` |
-| Subscripts and vector lengths | A number, a constant, a scalar, or also a whole word or a data label; LS §6.5 has only the first three, and the authors' 1973 programs subscript by whole words | |
+| Formals of a closed procedure | A scalar, a word or a vector head. A label cannot be one, though LS §7.8 allows it | `E_KIND` |
+| Subscripts and vector lengths | A number, a constant, a scalar, or also a whole word or a label that is data. LS §6.5 has only the first three; the authors' 1973 programs subscript by whole words, and their M-220 translator by labels of table words (`ТХ[R13]`, [SYS72] p. 70) | |
 | Limits | Source ≤ 16 MiB (each needed file too); open-procedure nesting ≤ 256; open- and closed-procedure declaration nesting ≤ 256 each (`E_NESTING`); expanded program ≤ 4 000 000 tokens; files needing files ≤ 256 deep | `E_SOURCE_TOO_BIG` (`E_LIBRARY` for a needed file), `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE`, `E_FEATURE_DEPENDENCY` |
 
 - `E_OPEN_SIZE` also caps the total number of tokens copied during

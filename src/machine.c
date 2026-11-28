@@ -12,11 +12,11 @@ static const Command fesm_commands[] = {
 
 /* LS §2.1. */
 const Machine machine_table[] = {
-    /* name      id           ver word arith sig  formal_any commands */
-    { "ФЭСМ",    "ФЭСМ-3",    3,  45,  36,   0,   true,      { CS_DEFINED, fesm_commands, sizeof fesm_commands / sizeof fesm_commands[0] } },
-    { "М220",    "М220-1",    1,  45,  36,   5,   false,     { CS_OPAQUE, NULL, 0 } },
-    { "БЭСМ6",   "БЭСМ6-1",   1,  48,  40,   6,   true,      { CS_OPAQUE, NULL, 0 } },
-    { "Минск22", "Минск22-1", 1,  36,  36,   6,   true,      { CS_OPAQUE, NULL, 0 } },
+    /* name      id           ver word arith sig  commands */
+    { "ФЭСМ",    "ФЭСМ-3",    3,  45,  36,   0,   { CS_DEFINED, fesm_commands, sizeof fesm_commands / sizeof fesm_commands[0] } },
+    { "М220",    "М220-1",    1,  45,  36,   5,   { CS_OPAQUE, NULL, 0 } },
+    { "БЭСМ6",   "БЭСМ6-1",   1,  48,  40,   6,   { CS_OPAQUE, NULL, 0 } },
+    { "Минск22", "Минск22-1", 1,  36,  36,   6,   { CS_OPAQUE, NULL, 0 } },
 };
 const size_t machine_count = sizeof machine_table / sizeof machine_table[0];
 

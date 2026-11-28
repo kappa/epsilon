@@ -14,7 +14,6 @@ typedef struct { CommandSetKind kind; const Command *cmds; size_t ncmds; } Comma
 typedef struct {
     const char *name, *id;                       /* "ФЭСМ", "ФЭСМ-3" */
     unsigned version, word_bits, arith_bits, sig_chars;   /* sig_chars 0 = whole name */
-    bool formal_any_kind;
     CommandSet commands;
 } Machine;
 

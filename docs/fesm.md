@@ -196,7 +196,7 @@ nothing (`docs/source-text.md`), so `(210 026 222 141 120)` is one word.
 - The cells are defined before the first instruction and are ordinary
   writable memory. Writing one changes it for the rest of the run.
 - A label `L` reads its whole cell, `L := v` writes it, `↑L` is its cell
-  number. A label takes no subscript and cannot itself be a subscript.
+  number. A label takes no subscript; it can be one, like a scalar.
 - A vector whose head is assigned `↑L` reads the block through its own
   element width, like any other memory.
 - Reaching a data block during execution is `R_DATA_EXECUTED`. A program

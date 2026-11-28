@@ -108,7 +108,7 @@ TEST(single_file_errors_unchanged) {
 TEST(clashes_with_formals) {
     CHECK(t_err("нужно Форм;\nначало\nФ: x:=1;\nстоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
     CHECK(t_loc().file == 0 && t_loc().line == 3 && strstr(t_msg(), "Форм.eps"));          /* was E_KIND in Форм.eps */
-    CHECK(t_err("нужно Форм;\nначало\nФ: x:=1;\nстоп конец*", "М220", STAGE_SEMA) == E_DUP_NAME && t_loc().file == 0);  /* was M_FORMAL */
+    CHECK(t_err("нужно Форм;\nначало\nФ: x:=1;\nстоп конец*", "М220", STAGE_SEMA) == E_DUP_NAME && t_loc().file == 0);
     CHECK(t_err("нужно Форм;\nначало\nзамкнутая процедура Q(Метка); начало конец;\nстоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
     CHECK(t_loc().file == 0 && t_loc().line == 3 && strstr(t_msg(), "Форм.eps"));          /* was E_KIND */
 }

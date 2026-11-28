@@ -31,7 +31,7 @@ TEST(utf8_encode) {
 }
 TEST(machines) {
     const Machine *m = machine_find("М220"), *p = machine_find("ФЭСМ");
-    CHECK(m->word_bits == 45 && m->arith_bits == 36 && m->sig_chars == 5 && !m->formal_any_kind);
+    CHECK(m->word_bits == 45 && m->arith_bits == 36 && m->sig_chars == 5);
     CHECK(p->sig_chars == 0);
     CHECK(machine_find("БЭСМ6")->word_bits == 48 && machine_find("Минск22")->word_bits == 36);
     CHECK(machine_find("pdp11") == NULL);

@@ -1,0 +1,3 @@
+source: SYS72 pp. 61–88, §5.1; docs/sys72.md
+args: check --machine М220
+exit: 0
