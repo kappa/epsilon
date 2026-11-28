@@ -422,5 +422,14 @@ else
     failed=$((failed + 1))
 fi
 
+# The example converter: the eleven operators become their ASCII aliases, except inside quotes.
+ascii=$(dirname "$0")/../examples/ascii_operators.eps
+printf 'a×b≠c∨d⊕e←f→g↑h≤i≥j∈k∉l "×" {↑ "} ≠ \047≤\047 я\n' > "$tmp/ops.txt"
+if "$bin" run "$ascii" < "$tmp/ops.txt" > "$tmp/out" 2> "$tmp/err"; then
+    passed=$((passed + 1)); line_is almost-ascii 1 'a*b!=c|d^e<<f>>g@h<=i>=j~k!~l "×" {@ "} != '"'≤'"' я'
+else
+    echo "FAIL almost-ascii: exit $?"; failed=$((failed + 1))
+fi
+
 echo "$passed passed, $failed failed"
 [ "$failed" -eq 0 ]

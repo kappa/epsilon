@@ -206,6 +206,8 @@ program tokens, `Config.machine`, and the file of each token's `loc`.
 | `src/main.c` | CLI |
 | `lib/Катунь.eps` | The library Katun, in EPSILON. `lib/` is the default library directory of a build |
 | `lib/строки.eps` | The file of the built-in extension `строки`: a header only |
+| `lib/ВводВывод.eps` | The library part of `ВводВывод` |
+| `examples/` | Programs that are not tests. `ascii_operators.eps` turns the eleven non-ASCII operators of a source text into their ASCII aliases (`test_cli.sh` runs it); `bitm_str_lab/` holds exercises |
 
 Tests:
 
