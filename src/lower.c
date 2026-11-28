@@ -309,7 +309,7 @@ static void copy_tables(Arena *a, const Diag *d, const Sema *s, IrProgram *p) {
     p->exps = arena_alloc(a, (d->exps.len ? d->exps.len : 1) * sizeof *p->exps);
     for (size_t i = 0; i < d->exps.len; i++) {
         const Expansion *e = &d->exps.data[i];
-        p->exps[i] = (Expansion){ e->call, e->macro ? arena_strndup(a, e->macro, strlen(e->macro)) : NULL };
+        p->exps[i] = (Expansion){ e->call, e->macro ? arena_strndup(a, e->macro, strlen(e->macro)) : NULL, e->construct };
     }
 }
 

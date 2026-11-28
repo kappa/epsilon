@@ -1,5 +1,0 @@
-source: docs/vvodvyvod.md
-args: run
-exit: 2
-stdout: 000000000000001
-stderr: R_UNINIT

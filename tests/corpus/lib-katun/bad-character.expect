@@ -1,5 +1,6 @@
 source: docs/katun.md
-args: run
-exit: 2
-stderr: R_BAD_CHARACTER
-stderr: Катунь.eps:
+args: run --dump после,СВ
+exit: 0
+stdout: AA
+stdout: после=3
+stdout: СВ=0

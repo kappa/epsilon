@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
-const Feature feature_table[] = { { "строки", 1, FK_EXTENSION } };
+const Feature feature_table[] = { { "строки", 1, FK_EXTENSION }, { "ВводВывод", 1, FK_EXTENSION } };
 const size_t feature_count = sizeof feature_table / sizeof feature_table[0];
 
 static const char LANGUAGE[] = "Эпсилон";

@@ -40,7 +40,7 @@ TEST(storage_failures) {
     CHECK(t_run(P("список A[4×9]; A[1000]:=1; стоп"), "", v) == R_BAD_ADDRESS);
     CHECK(t_run(P("список A[0×7]; x:=A[1]; стоп"), "", v) == R_BAD_ADDRESS);
     CHECK(t_run(P("список A[4×9]; i:=1; j:=2; A[i-j]:=1; стоп"), "", v) == R_NEGATIVE);
-    CHECK(t_run_with(P("список A[1000×45]; стоп"), (VmOpts){ 64, 0, 1024, NULL, NULL }, "", v) == R_OUT_OF_MEMORY);
+    CHECK(t_run_with(P("список A[1000×45]; стоп"), (VmOpts){ 64, 0, 1024, NULL, NULL, false }, "", v) == R_OUT_OF_MEMORY);
 }
 TEST(definedness_per_bit) {                                     /* LS §6.1 */
     CHECK(t_run(P("список A[10×9]; A[1]:=1; x:=A[2]; стоп"), "", v) == R_UNINIT);

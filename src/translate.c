@@ -1,6 +1,7 @@
 #include "translate.h"
 #include "lower.h"
 #include "backend.h"
+#include "construct.h"
 
 #include <string.h>
 
@@ -74,6 +75,7 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     if (upto == STAGE_HEADER) return true;
 
     out->expanded = expand_open(a, d, p, prog);
+    out->expanded.tokens = construct_expand(a, d, &out->config, out->expanded.tokens);
     if (upto == STAGE_EXPAND) return true;
 
     out->ast = parse(a, d, p, out->expanded.tokens, strict);

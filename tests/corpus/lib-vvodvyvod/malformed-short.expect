@@ -1,5 +1,0 @@
-source: docs/vvodvyvod.md
-args: run --dump x,СВВ
-exit: 0
-stdout: x=7
-stdout: СВВ=2

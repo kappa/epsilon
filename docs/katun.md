@@ -56,19 +56,20 @@ separately.
 | | |
 |---|---|
 | Feature id | `Катунь-1`, a library |
-| Machine | `ФЭСМ-3`, for its printer command `(1, x, 0, r)` (`docs/machines.md`) |
-| Other features | None. A program that wants to write `ТЕКСТ("…")` selects `строки` itself |
+| Machine | Any that ВводВывод runs on; today `ФЭСМ-4` |
+| Other features | `ВводВывод` (`docs/vvodvyvod.md`), loaded for it. A program that wants to write `ТЕКСТ("…")` selects `строки` itself |
 
 Its header:
 
 ```
 библиотека Катунь-1;
 описание "Катунь: печать текста и чисел";
-машина ФЭСМ-3;
+нужно ВводВывод;
 ```
 
-Katun is written in EPSILON. It reaches the outside world only through the
-machine's printer command, which any program may also use directly.
+Katun is written in EPSILON and uses no machine command. It reaches the
+outside world only through `ВЫВОД СИМВОЛА` of ВводВывод, so a program that
+needs Katun has ВводВывод's names as well.
 
 ## The line
 
@@ -91,7 +92,7 @@ Every Katun procedure sets the scalar `СВ` before it returns.
 | 0 | Done |
 | 1 | The line is full; nothing was appended |
 | 2 | The printer failed |
-| 3 | A bad argument |
+| 3 | A bad argument, or a line holding a value that is not a character |
 | 4 | The procedure is not defined in this version |
 
 A program may test `СВ` after any call and may ignore it. Katun never ends the
@@ -139,10 +140,12 @@ Prints the line: sends each of its characters to the printer in order, then a
 line break (code point 10), then empties the line. An empty line prints as a
 blank line.
 
-Sets `СВ` to 0, or to 2 if the printer reported a failure. The printer
-transmits a line when it receives the line break (`docs/machines.md`), so a
-failure is normally learned at that point; if it is reported earlier, the
-remaining characters are not sent. The line is emptied in either case.
+Sets `СВ` to 0; to 2 if the printer reported a failure; to 3 if the line
+holds a value that is not a character, which a program can put there
+through a stored text of its own making. The printer transmits a line when
+it receives the line break (`docs/fesm.md`), so a failure is normally
+learned at that point. In both cases the characters before the stop are
+sent, the rest and the line break are not, and the line is emptied.
 
 A line that is not printed when the program reaches `стоп` is lost.
 
@@ -200,8 +203,6 @@ and the machine's own failures still apply. In particular:
 
 - `ТЕКСТ(T)` with an address that is not a readable text fails as any bad
   memory access does (`R_BAD_ADDRESS`, `R_UNINIT`).
-- A character that is not a Unicode scalar value fails in the printer command
-  when `СТРОКА` sends it.
 
 Such a failure is reported at the place in `Катунь.eps` where it happened,
 with the path at which the file was found:
@@ -244,5 +245,4 @@ written as UTF-8. Values printed by `--dump` appear after all program output.
 - `РАЗМЕТКА` and `КАНАЛ` (reserved, see above).
 - The "number of copies" of `СТРОКА`.
 - Sign position and spacing in `ЧИСЛО`; numbers above 2³⁶-1.
-- Any input. Katun prints. Reading is the reader command of ФЭСМ-3
-  (`docs/machines.md`) and the library ВводВывод (`docs/vvodvyvod.md`).
+- Any input. Katun prints. Input is ВводВывод (`docs/vvodvyvod.md`).

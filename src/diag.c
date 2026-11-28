@@ -61,8 +61,8 @@ static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, con
         const Expansion *e = &d->exps.data[i];
         if (steps++ == MAX_NOTES) first_unprinted = e;
         if (steps > MAX_NOTES) continue;
-        fprintf(out, "%s:%lu:%lu: note: in expansion of open procedure '%s'\n", diag_file_name(d, e->call.file),
-                (unsigned long)e->call.line, (unsigned long)e->call.col, e->macro);
+        fprintf(out, "%s:%lu:%lu: note: in expansion of %s '%s'\n", diag_file_name(d, e->call.file),
+                (unsigned long)e->call.line, (unsigned long)e->call.col, e->construct ? "the construct" : "open procedure", e->macro);
     }
     if (first_unprinted)
         fprintf(out, "%s:%lu:%lu: note: … and %zu more expansion level%s\n", diag_file_name(d, first_unprinted->call.file),

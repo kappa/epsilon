@@ -1,0 +1,4 @@
+source: docs/vvodvyvod.md
+args: run
+exit: 0
+stdout: abc

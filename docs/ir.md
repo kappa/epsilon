@@ -87,7 +87,7 @@ Each cell also carries a mask of the bits that have been written; see
 
 | Field | Meaning |
 |---|---|
-| `machine_id` | Id of the machine the program was lowered for, e.g. `ФЭСМ-3` |
+| `machine_id` | Id of the machine the program was lowered for, e.g. `ФЭСМ-4` |
 | `features`, `nfeatures` | Ids (`name-version`) of the built-in features the main file's configuration selected, in the order first named. Needed files are not recorded, nor the features they select for their own text |
 | `word_bits` | Word size in bits (45) |
 | `arith_bits` | Operands and results of `+ - × /` must fit in this many bits (36) |
@@ -327,7 +327,7 @@ outside the set.
 0003 trap R_FELL_OFF_END
 ```
 
-Cells: `x`=1, `r`=2. On ФЭСМ-3 this prints `A` and sets `r` to 0.
+Cells: `x`=1, `r`=2. On ФЭСМ-4 this prints `A` and sets `r` to 0.
 
 ### String
 

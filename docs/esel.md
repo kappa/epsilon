@@ -1,6 +1,6 @@
 # ESEL: the authors' compiler and interpreter
 
-**Status: both programs run on `ФЭСМ-3`; corpus programs
+**Status: both programs run on `ФЭСМ-4`; corpus programs
 `tests/corpus/pr74/esel-compiler.eps` and `esel-interpreter.eps`.**
 
 Pottosin and Rar close their 1973 paper with two programs written in
@@ -17,15 +17,19 @@ epsilon run tests/corpus/pr74/esel-compiler.eps < PROGRAM.in > compiled
 cat compiled DATA | epsilon run tests/corpus/pr74/esel-interpreter.eps
 ```
 
-Everything moves through `ВводВывод` (`docs/vvodvyvod.md`): one cell per
-line, 15 octal digits.
+Everything moves through `input` and `output` of `ВводВывод`
+(`docs/vvodvyvod.md`), as bytes: each element as the bytes its declared
+width needs, the most significant first. None of the four files is text.
 
-| File | Lines |
+| File | Bytes |
 |---|---|
-| The compiler's input | The ESEL program, five 9-bit character codes per line, at most 20 lines. Fewer is fine; the compiler stops reading at `end` |
-| The compiler's output, the head of the interpreter's input | 30 lines of the record, 10 of the identifier list, 10 of the constant list |
-| The rest of the interpreter's input | One line per cell that the ESEL program reads with `in` |
-| The interpreter's output | One line per cell written with `out` |
+| The compiler's input | The ESEL program, two bytes per symbol holding the symbol's ESEL code (`program` has 9-bit elements); at most 100 symbols. Fewer is fine: the compiler stops reading at `end` |
+| The compiler's output, the head of the interpreter's input | 300: the record, 90 elements of 15 bits, two bytes each; the identifier list, 10 words of three 15-bit syllables, two bytes a syllable; the constant list, 10 cells, six bytes each |
+| The rest of the interpreter's input | Six bytes for each cell that the ESEL program reads with `in` |
+| The interpreter's output | Six bytes for each cell written with `out` |
+
+The corpus keeps them as `esel-compiler.in`, `esel-compiler.out`,
+`esel-interpreter.in` and `esel-interpreter.out`.
 
 A syntax error in the ESEL program, or a table that is full, ends either
 program with a plain `stop`: exit 0 and no output.
@@ -78,7 +82,9 @@ missing `?` twice, `succ := 1 ?`, `x = ↑ t4`, `'elem in'`, a missing `;`,
 names are `constant` and `jump`.
 
 **Sizes and exchange, ours.** The first line gives the Greek size parameters
-values. `input` and `output` take a length (`docs/vvodvyvod.md`). The
+values. `input` and `output` take a length, counted in elements, in words
+for a vector of words, in cells for an address (`docs/vvodvyvod.md`); every
+declaration is as printed. The
 compiler also writes the constant list and the interpreter reads it; the
 paper passes only the record and the identifier list, and the interpreter
 cannot work without the constants. The compiler clears the record, the

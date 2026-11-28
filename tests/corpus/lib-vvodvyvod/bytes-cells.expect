@@ -1,0 +1,3 @@
+source: docs/vvodvyvod.md
+args: run --dump б1
+exit: 0

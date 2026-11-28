@@ -2,4 +2,4 @@ source: docs/katun.md
 args: check
 exit: 1
 stderr: E_FEATURE_CONFLICT
-stderr: written for machine 'ФЭСМ-3', the program for 'М220-1'
+stderr: written for machine 'ФЭСМ-4', the program for 'М220-1'

@@ -96,7 +96,7 @@ expect machine-flag          1 run --machine М220 "$sum" &&
 
 expect print-config 0 --print-config &&
     stdout_is print-config 'language: Эпсилон-1972
-machine: ФЭСМ-3 (default)
+machine: ФЭСМ-4 (default)
 extensions: (none)
 services: (none)
 libraries: (none)
@@ -192,6 +192,23 @@ expect feature-file-alone 0 check "$tmp/own/строки.eps"
 printf 'библиотека строки-1; описание "дважды"; нужно строки; начало конец*\n' > "$tmp/twice/строки.eps"
 expect feature-file-needs-itself 1 check --library-path "$tmp/twice" "$tmp/two-parts.eps" &&
     has feature-file-needs-itself err E_FEATURE_DEPENDENCY
+# Input that is not a character: U+FFFD unless the machine is told to report it (docs/fesm.md).
+printf 'нужно ВводВывод; начало ВВОД СИМВОЛА(a); s:=СВВ; ВВОД СИМВОЛА(b); стоп конец*\n' > "$tmp/undec.eps"
+if printf '\377A' | "$bin" run --dump a,s,b "$tmp/undec.eps" > "$tmp/out" 2> "$tmp/err" &&
+   [ "$(cat "$tmp/out")" = 'a=65533
+s=0
+b=65' ] && printf '\377A' | "$bin" run --undecodable stop --dump a,s,b "$tmp/undec.eps" > "$tmp/out" 2> "$tmp/err" &&
+   [ "$(cat "$tmp/out")" = 'a=1114112
+s=2
+b=65' ]; then
+    passed=$((passed + 1))
+else
+    echo "FAIL undecodable: stdout '$(cat "$tmp/out")', stderr '$(cat "$tmp/err")'"
+    failed=$((failed + 1))
+fi
+expect undecodable-bad-value 64 run --undecodable maybe "$sum"
+expect undecodable-only-run 64 check --undecodable stop "$sum"
+
 printf 'нужно Сам; начало стоп конец*\n' > "$tmp/Сам.eps"
 expect need-itself 1 check --library-path "$tmp" "$tmp/Сам.eps" &&
     has need-itself err E_FEATURE_DEPENDENCY
@@ -214,7 +231,7 @@ expect katun-checks-alone 0 check lib/Катунь.eps
 expect katun-runs-alone 2 run lib/Катунь.eps &&
     has katun-runs-alone err R_FELL_OFF_END
 expect katun-config 0 --print-config "$corpus/lib-katun/sum.eps" &&
-    has_line katun-config 'extensions: строки-1' && has_prefix katun-config 'libraries: Катунь-1 ('
+    has_line katun-config 'extensions: строки-1' && has_prefix katun-config 'libraries: ВводВывод-1 (' && has katun-config out 'needed by Катунь), Катунь-1 ('
 
 # chain DIR N: DIR/Ц1.eps … DIR/ЦN.eps, each needing the next; DIR/chain.eps needs Ц1.
 chain() {
@@ -315,7 +332,7 @@ EOF
         failed=$((failed + 1))
     fi
 
-    printf 'нужно ВводВывод; начало список A[1×45]; A[1]:=1; output(A, 1); СВВ=3? да Д; стоп; Д: z:=0; y:=1/z конец*\n' > "$tmp/vv.eps"
+    printf 'нужно ВводВывод; начало список A[2×45]; A[1]:=1; A[2]:=65; ВЫВОД СТРОКИ(A); СВВ=3? да Д; стоп; Д: z:=0; y:=1/z конец*\n' > "$tmp/vv.eps"
     "$bin" run "$tmp/vv.eps" > /dev/full 2> "$tmp/err"
     status=$?
     if [ "$status" = 2 ] && grep -q R_DIV_ZERO "$tmp/err"; then
@@ -392,7 +409,7 @@ fi
 
 # ESEL (docs/esel.md): what the compiler writes, followed by the sample's data, is the interpreter's input.
 "$bin" run "$corpus/pr74/esel-compiler.eps" < "$corpus/pr74/esel-compiler.in" > "$tmp/esel"
-tail -n 5 "$corpus/pr74/esel-interpreter.in" >> "$tmp/esel"
+tail -c 30 "$corpus/pr74/esel-interpreter.in" >> "$tmp/esel"   # five values, six bytes each
 if cmp -s "$tmp/esel" "$corpus/pr74/esel-interpreter.in"; then
     passed=$((passed + 1))
 else

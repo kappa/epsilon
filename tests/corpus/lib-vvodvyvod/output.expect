@@ -1,7 +1,0 @@
-source: docs/vvodvyvod.md
-args: run --dump СВВ
-exit: 0
-stdout: 000000000000001
-stdout: 000000000000000
-stdout: 777777777777777
-stdout: СВВ=0

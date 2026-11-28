@@ -125,7 +125,10 @@ ErrCode t_run_out(const char *src, const char *names, uint64_t *vals, char *out,
 }
 
 ErrCode t_run_io(const char *src, const char *input, size_t n_in, const char *names, uint64_t *vals, char *out, size_t n) {
-    VmOpts o = VM_DEFAULTS;
+    return t_run_io_with(src, VM_DEFAULTS, input, n_in, names, vals, out, n);
+}
+
+ErrCode t_run_io_with(const char *src, VmOpts o, const char *input, size_t n_in, const char *names, uint64_t *vals, char *out, size_t n) {
     if (!(o.out = tmpfile()) || !(o.in = tmpfile())) { perror("helpers: tmpfile"); abort(); }
     fwrite(input, 1, n_in, o.in);
     rewind(o.in);

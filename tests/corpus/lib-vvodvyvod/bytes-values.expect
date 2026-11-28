@@ -1,0 +1,12 @@
+source: docs/vvodvyvod.md
+args: run --dump первый,раз,второй,два,а3,б1,б2,ноль,пусто
+exit: 0
+stdout: первый=0
+stdout: раз=3
+stdout: второй=0
+stdout: два=2
+stdout: а3=255
+stdout: б1=65
+stdout: б2=4097
+stdout: ноль=0
+stdout: пусто=0

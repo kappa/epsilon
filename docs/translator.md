@@ -14,7 +14,7 @@ text is read is in `docs/source-text.md`.
 
 ```
 language: Эпсилон-1972
-machine: ФЭСМ-3 (default)
+machine: ФЭСМ-4 (default)
 extensions: (none)
 services: (none)
 libraries: (none)

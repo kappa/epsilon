@@ -31,6 +31,8 @@ int         t_warns(void);                           /* how many warnings the la
 /* As t_run_out, with the n_in bytes at input as the program's standard input. */
 ErrCode     t_run_io(const char *src, const char *input, size_t n_in,
                      const char *names, uint64_t *vals, char *out, size_t n);
+ErrCode     t_run_io_with(const char *src, VmOpts o, const char *input, size_t n_in,
+                          const char *names, uint64_t *vals, char *out, size_t n);
 SrcLoc      t_loc(void);                             /* location of the last failure */
 const char *t_msg(void);                             /* message of the last failure */
 

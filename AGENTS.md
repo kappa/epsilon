@@ -13,12 +13,14 @@ from its reference manual. It checks source and runs it on a deterministic
 | `docs/EPSILON-Language-Specification-v0.4.md` ("LS") | The language. Binding authority for behaviour |
 | `docs/EPSILON-Profiles-and-Extensions-v0.4.md` ("PE") | Proposed architecture: profiles (our machines), extensions, services, libraries, conformance corpus layout |
 | `docs/program-header.md` | The header before `начало`: entries, ids, must-understand, needing a file, private `ь` names, clashes between files, the command line |
+| `docs/extending.md` | How to add a library or a language extension: the two kinds, the rules of each, what must accompany it |
 | `docs/katun.md` | The library Katun: the contract `lib/Катунь.eps` implements |
-| `docs/vvodvyvod.md` | The library ВводВывод: `input`, `output`, the cell format, `СВВ` |
+| `docs/vvodvyvod.md` | ВводВывод, input and output: the text layer of characters and lines, the raw layer `ВВОД`/`ВЫВОД` (`input`/`output`) of bytes, `СВВ`, `СЧВВ` |
 | `docs/sys72.md` | Programs taken from the 1972 monograph [SYS72]: what is in the corpus, how print notation is written here, every change |
 | `docs/esel.md` | The authors' ESEL compiler and interpreter as corpus programs: how to run them, ESEL's coding, every change to the printed listings |
+| `docs/cells-words-characters.md` | The four terms that get mixed up in input and output (cell, word, character, byte), and what each means here |
 | `docs/machines.md` | What a machine is: command sets (none, opaque, defined), the four-field command form, backends belong to one machine |
-| `docs/fesm.md` | The machine ФЭСМ-3: arithmetic, memory, every case LS leaves undefined with its failure code; its machine commands; data words; what a ФЭСМ backend must provide |
+| `docs/fesm.md` | The machine ФЭСМ-4: arithmetic, memory, every case LS leaves undefined with its failure code; its machine commands; data words; what a ФЭСМ backend must provide |
 | `docs/source-text.md` | How source is read on every machine: encoding, letters, reserved words, English spellings, ASCII aliases, spaces inside names and numbers |
 | `docs/translator.md` | The translator whatever the machine: resolved configuration, its own rules and limits, diagnostics, exit codes |
 | `docs/ir.md` | The IR and the instructions a backend must implement |
@@ -63,16 +65,20 @@ Done:
 
 - The core 1972 language: lexer, open-procedure expansion, parser, semantic
   checks, IR, VM.
-- Machine `ФЭСМ-3` (formerly `portable-45@0.1`), executable, the default. It
-  replaced `ФЭСМ-2` and `ФЭСМ-1`, which are no longer accepted. Its defined
-  command set has two commands. The reader `(2, 0, 0, r)` puts the next
-  character of standard input into `r`, or 1114112 at the end of input,
-  1114113 for a byte that is not valid UTF-8, 1114114 on a device failure; it
-  never fails. The printer `(1, x, 0, r)`: it sends code point `x` to
-  standard output as UTF-8 and stores 1 in `r` if output has failed, else 0;
-  a value that is not a Unicode scalar value is `R_BAD_CHARACTER`. A command
-  lowers to the generic IR instruction `cmd`, which only the VM gives a
-  meaning.
+- Machine `ФЭСМ-4` (formerly `portable-45@0.1`), executable, the default. It
+  replaced `ФЭСМ-3` and the versions before it, which are no longer
+  accepted. Its defined command set has four commands, characters and
+  bytes each way on standard input and output. The printer `(1, x, 0, r)`
+  sends code point `x` as UTF-8 and stores 1 in `r` if output has failed,
+  else 0; a value that is not a Unicode scalar value is `R_BAD_CHARACTER`.
+  The reader `(2, 0, 0, r)` gives the next character, or 1114112 at the end
+  of input, 1114114 on a device failure; a byte that is not valid UTF-8 is
+  U+FFFD, or 1114113 under `run --undecodable stop` (`VmOpts`). The byte
+  printer `(3, x, 0, r)` sends one byte, above 255 `R_BAD_BYTE`; the byte
+  reader `(4, 0, 0, r)` gives 0–255, 256 at the end, 257 on a failure.
+  Readers never fail. Mixing characters and bytes on one stream is not
+  promised to work. A command lowers to the generic IR instruction `cmd`,
+  which only the VM gives a meaning.
 - Machines `М220-1`, `БЭСМ6-1`, `Минск22-1` (formerly `m220`, `besm6`,
   `minsk22`): check-only. They apply their historical restrictions and fail
   lowering with `M_NO_BACKEND`. The old ids and the options `--profile` and
@@ -105,12 +111,24 @@ Done:
   `--strict-1972` keeps `E_RESERVED_NAME`. Any other name is one name across
   files, and a clash between files is `E_DUP_NAME` in the file loaded later,
   citing the other.
-- The library `ВводВывод-1` (`docs/vvodvyvod.md`): `lib/ВводВывод.eps`, in
-  EPSILON on the reader and the printer. `input(p, n)` and `output(p, n)`
-  move `n` cells from address `p`, a cell as a line of 15 octal digits;
-  status in `СВВ`.
+- The feature `ВводВывод-1` (`docs/vvodvyvod.md`), in two parts, on the
+  model of Perl: text with `readline`/`print`, raw bytes with
+  `sysread`/`syswrite`. In `lib/ВводВывод.eps`, in EPSILON, the text
+  layer, on characters: `ВВОД СИМВОЛА(x)` gives the next character or
+  `КОНЕЦ ВВОДА`; `ВВОД СТРОКИ(p, m)` reads one line as a stored text, a
+  longer line cut with `СВВ` 4 and its rest left waiting; `ВЫВОД СИМВОЛА(x)`
+  and `ВЫВОД СТРОКИ(p)` stop at a value that is not a character (`СВВ` 6).
+  In the translator, `src/construct.c`, the raw layer, on bytes:
+  `ВВОД(v, n)` and `ВЫВОД(v, n)`, also spelt `input` and `output`, become
+  loops over `n` elements of the vector `v`, over the syllables of `n`
+  words for a vector of words, or over `n` cells from an address. Each
+  element or syllable travels as the bytes its declared width needs, most
+  significant first: 1 up to 8 bits, 2 up to 16, 6 for 45. Output never
+  refuses a value; input bytes that exceed the width give `СВВ` 5, input
+  ending inside an element 7. `СЧВВ` counts what a transfer moved.
 - The library `Катунь-1` (`docs/katun.md`): `lib/Катунь.eps`, written in
-  EPSILON on the printer command. No C code knows its name.
+  EPSILON on `ВЫВОД СИМВОЛА` of ВводВывод, which it needs; it uses no
+  machine command. No C code knows its name.
 - Data words (`docs/fesm.md`, "Data words"): on ФЭСМ a label that is read,
   assigned or under `↑`, or that stands on numbers only, makes the
   parenthesised statements from it onward a data block, unless it is a jump
@@ -118,28 +136,28 @@ Done:
   all octal. Sema finds the blocks (`Sema.words`, `Symbol.data`); lowering
   puts the words in `IrProgram.data` after the string texts and one
   `trap R_DATA_EXECUTED` where each block stands.
-- The extension `строки-1` (`docs/strings.md`), the one row of
+- The extension `строки-1` (`docs/strings.md`), a row of
   `feature_table`, accepted on every machine. A string is an operand whose
   value is the address of its stored text: `1 + n` cells, the length and then
   one code point per cell. Lowering puts all texts in `IrProgram.data`
   (`ndata` cells), placed after the named storage and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (159 programs), docs.
+- CLI, conformance corpus (163 programs), docs.
 
 Not started:
 
 - Any other extension, any service, any other library. A `нужно` or
   `--need` name that is neither `строки` nor a file found in the library
   directories fails with `E_FEATURE_UNKNOWN`.
-- Reading text: lines and numbers. The reader command is enough to write
-  it in EPSILON.
+- Reading numbers from text. `ВВОД СИМВОЛА` is enough to write it in
+  EPSILON.
 - A machine whose whole program is in memory and can modify itself
   (`docs/machines.md`, "Program representation").
 - Planned next, in no fixed order: `aoc-io`, `signed-integers`, a hash-map
   library, an allocator, floating point, further backends (JavaScript, LLVM).
-  `ВводВывод` gives the historical `input` and `output`; it is not `aoc-io`,
-  which still stands for text input. PE §5.2
+  `ВводВывод` gives characters and lines; `aoc-io` still stands for
+  numbers and other text input. PE §5.2
   suggests the allocator can be a library in EPSILON over vectors and their
   heads, not an extension or a service.
 
@@ -148,7 +166,7 @@ Not started:
 Pipeline, one stage per file, driven by `translate()` in `src/translate.c`:
 
 ```
-lexer.c → header.c → feature.c → (join) → expand.c → parser.c → sema.c → lower.c → backend.c → vm.c
+lexer.c → header.c → feature.c → (join) → expand.c → construct.c → parser.c → sema.c → lower.c → backend.c → vm.c
 tokens    Header     Config      tokens     AST        Sema     IrProgram
                      └ library.c: find and read each needed file, which is lexed and its header read in turn
 ```
@@ -170,12 +188,13 @@ program tokens, `Config.machine`, and the file of each token's `loc`.
 | `src/library.[ch]` | The one file with directory and `stat` calls: `libpath_build` (search order), `library_find` (exact name, case hint), `source_read`/`library_read`, `file_key` (device and inode) |
 | `src/token.h`, `src/lexer.c` | Tokens; Unicode operators and their ASCII aliases |
 | `src/expand.[ch]` | Open procedures, expanded as token text before parsing |
+| `src/construct.[ch]` | The translator part of `ВводВывод`: after expansion, rewrites each `ВВОД (v, n)` and `ВЫВОД (v, n)` (`input`, `output`) as EPSILON tokens, a loop over the library's private `ьВвЭл` or `ьВывЭл`, which move one element as bytes. Scans `список` declarations for element and syllable widths |
 | `src/ast.h`, `src/parser.c` | AST and recursive-descent parser |
 | `src/sema.[ch]` | Symbols, storage numbering, kind checks, machine restrictions |
 | `src/ir.[ch]` | IR types and `ir_print` |
 | `src/lower.[ch]` | AST + Sema → `IrProgram` |
 | `src/vm.[ch]` | The ФЭСМ virtual machine |
-| `src/backend.[ch]` | Backend registry, each backend naming one machine and version (`vm` for `ФЭСМ-3` only); `backend_find(machine, name)`; `--dump` output |
+| `src/backend.[ch]` | Backend registry, each backend naming one machine and version (`vm` for `ФЭСМ-4` only); `backend_find(machine, name)`; `--dump` output |
 | `src/main.c` | CLI |
 | `lib/Катунь.eps` | The library Katun, in EPSILON. `lib/` is the default library directory of a build |
 | `lib/строки.eps` | The file of the built-in extension `строки`: a header only |
@@ -189,6 +208,7 @@ Tests:
 | `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
 | `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, both extensions, exact case, directories named `.eps`) |
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
+| `tests/lib/f` | The files of the features in `test_header.c`'s own feature table |
 | `tests/lib/d`, `tests/lib/e` | `строки.eps` with a procedure, and one lacking `описание`: the file of a built-in feature, for the same two |
 | `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `lib-vvodvyvod` the ВводВывод programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `source-text` comments, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names) and their whole ESEL compiler and interpreter (`docs/esel.md`; `test_cli.sh` checks that the compiler's output is the head of `esel-interpreter.in`), `sys72` examples from the 1972 monograph (`docs/sys72.md`), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |
@@ -203,6 +223,8 @@ stdout: s=55
 ```
 
 For a failing program use `stderr: E_CODE` (the code must appear in stderr).
+A file `NAME.out` beside the program is its exact standard output, in place
+of `stdout:` lines, for output that is not lines of text.
 A file `NAME.in` beside the program is fed to it as standard input; without
 one the input is empty.
 
@@ -322,6 +344,9 @@ one the input is empty.
 - **Nothing in a header is skipped.** An unknown entry, name or version is a
   translation error. A name from a flag has no position and is reported as
   `command line: error[…]`.
+- **An empty needed file adds nothing, not even its `;`.** `lib/строки.eps`
+  has no statements, so a program that needs it has the same statement
+  numbers as one that does not.
 - **A library is just a needed file spliced before the program.** There is
   no library kind. The bodies of `Config.needed` go in once, in order, right
   after the program's `начало`, each followed by a `;` located at that file's
@@ -380,6 +405,8 @@ Real, small, deliberately left:
   own text.
 
 ## Adding things
+
+A library or a language extension: `docs/extending.md` has the full rules.
 
 - **A language check:** `sema.c` (or `parser.c` for syntax), a code in
   `diag.h` if none fits, a unit test, a corpus program.

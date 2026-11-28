@@ -23,6 +23,7 @@ static const char usage_text[] =
     "       epsilon --print-config [options] [FILE]\n"
     "options: --machine ID (default ФЭСМ)  --need ID  --library-path DIR  --strict-1972\n"
     "         --backend NAME (default: the machine's)  --dump A,B,...  --memory WORDS  --max-steps N\n"
+    "         --undecodable replace|stop (default replace: input that is not a character reads as U+FFFD)\n"
     "         library directories: each --library-path, then $EPSILON_LIB (colon-separated), then " EPSILON_LIBDIR "\n";
 
 static int usage(const char *fmt, ...) {
@@ -42,7 +43,7 @@ static const char *const command_names[] = { "check", "run", "ir", "tokens" };
 
 typedef struct {
     bool print_config, strict, expanded;
-    const char *words[2], *machine, *backend, *dump, *memory, *max_steps;
+    const char *words[2], *machine, *backend, *dump, *memory, *max_steps, *undecodable;
     const char **needs, **libs; size_t nwords, nneeds, nlibs;
 } Args;
 
@@ -77,6 +78,7 @@ static int parse_args(int argc, char **argv, Arena *arena, Args *a) {
         else if (strcmp(s, "--dump") == 0)      value = &a->dump;
         else if (strcmp(s, "--memory") == 0)    value = &a->memory;
         else if (strcmp(s, "--max-steps") == 0) value = &a->max_steps;
+        else if (strcmp(s, "--undecodable") == 0) value = &a->undecodable;
         else if (s[0] == '-' && s[1] != '\0')   return usage("unknown option '%s'", s);
         if (value) {
             if (i + 1 == argc) return usage("option '%s' needs a value", s);
@@ -259,7 +261,7 @@ static int cli(int argc, char **argv, Arena *arena) {
     if (a.print_config) {
         if (a.nwords == 2 || (a.nwords == 1 && find_command(a.words[0]) < ncommands))
             return usage("--print-config takes no subcommand");
-        if (a.expanded || a.dump || a.memory || a.max_steps)
+        if (a.expanded || a.dump || a.memory || a.max_steps || a.undecodable)
             return usage("--print-config takes only --machine, --need, --library-path, --backend and --strict-1972");
         return show_config(&a, a.nwords ? a.words[0] : NULL, &sel, arena);
     }
@@ -270,14 +272,18 @@ static int cli(int argc, char **argv, Arena *arena) {
     if (cmd == ncommands) return usage("unknown subcommand '%s'", command);
     if (a.nwords < 2) return usage("%s: missing FILE", command);
     if (a.expanded && cmd != CMD_TOKENS) return usage("--expanded applies only to 'tokens'");
-    if ((a.dump || a.memory || a.max_steps) && cmd != CMD_RUN)
-        return usage("--dump, --memory and --max-steps apply only to 'run'");
+    if ((a.dump || a.memory || a.max_steps || a.undecodable) && cmd != CMD_RUN)
+        return usage("--dump, --memory, --max-steps and --undecodable apply only to 'run'");
 
     RunOpts ro = { .vm = VM_DEFAULTS };
     if (a.memory && (!parse_count(a.memory, &ro.vm.memory_words) || ro.vm.memory_words == 0))
         return usage("--memory needs a positive decimal number of words, not '%s'", a.memory);
     if (a.max_steps && !parse_count(a.max_steps, &ro.vm.max_steps))
         return usage("--max-steps needs a decimal number, not '%s'", a.max_steps);
+
+    if (a.undecodable && strcmp(a.undecodable, "replace") != 0 && strcmp(a.undecodable, "stop") != 0)
+        return usage("--undecodable needs 'replace' or 'stop', not '%s'", a.undecodable);
+    ro.vm.undecodable_stops = a.undecodable && strcmp(a.undecodable, "stop") == 0;
 
     return translate_file(&a, a.words[1], (Subcommand)cmd, &sel, &ro, arena);
 }

@@ -37,7 +37,7 @@ static int vm_backend_run(const IrProgram *p, const RunOpts *o, FILE *out, Diag 
 }
 
 static const Backend backends[] = {
-    { "vm", "ФЭСМ", 3, vm_backend_run },
+    { "vm", "ФЭСМ", 4, vm_backend_run },
 };
 
 const Backend *backend_find(const Machine *machine, const char *name) {

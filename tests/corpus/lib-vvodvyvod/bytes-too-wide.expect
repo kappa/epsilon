@@ -1,0 +1,10 @@
+source: docs/vvodvyvod.md
+args: run --dump первый,раз,а1,а2,второй,два,ц1
+exit: 0
+stdout: первый=5
+stdout: раз=1
+stdout: а1=511
+stdout: а2=7
+stdout: второй=5
+stdout: два=1
+stdout: ц1=35184372088831

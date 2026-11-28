@@ -26,7 +26,7 @@ about, and what it needs. Written out in full, the same header is:
 
 ```
 язык Эпсилон-1972;
-машина ФЭСМ-3;
+машина ФЭСМ-4;
 описание "сумма чисел от 1 до 10";
 нужно Катунь-1, строки;
 начало
@@ -112,7 +112,7 @@ id       = part { "-" part }
 part     = word | number
 ```
 
-written without spaces: `Эпсилон-1972`, `Катунь-1`, `строки`, `ФЭСМ-3`.
+written without spaces: `Эпсилон-1972`, `Катунь-1`, `строки`, `ФЭСМ-4`.
 
 - **A trailing number part is the version.** `Катунь-1` is version 1 of
   `Катунь`. Everything before it is the name.
@@ -194,7 +194,7 @@ one name (see [A feature in two parts](#a-feature-in-two-parts)).
 |---|---|
 | Language | `Эпсилон`, version `1972` |
 | Machines | `ФЭСМ`, `М220`, `БЭСМ6`, `Минск22` |
-| Features | `Катунь` (library, `docs/katun.md`), `строки` (extension: double-quoted strings in the program text) |
+| Features | `Катунь` (library, `docs/katun.md`), `строки` (extension: double-quoted strings in the program text), `ВводВывод` (extension with a library part: input and output, `docs/vvodvyvod.md`) |
 
 Earlier drafts and earlier versions of the translator wrote these as
 `portable-45@0.1`, `m220`, `katun@0.1` and so on.
@@ -370,7 +370,7 @@ available, and its other statements run first, as initialisation.
 ```
 библиотека Катунь-1;
 описание "Катунь: печать текста и чисел";
-машина ФЭСМ-3;
+машина ФЭСМ-4;
 начало
     …
 конец*
@@ -398,7 +398,7 @@ offered.
 
 `машина` and `язык` are compared by name and, where the needed file gives
 one, by version: `машина ФЭСМ;` in a needed file agrees with a program on
-`ФЭСМ-3`.
+`ФЭСМ-4`.
 
 ### Private names
 
@@ -484,7 +484,7 @@ file that needed it first. For the program `dia.eps`, `нужно А, Б;`, wher
 ```
 $ ./build/epsilon --print-config --library-path tests/lib/c dia.eps
 language: Эпсилон-1972
-machine: ФЭСМ-3 (default)
+machine: ФЭСМ-4 (default)
 extensions: (none)
 services: (none)
 libraries: В-3 (tests/lib/c/В.eps; needed by А), А (tests/lib/c/А.eps), Б-1 (tests/lib/c/Б.eps)
@@ -542,7 +542,7 @@ the `PATH:LINE:COL` prefix shows the path as given.
 Valid:
 
 ```
-машина ФЭСМ-3; нужно Катунь-1, строки;
+машина ФЭСМ-4; нужно Катунь-1, строки;
 начало стоп конец*
 ```
 

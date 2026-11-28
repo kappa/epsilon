@@ -1,0 +1,3 @@
+source: docs/vvodvyvod.md
+args: run --dump первый,раз,с11,с13,с14,с22
+exit: 0

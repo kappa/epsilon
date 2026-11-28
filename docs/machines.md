@@ -22,9 +22,9 @@ A **machine** is one complete set of answers. It is what PE calls an
 A machine may be a real historical computer (`М220`, `БЭСМ6`, `Минск22`) or
 one defined here. Ours is **ФЭСМ**, фиктивная электронная счётная машина, the
 "fictitious electronic computing machine", named after БЭСМ. It has a name
-and a whole-number version, written `ФЭСМ-3` (`docs/program-header.md`).
+and a whole-number version, written `ФЭСМ-4` (`docs/program-header.md`).
 
-The translator knows the machines by these names and versions: `ФЭСМ-3`,
+The translator knows the machines by these names and versions: `ФЭСМ-4`,
 `М220-1`, `БЭСМ6-1`, `Минск22-1`. Earlier versions of the
 translator, and the documents written before this one, called them
 `portable-45`, `m220`, `besm6` and `minsk22`, with versions such as `@0.1`.
@@ -38,22 +38,22 @@ meaning does not depend on anything the two machines answer differently
 | Part | Answers | Present state |
 |---|---|---|
 | **Rules** | Word size; arithmetic range; how many characters of a name are significant; which language forms are restricted | One row per machine in `src/machine.c` |
-| **Command set** | Which raw machine commands (LS §7.11) exist and what they do | None, opaque or defined, in the machine's row in `src/machine.c`; `ФЭСМ-3` defines two commands |
+| **Command set** | Which raw machine commands (LS §7.11) exist and what they do | None, opaque or defined, in the machine's row in `src/machine.c`; `ФЭСМ-4` defines two commands |
 | **Memory representation** | How cells are addressed; how syllables and vector elements are packed into words | The same for every machine, fixed in the translator |
 | **Execution policy** | What happens in every case the language leaves undefined: overflow, a negative result, an uninitialised read, a bad address, exhausted memory | Fixed in the VM; documented in `docs/fesm.md` |
-| **Program representation** | Whether the program itself is in the machine's memory | *Outside memory* on `ФЭСМ-3`; *in memory* on the historical machines |
+| **Program representation** | Whether the program itself is in the machine's memory | *Outside memory* on `ФЭСМ-4`; *in memory* on the historical machines |
 
 A machine's document states all five. `docs/fesm.md` is that document
 for ФЭСМ.
 
 ### Rules
 
-| | Word bits | Arithmetic bits | Significant characters | Formals of any kind |
-|---|---|---|---|---|
-| `ФЭСМ` | 45 | 36 | whole name | yes |
-| `М220` | 45 | 36 | 5 | no |
-| `БЭСМ6` | 48 | 40 | 6 | yes |
-| `Минск22` | 36 | 36 | 6 | yes |
+| | Word bits | Arithmetic bits | Significant characters |
+|---|---|---|---|
+| `ФЭСМ` | 45 | 36 | whole name |
+| `М220` | 45 | 36 | 5 |
+| `БЭСМ6` | 48 | 40 | 6 |
+| `Минск22` | 36 | 36 | 6 |
 
 The rules of a historical machine describe the EPSILON translator that
 existed for it, not the hardware. They are kept for history and follow the
@@ -69,7 +69,7 @@ A machine's command set is in one of three states.
 |---|---|---|
 | **None** | Any machine command is an error | none at present; `ФЭСМ-1` was |
 | **Opaque** | Any command with balanced parentheses is accepted and preserved. Nothing else about it is checked, its meaning is not defined here, and it cannot be executed | `М220`, `БЭСМ6`, `Минск22` |
-| **Defined** | A list of commands, each fully specified; any other command is an error | `ФЭСМ-3` |
+| **Defined** | A list of commands, each fully specified; any other command is an error | `ФЭСМ-4` |
 
 In a defined set, each command is specified by:
 
@@ -147,13 +147,13 @@ Where the program lives is a property of a machine.
 
 | | Meaning | Machines |
 |---|---|---|
-| **Outside memory** | The program is not in the machine's memory and cannot be read or changed. A parenthesised word is a command, executed and never data, or a data word, stored in memory and never executed | `ФЭСМ-3` |
+| **Outside memory** | The program is not in the machine's memory and cannot be read or changed. A parenthesised word is a command, executed and never data, or a data word, stored in memory and never executed | `ФЭСМ-4` |
 | **In memory** | The program occupies memory words. A label on a parenthesised word names that word, which the program may read, change and then execute (LS §7.11; KR72 p. 37, `Ма := Ма + a`) | `М220`, `БЭСМ6`, `Минск22` |
 
 The historical machines are check-only, so for them this records only what
 their rules accept: a command's label may be used as data.
 
-`ФЭСМ-3` keeps constant tables as data words (`docs/fesm.md`, "Data words").
+`ФЭСМ-4` keeps constant tables as data words (`docs/fesm.md`, "Data words").
 Building or changing a command and then executing it was part of how
 EPSILON was used. A machine whose whole program is in memory and can modify
 itself is planned as a separate machine; `ФЭСМ` will not become one.
@@ -221,22 +221,28 @@ Two consequences:
 
 | Machine | Command set | Backends | Status |
 |---|---|---|---|
-| `ФЭСМ-3` | defined: two commands | `vm` | Implemented; the default |
+| `ФЭСМ-4` | defined: four commands | `vm` | Implemented; the default |
 | `М220-1` | opaque | none | Check-only |
 | `БЭСМ6-1` | opaque | none | Check-only |
 | `Минск22-1` | opaque | none | Check-only |
 
-### `ФЭСМ-3`
+### `ФЭСМ-4`
 
-`ФЭСМ-1` with a defined command set of two commands: the printer, added in
-version 2, and the reader, added in version 3. Each version replaced the one
-before: the translator provides one version of each machine and keeps no
-earlier ones at this stage.
+`ФЭСМ-1` with a defined command set of four commands: the printer, added
+in version 2, the reader, added in version 3, and the byte printer and byte
+reader, added in version 4. Each version replaced the one before: the
+translator provides one version of each machine and keeps no earlier ones at
+this stage.
 
-| Command | Fields | Meaning | Result | Failure |
-|---|---|---|---|---|
-| `(1, x, 0, r)` | `a1` = `x`. `a2` unused. `a3` = `r` | Sends the character whose Unicode code point is the value of `x` to the printer, encoded as UTF-8 | `r` is 0, or 1 if the printer is known to have failed | `x` is not a Unicode scalar value |
-| `(2, 0, 0, r)` | `a1`, `a2` unused. `a3` = `r` | Takes the next character from standard input, decoded from UTF-8 | `r` is its code point, or 1 114 112 at the end of input, 1 114 113 for a byte that is not part of valid UTF-8, 1 114 114 if the input device failed | None: every condition is reported in `r` |
+| Command | Meaning |
+|---|---|
+| `(1, x, 0, r)` | Sends the character with code point `x`, as UTF-8 |
+| `(2, 0, 0, r)` | Takes the next character, decoded from UTF-8 |
+| `(3, x, 0, r)` | Sends the byte `x`, 0 … 255 |
+| `(4, 0, 0, r)` | Takes the next byte |
+
+Their results, their failures and the handling of input that is not a
+character are specified in `docs/fesm.md`, "Machine commands".
 
 The printer works by lines:
 
@@ -253,23 +259,15 @@ The printer works by lines:
 - The behaviour is the same whether the output goes to a terminal, a file or
   a pipe.
 
-The printer is the only way anything leaves the machine, and the reader the
-only way anything enters it. The libraries Katun (`docs/katun.md`) and
-ВводВывод (`docs/vvodvyvod.md`) are written in EPSILON on top of them.
-
-The reader reports the outside world and never ends the program:
-
-| `r` | When |
-|---|---|
-| 0 … 1 114 111 | A character |
-| 1 114 112 | End of input. Every later command gives the same |
-| 1 114 113 | A byte that is not part of valid UTF-8 (overlong forms, surrogates and values above U+10FFFF included). One such value per byte; reading continues after it |
-| 1 114 114 | The input device failed. Every later command gives the same |
+These four commands are the only way anything leaves or enters the machine.
+Katun (`docs/katun.md`) and ВводВывод (`docs/vvodvyvod.md`) are written in
+EPSILON on top of them. The readers report the outside world and never end
+the program.
 
 Before it waits for input, the printer transmits what it holds, so that a
 prompt without a line break is seen.
 
-Both commands leave a field unused, written `0`. If channels or files come,
+Every command leaves a field unused, written `0`. If channels or files come,
 that field can select one in a later version of the machine, with 0 staying
 the standard stream.
 

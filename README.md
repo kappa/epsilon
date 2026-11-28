@@ -61,7 +61,7 @@ result, handled it and reached `стоп`.
 ## Printing
 
 EPSILON has no `print` statement. A program prints with the machine command
-`(1, x, 0, r)` of ФЭСМ-3, which sends the character whose code point is `x`
+`(1, x, 0, r)` of ФЭСМ-4, which sends the character whose code point is `x`
 to standard output and sets `r` to 0, or to 1 once output has failed
 ([docs/fesm.md](docs/fesm.md#machine-commands)). Save this as `digits.eps`:
 
@@ -90,9 +90,13 @@ the program reads input, and at the end of the run; it may also be sent earlier,
 The machine command `(2, 0, 0, r)` puts the next character of standard input
 into `r`: its code point, or 1114112 at the end of input
 ([docs/fesm.md](docs/fesm.md#machine-commands)). The library ВводВывод
-([docs/vvodvyvod.md](docs/vvodvyvod.md)) provides `input(p, n)` and
-`output(p, n)`, the standard procedures of the authors' 1973 programs: they
-move `n` memory cells from address `p`, each as a line of 15 octal digits.
+([docs/vvodvyvod.md](docs/vvodvyvod.md)) provides input and output
+in two layers. Text: `ВВОД СИМВОЛА` and `ВЫВОД СИМВОЛА` for one character,
+`ВВОД СТРОКИ` and `ВЫВОД СТРОКИ` for one line. Raw bytes: `ВВОД(v, n)` and
+`ВЫВОД(v, n)` for `n` elements of a vector, each as the bytes its declared
+width needs; these are also the `input` and `output` of the authors' 1973
+programs. The machine has a byte command each way as well, `(3, x, 0, r)`
+and `(4, 0, 0, r)`.
 
 ## Usage
 
@@ -109,7 +113,7 @@ epsilon --print-config [options] [FILE]    print the configuration, with FILE's 
 --strict-1972       reject ASCII aliases and any header
 --backend NAME      default: the machine's; vm for ФЭСМ
 --dump A,B,…        (run) after стоп print NAME=decimal per line, in the given order; undefined cell prints NAME=<undefined>
---memory WORDS      --max-steps N
+--memory WORDS      --max-steps N      --undecodable replace|stop
 ```
 
 Keywords may be written in English, as in the authors' 1973 programs:
@@ -153,7 +157,7 @@ optional. An id is a bare name with an optional version, `М220` or `М220-1`;
 ```sh
 $ ./build/epsilon --print-config digits.eps
 language: Эпсилон-1972
-machine: ФЭСМ-3
+machine: ФЭСМ-4
 extensions: (none)
 services: (none)
 libraries: (none)
@@ -227,7 +231,7 @@ file once ([docs/program-header.md](docs/program-header.md#needing-a-file)).
 ```sh
 $ ./build/epsilon --print-config --library-path lib sum.eps
 language: Эпсилон-1972
-machine: ФЭСМ-3 (default)
+machine: ФЭСМ-4 (default)
 extensions: строки-1
 services: (none)
 libraries: Катунь-1 (lib/Катунь.eps), строки-1 (lib/строки.eps)
@@ -296,7 +300,7 @@ All documents are listed in [docs/README.md](docs/README.md). The main ones:
   languages, ASCII aliases, spaces inside names and numbers
 - [The translator](docs/translator.md): the resolved configuration, rules
   and limits on every machine, diagnostics and exit codes
-- [The ФЭСМ-3 machine](docs/fesm.md): word size, arithmetic range, memory,
+- [The ФЭСМ-4 machine](docs/fesm.md): word size, arithmetic range, memory,
   machine commands, data words, failure codes, and what a ФЭСМ backend must
   provide
 - [Strings](docs/strings.md): the `строки` extension and stored texts

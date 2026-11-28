@@ -1,15 +1,17 @@
-# The ФЭСМ-3 machine
+# The ФЭСМ-4 machine
 
-The machine `ФЭСМ-3`, the default machine of the translator: its arithmetic,
+The machine `ФЭСМ-4`, the default machine of the translator: its arithmetic,
 its memory, what it does in every case the language leaves undefined, its
 machine commands, its data words, and what a backend for it must provide.
 None of this is a claim about historical EPSILON. ФЭСМ is the machine PE
 calls `portable-45`.
 
-Version 3 is version 1 with two machine commands: the printer, added in
-version 2, and the reader ([Machine commands](#machine-commands)). The
-translator keeps no earlier version: `машина ФЭСМ-2;` and `машина ФЭСМ-1;`
-are `E_FEATURE_UNKNOWN`. What a machine is, and the rules every command set
+Version 4 is version 1 with four machine commands ([Machine
+commands](#machine-commands)): the printer, added in version 2, the reader,
+added in version 3, and the byte printer and byte reader, added in version
+4. Version 4 also changed what the reader does with input that is not a
+character. The translator keeps no earlier version: `машина ФЭСМ-3;` and the
+ones before it are `E_FEATURE_UNKNOWN`. What a machine is, and the rules every command set
 of this project follows, are in `docs/machines.md`.
 
 This document is the resource and behaviour disclosure that LS §9.4 asks of an
@@ -81,21 +83,51 @@ output that is not storage is `E_KIND`. A label on a command is a jump target
 only. A label that is used as data, or that stands on numbers only, makes its
 statement a data word, not a command; see [Data words](#data-words).
 
-ФЭСМ-3 has two commands.
+ФЭСМ-4 has four commands. The machine stands in an environment that gives
+it two kinds of input and output on the same two streams, standard input and
+standard output: **characters**, which are Unicode code points and nothing
+else, and **bytes**, the 8-bit units of every present-day computer. A
+program needs both, and each has a command in each direction.
 
 | Command | Fields | Meaning | Result | Failure |
 |---|---|---|---|---|
 | `(1, x, 0, r)` | `a1` = `x`. `a2` unused. `a3` = `r` | Sends the character whose Unicode code point is the value of `x` to the printer, encoded as UTF-8 | `r` is 0, or 1 if the printer is known to have failed | `x` is not a Unicode scalar value: `R_BAD_CHARACTER` |
-| `(2, 0, 0, r)` | `a1`, `a2` unused. `a3` = `r` | Takes the next character from standard input, decoded from UTF-8 | `r` is its code point, or 1 114 112 at the end of input, 1 114 113 for a byte that is not part of valid UTF-8, 1 114 114 if the input device failed | None: every condition is reported in `r` |
+| `(2, 0, 0, r)` | `a1`, `a2` unused. `a3` = `r` | Takes the next character from standard input, decoded from UTF-8 | `r` is its code point, or 1 114 112 at the end of input, 1 114 114 if the input device failed; for input that is not a character, see below | None: every condition is reported in `r` |
+| `(3, x, 0, r)` | `a1` = `x`. `a2` unused. `a3` = `r` | Sends the byte `x` to standard output | `r` is 0, or 1 if the output is known to have failed | `x` is above 255: `R_BAD_BYTE` |
+| `(4, 0, 0, r)` | `a1`, `a2` unused. `a3` = `r` | Takes the next byte from standard input | `r` is the byte, 0 … 255, or 256 at the end of input, 257 if the input device failed | None: every condition is reported in `r` |
 
-The reader reports the outside world and never ends the program:
+The two readers report the outside world and never end the program. The
+character reader:
 
 | `r` | When |
 |---|---|
 | 0 … 1 114 111 | A character |
 | 1 114 112 | End of input. Every later command gives the same |
-| 1 114 113 | A byte that is not part of valid UTF-8 (overlong forms, surrogates and values above U+10FFFF included). One such value per byte; reading continues after it |
+| 1 114 113 | Input that is not a character, when the machine is run to report it (below) |
 | 1 114 114 | The input device failed. Every later command gives the same |
+
+**Input that is not a character.** A program on ФЭСМ does not know about
+bytes or encodings when it asks for characters, so what happens to a byte
+that is not part of valid UTF-8 (overlong forms, surrogates and values above
+U+10FFFF included) is a setting of the machine for the run, not something in
+the program:
+
+| Run with | The reader gives, once for each such byte |
+|---|---|
+| nothing, or `--undecodable replace` | 65 533, the replacement character U+FFFD |
+| `--undecodable stop` | 1 114 113, which a program or library can tell from a character |
+
+Reading continues after the byte in both cases.
+
+**Characters and bytes are not meant to be mixed on one stream.** The
+character reader takes a whole UTF-8 sequence and the byte reader one byte,
+but a program that asks for both in turn, or sends both, gets no promise
+about how they interleave. A stream is text or it is bytes.
+
+The byte printer does not transmit at a line break; bytes are transmitted
+when the buffer fills, before the next input, and at the end of the run. A
+failure is therefore usually learned late, and at the end of the run it is
+the write error, exit 2.
 
 Before it waits for input, the printer transmits what it holds, so that a
 prompt without a line break is seen.
@@ -214,7 +246,7 @@ nothing (`docs/source-text.md`), so `(210 026 222 141 120)` is one word.
 
 ## What a ФЭСМ backend must provide
 
-A backend for ФЭСМ-3 runs the IR of `docs/ir.md` and gives the results and
+A backend for ФЭСМ-4 runs the IR of `docs/ir.md` and gives the results and
 failures of this document. It must provide:
 
 - Word memory addressed from 1, with `static_cells` cells present at start,
@@ -233,7 +265,15 @@ failures of this document. It must provide:
 - The reader: `cmd 2 #0 #0 -> D` writes to `D` the next character of the
   input stream decoded from UTF-8, or one of the three values of [Machine
   commands](#machine-commands), exactly as given there, after transmitting
-  what the printer holds. A `cmd` with any other operation code is malformed IR.
+  what the printer holds; and the run option that chooses between U+FFFD and
+  1 114 113 for input that is not a character.
+- The byte printer: `cmd 3 A #0 -> D` reads `A`, fails with `R_BAD_BYTE` if
+  it is above 255, writes that byte to the output stream, and writes 1 to
+  `D` if the stream has failed, else 0.
+- The byte reader: `cmd 4 #0 #0 -> D` writes to `D` the next byte of the
+  input stream, or 256 at its end, or 257 if it failed, after transmitting
+  what the printer holds. A `cmd` with any other operation code is malformed
+  IR.
 - Lookup of a `--dump` name in `syms`, printing the cell as `NAME=decimal`, or
   `NAME=<undefined>` if no bit of it was written, after everything printed.
 - Failure reports at the instruction's `loc`.

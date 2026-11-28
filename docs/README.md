@@ -23,13 +23,15 @@ code), *record* (kept for history; not maintained).
 | Document | What it is | Status |
 |---|---|---|
 | [program-header.md](program-header.md) | The header before `начало`: `язык`, `машина`, `описание`, `библиотека`, `нужно`. Ids and versions, must-understand, needing a file, private `ь` names | implemented |
-| [machines.md](machines.md) | What a machine is (rules, command set, memory representation, execution policy), how backends relate to machines, the four-field command form, program representation, ФЭСМ-3 with its printer and reader commands, and the check-only historical machines with their rules | implemented |
+| [cells-words-characters.md](cells-words-characters.md) | What a cell, a machine word, a `слово`, an element, a character and a byte are here, and the two rules for input and output that follow | reference |
+| [extending.md](extending.md) | How to add to EPSILON: a library written in EPSILON, and a language extension in two parts, a row in the translator and its required file. When to choose which, the rules for each, what goes with it | implemented |
+| [machines.md](machines.md) | What a machine is (rules, command set, memory representation, execution policy), how backends relate to machines, the four-field command form, program representation, ФЭСМ-4 with its printer and reader commands, and the check-only historical machines with their rules | implemented |
 | [source-text.md](source-text.md) | How source is read on every machine: UTF-8, letters, reserved words in Russian and English, ASCII aliases, spaces inside names and numbers with their warnings | implemented |
 | [translator.md](translator.md) | The translator whatever the machine: the resolved configuration, its own rules and limits, diagnostics and exit codes, testing | implemented |
-| [fesm.md](fesm.md) | The machine the translator implements, `ФЭСМ-3` (formerly `portable-45@0.1`): arithmetic, memory, every case the language leaves undefined with its failure code; machine commands, the printer and the reader; data words; what a ФЭСМ backend must provide | implemented |
+| [fesm.md](fesm.md) | The machine the translator implements, `ФЭСМ-4` (formerly `portable-45@0.1`): arithmetic, memory, every case the language leaves undefined with its failure code; machine commands, the printer and the reader; data words; what a ФЭСМ backend must provide | implemented |
 | [strings.md](strings.md) | The `строки` extension: double-quoted strings, stored texts, where a string may stand | implemented |
 | [katun.md](katun.md) | The Катунь output library: `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, the status scalar `СВ`, limits, and what is reconstructed against what is ours. Implemented by `lib/Катунь.eps` | implemented |
-| [vvodvyvod.md](vvodvyvod.md) | The ВводВывод library: `input(p, n)` and `output(p, n)` after the authors' 1973 programs, cells as lines of 15 octal digits, the status scalar `СВВ`. Implemented by `lib/ВводВывод.eps` | implemented |
+| [vvodvyvod.md](vvodvyvod.md) | ВводВывод, input and output in two layers, a feature in two parts. Text, in `lib/ВводВывод.eps`: `ВВОД СИМВОЛА`, `ВВОД СТРОКИ`, `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ`. Raw bytes, constructs of the translator: `ВВОД(v, n)` and `ВЫВОД(v, n)`, also `input` and `output`, each element as the bytes its declared width needs. The status scalar `СВВ` and the count `СЧВВ` | implemented |
 
 ## Historical programs
 
@@ -52,7 +54,7 @@ code), *record* (kept for history; not maintained).
 | [superpowers/specs/2026-11-21-spaces-in-names-and-numbers-design.md](superpowers/specs/2026-11-21-spaces-in-names-and-numbers-design.md) and [its plan](superpowers/plans/2026-11-21-spaces-in-names-and-numbers.md) | Design and plan for spaces inside names and numbers, ALGOL-60 style. Carried out | record |
 | [superpowers/specs/2026-11-21-english-keywords-design.md](superpowers/specs/2026-11-21-english-keywords-design.md) and [its plan](superpowers/plans/2026-11-21-english-keywords.md) | Design and plan for English keywords and header words. Carried out | record |
 | [superpowers/specs/2026-11-21-data-words-design.md](superpowers/specs/2026-11-21-data-words-design.md) and [its plan](superpowers/plans/2026-11-21-data-words.md) | Design and plan for data words on ФЭСМ and program representation as a property of a machine. Carried out | record |
-| [superpowers/specs/2026-11-21-input-design.md](superpowers/specs/2026-11-21-input-design.md) and [its plan](superpowers/plans/2026-11-21-input.md) | Design and plan for the reader command of ФЭСМ-3 and the library ВводВывод. Carried out | record |
+| [superpowers/specs/2026-11-21-input-design.md](superpowers/specs/2026-11-21-input-design.md) and [its plan](superpowers/plans/2026-11-21-input.md) | Design and plan for the reader command of ФЭСМ-4 and the library ВводВывод. Carried out | record |
 
 ## Libraries
 
@@ -62,7 +64,7 @@ Libraries are EPSILON source, not documents; each has its contract above.
 |---|---|
 | [../lib/Катунь.eps](../lib/Катунь.eps) | `Катунь-1`, the output library of [katun.md](katun.md). `lib/` is the translator's default library directory |
 | [../lib/строки.eps](../lib/строки.eps) | The file of the built-in extension `строки-1` of [strings.md](strings.md): a header only |
-| [../lib/ВводВывод.eps](../lib/ВводВывод.eps) | `ВводВывод-1`, the `input` and `output` library of [vvodvyvod.md](vvodvyvod.md) |
+| [../lib/ВводВывод.eps](../lib/ВводВывод.eps) | `ВводВывод-1`, the library part of the input and output feature of [vvodvyvod.md](vvodvyvod.md) |
 
 ## Elsewhere
 

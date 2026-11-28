@@ -241,7 +241,7 @@ static size_t call(Expander *x, const Macro *m, const Token *s, size_t n, size_t
                   m->name->text, m->nformals, actuals.len);
 
     uint32_t exp = (uint32_t)x->d->exps.len;
-    VEC_PUSH(x->a, x->d->exps, (Expansion){ site->loc, m->name->text });
+    VEC_PUSH(x->a, x->d->exps, (Expansion){ site->loc, m->name->text, false });
 
     TokenVec body = { 0 };
     for (size_t b = 0; b < m->nbody; b++) {
@@ -272,7 +272,7 @@ static void scan(Expander *x, const Token *s, size_t n, unsigned depth) {
 
 Expanded expand_open(Arena *a, Diag *d, const Machine *p, TokenVec in) {
     Expander x = { .a = a, .d = d, .p = p };
-    if (d->exps.len == 0) VEC_PUSH(a, d->exps, (Expansion){ { 0, 0, 0, 0 }, NULL });
+    if (d->exps.len == 0) VEC_PUSH(a, d->exps, (Expansion){ { 0, 0, 0, 0 }, NULL, false });
     scan(&x, in.data, in.len - 1, 0);                      /* in.data[in.len - 1] is T_EOF */
     VEC_PUSH(a, x.out, in.data[in.len - 1]);
 

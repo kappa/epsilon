@@ -318,6 +318,8 @@ static ErrCode print_char(Vm *vm, const Instr *in) {
 }
 
 enum { IN_END = 0x110000, IN_BAD_BYTE, IN_FAILED };
+enum { REPLACEMENT = 0xFFFD };
+enum { BYTE_END = 256, BYTE_FAILED };
 
 /* The next byte, or -1 with vm->in_final set once the input has ended or failed. */
 static int in_byte(Vm *vm) {
@@ -330,7 +332,8 @@ static int in_byte(Vm *vm) {
    UTF-8, or IN_END, or IN_BAD_BYTE once for each byte that is not part of valid UTF-8,
    or IN_FAILED. The printer transmits what it holds first, so that a prompt is seen. */
 static ErrCode read_char(Vm *vm, const Instr *in) {
-    if (vm->in_bad) { vm->in_bad--; return write_opd(vm, &in->dst, IN_BAD_BYTE); }
+    uint64_t bad = vm->o.undecodable_stops ? IN_BAD_BYTE : REPLACEMENT;
+    if (vm->in_bad) { vm->in_bad--; return write_opd(vm, &in->dst, bad); }
     if (vm->in_final) return write_opd(vm, &in->dst, vm->in_final);
     if (vm->o.out) fflush(vm->o.out);
     int b = in_byte(vm);
@@ -345,11 +348,32 @@ static ErrCode read_char(Vm *vm, const Instr *in) {
         if (c < lo || c > hi) {                       /* the bytes taken so far are each reported */
             if (c >= 0) ungetc(c, vm->o.in);
             vm->in_bad = (unsigned)k;
-            return write_opd(vm, &in->dst, IN_BAD_BYTE);
+            return write_opd(vm, &in->dst, bad);
         }
         cp = cp << 6 | ((uint32_t)c & 0x3F);
     }
-    return write_opd(vm, &in->dst, more ? cp : IN_BAD_BYTE);
+    return write_opd(vm, &in->dst, more ? cp : bad);
+}
+
+/* ФЭСМ (3, x, 0, r), docs/fesm.md: one byte to the output. It is not transmitted at once. */
+static ErrCode print_byte(Vm *vm, const Instr *in) {
+    uint64_t b = 0;
+    ErrCode e;
+    if ((e = read_opd(vm, &in->a, &b))) return e;
+    if (b > 255) return fail(vm, R_BAD_BYTE, "%" PRIu64 " is not a byte: a byte is 0 to 255", b);
+    FILE *f = vm->o.out;
+    if (!f) return write_opd(vm, &in->dst, 0);
+    putc((int)b, f);
+    return write_opd(vm, &in->dst, ferror(f) ? 1 : 0);
+}
+
+/* ФЭСМ (4, 0, 0, r), docs/fesm.md: the next byte of the input, or BYTE_END, or BYTE_FAILED. */
+static ErrCode read_byte(Vm *vm, const Instr *in) {
+    if (vm->in_final) return write_opd(vm, &in->dst, vm->in_final == IN_END ? BYTE_END : BYTE_FAILED);
+    if (vm->o.out) fflush(vm->o.out);
+    int b = in_byte(vm);
+    if (b < 0) return write_opd(vm, &in->dst, vm->in_final == IN_END ? BYTE_END : BYTE_FAILED);
+    return write_opd(vm, &in->dst, (uint64_t)b);
 }
 
 static const char *arith_sign(const Vm *vm, char op) {
@@ -506,6 +530,8 @@ static int step(Vm *vm, uint32_t *pc) {
         switch (in->aux) {
         case 1: return print_char(vm, in);
         case 2: return read_char(vm, in);
+        case 3: return print_byte(vm, in);
+        case 4: return read_byte(vm, in);
         default: bad_ir(vm, "unknown machine command");
         }
     }

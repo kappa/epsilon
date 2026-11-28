@@ -1,0 +1,8 @@
+source: docs/vvodvyvod.md
+args: run --dump всего,строк,причина,ещё,СВВ
+exit: 0
+stdout: всего=9
+stdout: строк=2
+stdout: причина=1
+stdout: ещё=1114112
+stdout: СВВ=1

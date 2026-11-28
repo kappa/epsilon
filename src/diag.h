@@ -10,7 +10,8 @@
 
 typedef struct { uint32_t line, col, exp, file; } SrcLoc;    /* exp: 0 = written by the user, else index into Diag.exps;
                                                                file: index into Diag.files, 0 = the file named on the command line */
-typedef struct { SrcLoc call; const char *macro; } Expansion; /* call.exp links to the enclosing expansion */
+typedef struct { SrcLoc call; const char *macro; bool construct; } Expansion;   /* call.exp links to the enclosing expansion;
+                                                                                  construct: of the translator, not an open procedure */
 
 /* In a name key, NAME_MARK and a file index in decimal follow the significant characters
    of a private name from a needed file (docs/program-header.md, "Private names"). The byte
@@ -31,7 +32,7 @@ enum { NAME_MARK = 0xFF };
     X(M_COMMAND) X(M_LABEL_AS_DATA) X(M_NO_BACKEND) \
     X(R_ARITH_RANGE) X(R_NEGATIVE) X(R_DIV_ZERO) X(R_WIDTH_OVERFLOW) X(R_UNINIT) X(R_BAD_ADDRESS) \
     X(R_INDEX_ZERO) X(R_SYLLABLE_INDEX) X(R_OUT_OF_MEMORY) X(R_CALL_DEPTH) X(R_RETURN_WITHOUT_CALL) \
-    X(R_FELL_OFF_END) X(R_STEP_LIMIT) X(R_BAD_CHARACTER) X(R_DATA_EXECUTED) X(R_SHIFT_COUNT) \
+    X(R_FELL_OFF_END) X(R_STEP_LIMIT) X(R_BAD_CHARACTER) X(R_BAD_BYTE) X(R_DATA_EXECUTED) X(R_SHIFT_COUNT) \
     X(W_CONFUSABLE) X(W_JOINED_NAME) X(W_JOINED_NUMBER) X(W_MIXED_KEYWORDS) X(W_CONSTANT_ADDRESS)
 
 #define ERR_ENUM_ITEM(name) name,

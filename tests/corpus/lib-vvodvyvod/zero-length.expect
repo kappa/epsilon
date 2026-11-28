@@ -1,6 +1,0 @@
-source: docs/vvodvyvod.md
-args: run --dump x,a,СВВ
-exit: 0
-stdout: x=5
-stdout: a=0
-stdout: СВВ=0

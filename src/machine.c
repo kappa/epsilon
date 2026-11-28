@@ -8,12 +8,14 @@ static const Command fesm_commands[] = {
     /* op a1    a2     a3 */
     { 1, true, false, true },
     { 2, false, false, true },
+    { 3, true, false, true },
+    { 4, false, false, true },
 };
 
 /* LS §2.1. */
 const Machine machine_table[] = {
     /* name      id           ver word arith sig  commands */
-    { "ФЭСМ",    "ФЭСМ-3",    3,  45,  36,   0,   { CS_DEFINED, fesm_commands, sizeof fesm_commands / sizeof fesm_commands[0] } },
+    { "ФЭСМ",    "ФЭСМ-4",    4,  45,  36,   0,   { CS_DEFINED, fesm_commands, sizeof fesm_commands / sizeof fesm_commands[0] } },
     { "М220",    "М220-1",    1,  45,  36,   5,   { CS_OPAQUE, NULL, 0 } },
     { "БЭСМ6",   "БЭСМ6-1",   1,  48,  40,   6,   { CS_OPAQUE, NULL, 0 } },
     { "Минск22", "Минск22-1", 1,  36,  36,   6,   { CS_OPAQUE, NULL, 0 } },

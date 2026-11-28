@@ -1,5 +1,0 @@
-source: docs/vvodvyvod.md
-args: run --dump x,y
-exit: 0
-stdout: x=1
-stdout: y=5

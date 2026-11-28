@@ -1,0 +1,8 @@
+source: docs/vvodvyvod.md
+args: run --dump строк,СВВ
+exit: 0
+stdout: 6: привет
+stdout: 0: 
+stdout: 3: abc
+stdout: строк=3
+stdout: СВВ=1

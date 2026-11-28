@@ -123,7 +123,7 @@ begin const id tag = '1'; k := 1; t2 := 0;
       id 4 : p(id 5, id reg, id 6, id 7, γ, id tag)
 
 end;
-n := α / 5; input (program, n); i:=0; j:=0;
+input (program, α); i:=0; j:=0;
 
       st count :=0; par count :=0;
 
@@ -195,7 +195,7 @@ q11: st count := st count - 1; goto q10;
 
 q12: st count := st count + 1; st count ≤ κ ? yes q13; stop;
 
-q13: t1 ∉ 'end' ? yes q14; n := β / 3; output (record, n);
+q13: t1 ∉ 'end' ? yes q14; output (record, β);
 
    output (id list, γ); output (con list, δ); stop;
 

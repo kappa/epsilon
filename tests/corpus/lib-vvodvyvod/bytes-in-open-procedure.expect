@@ -1,0 +1,6 @@
+source: docs/vvodvyvod.md
+args: run --dump а1,а2,СВВ
+exit: 0
+stdout: а1=99
+stdout: а2=100
+stdout: СВВ=0

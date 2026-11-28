@@ -65,7 +65,7 @@ TEST(jump_out_of_body_abandons_call) {                          /* LS §7.8 */
 TEST(termination) {
     CHECK(t_run(P("x:=1"), "x", v) == R_FELL_OFF_END);                    /* LS §7.7: no implicit stop */
     CHECK(t_run(P("x:=y+1; стоп"), "", v) == R_UNINIT);
-    CHECK(t_run_with(P("М: на М"), (VmOpts){ 1u << 20, 1000, 1024, NULL, NULL }, "", v) == R_STEP_LIMIT);
+    CHECK(t_run_with(P("М: на М"), (VmOpts){ 1u << 20, 1000, 1024, NULL, NULL, false }, "", v) == R_STEP_LIMIT);
 }
 TEST(printer) {
     char out[64];
@@ -134,25 +134,48 @@ TEST(english_programs) {
     CHECK(t_run("начало замкнутая процедура П(a); a note begin r := a + 1 конец; П(1); стоп конец*", "r", v) == E_OK && v[0] == 2);
     CHECK(t_run("begin closed procedure P(a); прибавляет начало r := a + 1 end; P(1); stop end*", "r", v) == E_OK && v[0] == 2);
 }
-/* ФЭСМ-3 (2, 0, 0, r), docs/machines.md: the next character of standard input. */
+/* ФЭСМ-4 (2, 0, 0, r), docs/fesm.md: the next character of standard input. */
 #define R3 P("(2,0,0,a); (2,0,0,b); (2,0,0,c); стоп")
-#define READS(input, x, y, z) (t_run_io(R3, input, sizeof input - 1, "a,b,c", v, out, sizeof out) == E_OK \
+static VmOpts reader_opts;
+#define READS(input, x, y, z) (t_run_io_with(R3, reader_opts, input, sizeof input - 1, "a,b,c", v, out, sizeof out) == E_OK \
                                && v[0] == (x) && v[1] == (y) && v[2] == (z))
-enum { END = 1114112, BAD = 1114113 };
+enum { END = 1114112, BAD = 1114113, REP = 65533 };
 TEST(reader) {
     char out[8];
+    reader_opts = VM_DEFAULTS;
     CHECK(READS("AB", 65, 66, END));
     CHECK(READS("", END, END, END));
     CHECK(READS("я\n", 1103, 10, END));
     CHECK(READS("\xF0\x9F\x98\x80", 128512, END, END));
-    CHECK(READS("\xFF" "A", BAD, 65, END));
-    CHECK(READS("\xD1", BAD, END, END));                          /* cut short by the end of input */
-    CHECK(READS("\xE2\x82", BAD, BAD, END));
-    CHECK(READS("\xD1" "A", BAD, 65, END));                       /* cut short by another character */
-    CHECK(READS("\xC0\x80", BAD, BAD, END));                     /* overlong */
-    CHECK(READS("\xED\xA0\x80", BAD, BAD, BAD));                /* a surrogate */
-    CHECK(READS("\xF4\x90\x80\x80", BAD, BAD, BAD));           /* above U+10FFFF */
     CHECK(t_run(R3, "a,b,c", v) == E_OK && v[0] == END);         /* no input stream: end of input */
+}
+TEST(reader_undecodable) {                                        /* one result for each byte that is not part of valid UTF-8 */
+    char out[8];
+    for (int stops = 0; stops < 2; stops++) {
+        uint64_t B = stops ? BAD : REP;                           /* by default the replacement character U+FFFD */
+        reader_opts = VM_DEFAULTS;
+        reader_opts.undecodable_stops = stops;
+        CHECK(READS("\xFF" "A", B, 65, END));
+        CHECK(READS("\xD1", B, END, END));                        /* cut short by the end of input */
+        CHECK(READS("\xE2\x82", B, B, END));
+        CHECK(READS("\xD1" "A", B, 65, END));                     /* cut short by another character */
+        CHECK(READS("\xC0\x80", B, B, END));                     /* overlong */
+        CHECK(READS("\xED\xA0\x80", B, B, B));                   /* a surrogate */
+        CHECK(READS("\xF4\x90\x80\x80", B, B, B));               /* above U+10FFFF */
+    }
+}
+/* ФЭСМ-4 (3, x, 0, r) and (4, 0, 0, r), docs/fesm.md: one byte out, one byte in. */
+TEST(bytes) {
+    char out[8];
+    CHECK(t_run_io(P("(4,0,0,a); (4,0,0,b); (4,0,0,c); (4,0,0,d); стоп"), "\xFF\x00" "A", 3, "a,b,c,d", v, out, sizeof out) == E_OK);
+    CHECK(v[0] == 255 && v[1] == 0 && v[2] == 65 && v[3] == 256);            /* 256: the input has ended */
+    CHECK(t_run(P("(4,0,0,a); стоп"), "a", v) == E_OK && v[0] == 256);
+    CHECK(t_run_out(P("(3,255,0,r); (3,0,0,r); (3,65,0,r); стоп"), "r", v, out, sizeof out) == E_OK && v[0] == 0);
+    CHECK(memcmp(out, "\xFF\x00" "A", 3) == 0);
+    CHECK(t_run_out(P("(3,256,0,r); стоп"), "", v, out, sizeof out) == R_BAD_BYTE);
+    CHECK(t_run_out(P("x:=4294967361; (3,x,0,r); стоп"), "", v, out, sizeof out) == R_BAD_BYTE);
+    CHECK(t_run_io(P("(4,0,0,a); (2,0,0,b); (4,0,0,c); стоп"), "A\xD1\x8F" "B", 4, "a,b,c", v, out, sizeof out) == E_OK);
+    CHECK(v[0] == 65 && v[1] == 1103 && v[2] == 66);                         /* a character is taken whole */
 }
 TEST(reader_across_buffers) {
     static char big[70000]; char out[8];
@@ -183,6 +206,8 @@ int main(void) {
     RUN(printer_counts_one_step);
     RUN(command_as_jump_target);
     RUN(reader);
+    RUN(reader_undecodable);
+    RUN(bytes);
     RUN(reader_across_buffers);
     RUN(reader_prompt);
     RUN(english_programs);

@@ -36,10 +36,10 @@ TEST(machines) {
     CHECK(machine_find("БЭСМ6")->word_bits == 48 && machine_find("Минск22")->word_bits == 36);
     CHECK(machine_find("pdp11") == NULL);
     CHECK(machine_find("portable-45") == NULL && machine_find("фэсм") == NULL);
-    CHECK_STR(machine_find("ФЭСМ")->id, "ФЭСМ-3");
+    CHECK_STR(machine_find("ФЭСМ")->id, "ФЭСМ-4");
     CHECK(machine_find("БЭСМ6")->version == 1 && machine_count == 4);
-    CHECK(machine_find("ФЭСМ")->version == 3 && machine_find("ФЭСМ")->commands.kind == CS_DEFINED);
-    CHECK(command_find(machine_find("ФЭСМ"), 1) && command_find(machine_find("ФЭСМ"), 2) && !command_find(machine_find("ФЭСМ"), 3));
+    CHECK(machine_find("ФЭСМ")->version == 4 && machine_find("ФЭСМ")->commands.kind == CS_DEFINED);
+    CHECK(command_find(machine_find("ФЭСМ"), 1) && command_find(machine_find("ФЭСМ"), 2) && command_find(machine_find("ФЭСМ"), 4) && !command_find(machine_find("ФЭСМ"), 5));
     CHECK(machine_find("М220")->commands.kind == CS_OPAQUE && !command_find(machine_find("М220"), 1));
     CHECK(backend_find(machine_find("ФЭСМ"), NULL) && backend_find(machine_find("ФЭСМ"), "vm"));
     CHECK(!backend_find(machine_find("М220"), NULL) && !backend_find(machine_find("ФЭСМ"), "js"));
@@ -52,7 +52,7 @@ TEST(name_keys) {
 }
 TEST(diag_format) {
     Diag d = {0}; diag_add_file(&d, NULL, "t.eps"); char buf[256] = {0};
-    Expansion e = { { 9, 2, 0, 0 }, "выборка" };
+    Expansion e = { { 9, 2, 0, 0 }, "выборка", false };
     VEC_PUSH(NULL, d.exps, e); VEC_PUSH(NULL, d.exps, e);       /* index 1 is the real entry */
     if (!setjmp(d.jb)) diag_fail(&d, E_DUP_NAME, (SrcLoc){3, 5, 1, 0}, "name '%s'", "A");
     FILE *f = tmpfile(); if (!f) { T_FAIL("tmpfile failed"); return; }
@@ -64,8 +64,8 @@ TEST(diag_format) {
 }
 TEST(expansion_notes_capped) {
     Diag d = {0}; diag_add_file(&d, NULL, "t.eps"); char buf[2048] = {0};
-    VEC_PUSH(NULL, d.exps, ((Expansion){ { 0, 0, 0, 0 }, NULL }));
-    for (uint32_t i = 1; i <= 10; i++) VEC_PUSH(NULL, d.exps, ((Expansion){ { i, 1, i - 1, 0 }, "r" }));
+    VEC_PUSH(NULL, d.exps, ((Expansion){ { 0, 0, 0, 0 }, NULL, false }));
+    for (uint32_t i = 1; i <= 10; i++) VEC_PUSH(NULL, d.exps, ((Expansion){ { i, 1, i - 1, 0 }, "r", false }));
     diag_set(&d, E_OPEN_DEPTH, (SrcLoc){ 20, 1, 10, 0 }, "deep");
     FILE *f = tmpfile(); if (!f) { T_FAIL("tmpfile failed"); return; }
     diag_print(&d, f); rewind(f); fread(buf, 1, sizeof buf - 1, f); fclose(f);
@@ -94,8 +94,8 @@ TEST(diag_command_line) {
 TEST(diag_files) {
     Arena *a = arena_new(); Diag d = {0}; char buf[256] = {0};
     CHECK(diag_add_file(&d, a, "prog.eps") == 0 && diag_add_file(&d, a, "lib/Б.eps") == 1);
-    VEC_PUSH(a, d.exps, ((Expansion){ { 0, 0, 0, 0 }, NULL }));
-    VEC_PUSH(a, d.exps, ((Expansion){ { 7, 3, 0, 0 }, "м" }));          /* called from prog.eps */
+    VEC_PUSH(a, d.exps, ((Expansion){ { 0, 0, 0, 0 }, NULL, false }));
+    VEC_PUSH(a, d.exps, ((Expansion){ { 7, 3, 0, 0 }, "м", false }));          /* called from prog.eps */
     diag_set(&d, E_KIND, (SrcLoc){ 4, 9, 1, 1 }, "bad");                 /* body token in lib/Б.eps */
     FILE *f = tmpfile(); if (!f) { T_FAIL("tmpfile failed"); return; }
     diag_print(&d, f); rewind(f); fread(buf, 1, sizeof buf - 1, f); fclose(f);
