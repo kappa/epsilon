@@ -61,17 +61,17 @@ result, handled it and reached `стоп`.
 ## Printing
 
 EPSILON has no `print` statement. A program prints with the machine command
-`(1, x, 0, r)` of ФЭСМ-4, which sends the character whose code point is `x`
+`(1, x, 1, r)` of ФЭСМ-4, which sends the character whose code point is `x`
 to standard output and sets `r` to 0, or to 1 once output has failed
 ([docs/fesm.md](docs/fesm.md#machine-commands)). Save this as `digits.eps`:
 
 ```epsilon
 начало
     c:=48;
-Ц:  (1, c, 0, r);
+Ц:  (1, c, 1, r);
     c:=c+1;
     c≤57? да Ц;
-    (1, 10, 0, r);
+    (1, 10, 1, r);
     стоп
 конец*
 ```
@@ -95,7 +95,7 @@ in two layers. Text: `ВВОД СИМВОЛА` and `ВЫВОД СИМВОЛА` f
 `ВВОД СТРОКИ` and `ВЫВОД СТРОКИ` for one line. Raw bytes: `ВВОД(v, n)` and
 `ВЫВОД(v, n)` for `n` elements of a vector, each as the bytes its declared
 width needs; these are also the `input` and `output` of the authors' 1973
-programs. The machine has a byte command each way as well, `(3, x, 0, r)`
+programs. The machine has a byte command each way as well, `(3, x, 1, r)`
 and `(4, 0, 0, r)`.
 
 ## Usage
@@ -139,10 +139,10 @@ Add one to `digits.eps`:
 машина ФЭСМ;
 начало
     c:=48;
-Ц:  (1, c, 0, r);
+Ц:  (1, c, 1, r);
     c:=c+1;
     c≤57? да Ц;
-    (1, 10, 0, r);
+    (1, 10, 1, r);
     стоп
 конец*
 ```
@@ -186,9 +186,9 @@ point. Save this as `hello.eps`:
     n:=S[1];
     i:=1;
 Ц:  i:=i+1;
-    (1, S[i], 0, r);
+    (1, S[i], 1, r);
     i≤n? да Ц;
-    (1, 10, 0, r);
+    (1, 10, 1, r);
     стоп
 конец*
 ```

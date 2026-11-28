@@ -200,7 +200,7 @@ inputs and outputs alike, and it has no meaning in the IR itself: the
 machine's backends give it one. The IR therefore does not change when a
 machine gains a command.
 
-The listing form for the command `(1, x, 0, r)`, with `x` in cell 1 and `r`
+The listing form for the command `(1, x, 1, r)`, with `x` in cell 1 and `r`
 in cell 2 (the program is in `docs/ir.md`):
 
 ```
@@ -221,30 +221,35 @@ Two consequences:
 
 | Machine | Command set | Backends | Status |
 |---|---|---|---|
-| `ФЭСМ-4` | defined: four commands | `vm` | Implemented; the default |
+| `ФЭСМ-4` | defined: eight commands | `vm` | Implemented; the default |
 | `М220-1` | opaque | none | Check-only |
 | `БЭСМ6-1` | opaque | none | Check-only |
 | `Минск22-1` | opaque | none | Check-only |
 
 ### `ФЭСМ-4`
 
-`ФЭСМ-1` with a defined command set of four commands: the printer, added
-in version 2, the reader, added in version 3, and the byte printer and byte
-reader, added in version 4. Each version replaced the one before: the
-translator provides one version of each machine and keeps no earlier ones at
-this stage.
+`ФЭСМ-1` with a defined command set of eight commands: the printer, added
+in version 2, the reader, added in version 3, and in version 4 the byte
+printer and byte reader, channels, and the commands for files. Each version
+replaced the one before: the translator provides one version of each machine
+and keeps no earlier ones at this stage.
 
 | Command | Meaning |
 |---|---|
-| `(1, x, 0, r)` | Sends the character with code point `x`, as UTF-8 |
-| `(2, 0, 0, r)` | Takes the next character, decoded from UTF-8 |
-| `(3, x, 0, r)` | Sends the byte `x`, 0 … 255 |
-| `(4, 0, 0, r)` | Takes the next byte |
+| `(1, x, k, r)` | Sends the character with code point `x` to channel `k`, as UTF-8 |
+| `(2, 0, k, r)` | Takes the next character from channel `k`, decoded from UTF-8 |
+| `(3, x, k, r)` | Sends the byte `x`, 0 … 255, to channel `k` |
+| `(4, 0, k, r)` | Takes the next byte from channel `k` |
+| `(5, p, m, r)` | Opens the file named by the stored text at `p` in mode `m`; `r` is its channel |
+| `(6, 0, k, r)` | Closes channel `k` |
+| `(7, n, k, r)` | Moves channel `k` to byte `n` from the start |
+| `(10, 0, k, r)` | Tells where channel `k` is |
 
-Their results, their failures and the handling of input that is not a
-character are specified in `docs/fesm.md`, "Machine commands".
+Channel 0 is standard input, 1 standard output, 2 standard error.
+Their results, their failures, the modes and the handling of input that is
+not a character are specified in `docs/fesm.md`, "Machine commands".
 
-The printer works by lines:
+On the standard channels the printer works by lines:
 
 - Characters collect in the printer. Sending a line break (code point 10)
   transmits the line.
@@ -267,9 +272,7 @@ the program.
 Before it waits for input, the printer transmits what it holds, so that a
 prompt without a line break is seen.
 
-Every command leaves a field unused, written `0`. If channels or files come,
-that field can select one in a later version of the machine, with 0 staying
-the standard stream.
+The second field of every command selects a channel, which is how files came in without changing the form of a command.
 
 ### The historical machines: check only
 

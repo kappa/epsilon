@@ -107,7 +107,7 @@ expect old-version 1 check --machine ФЭСМ-1 "$sum" &&
 expect replaced-version 1 check --machine ФЭСМ-2 "$sum" &&
     has replaced-version err E_FEATURE_UNKNOWN
 
-printf 'начало (1,63,0,r); (2,0,0,c); (1,c,0,r); (1,10,0,r); (2,0,0,e); стоп конец*\n' > "$tmp/reader.eps"
+printf 'начало (1,63,1,r); (2,0,0,c); (1,c,1,r); (1,10,1,r); (2,0,0,e); стоп конец*\n' > "$tmp/reader.eps"
 if printf 'Q' | "$bin" run --dump e "$tmp/reader.eps" > "$tmp/out" 2> "$tmp/err"; then
     passed=$((passed + 1)); line_is reader 1 '?Q' && line_is reader 2 'e=1114112'
 else
@@ -305,7 +305,7 @@ if [ -e /dev/full ]; then
     # The printer's failure reaches the program at the line break: R_DIV_ZERO, not R_NEGATIVE.
     cat > "$tmp/printer.eps" <<'EOF'
 начало
-    (1,65,0,a); (1,10,0,b);
+    (1,65,1,a); (1,10,1,b);
     a=1? да Рано;
     b=1? да Отказ;
     стоп;
@@ -368,10 +368,10 @@ fi
 # A closed pipe is a printer failure the program sees, not a signal that kills it.
 cat > "$tmp/pipe.eps" <<'EOF'
 начало
-    (1,65,0,r); (1,10,0,r);
+    (1,65,1,r); (1,10,1,r);
     i:=0;
 М1: i:=i+1;
-    (1,65,0,r); (1,10,0,r);
+    (1,65,1,r); (1,10,1,r);
     r=1? да Отказ;
     i<20000? да М1;
     стоп;
@@ -388,7 +388,7 @@ else
 fi
 
 # Output written before a runtime failure, even an unfinished line, comes first in a combined log.
-printf 'начало (1,72,0,r); z:=0; y:=1/z конец*\n' > "$tmp/flush.eps"
+printf 'начало (1,72,1,r); z:=0; y:=1/z конец*\n' > "$tmp/flush.eps"
 "$bin" run "$tmp/flush.eps" > "$tmp/log" 2>&1
 if [ "$(head -c 1 "$tmp/log")" = H ] && grep -q R_DIV_ZERO "$tmp/log"; then
     passed=$((passed + 1))

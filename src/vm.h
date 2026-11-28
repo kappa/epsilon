@@ -14,8 +14,9 @@
 
 /* out: the printer; NULL accepts and discards every character. in: the reader's input; NULL is an empty input. */
 typedef struct { uint64_t memory_words, max_steps; unsigned max_call_depth; FILE *out, *in;
-                 bool undecodable_stops; } VmOpts;   /* the reader reports input that is not a character; else it gives U+FFFD */
-#define VM_DEFAULTS ((VmOpts){ 1u << 20, 0, 1024, NULL, NULL, false })     /* max_steps 0 = unlimited */
+                 bool undecodable_stops;             /* the reader reports input that is not a character; else it gives U+FFFD */
+                 FILE *err; } VmOpts;                /* channel 2 */
+#define VM_DEFAULTS ((VmOpts){ 1u << 20, 0, 1024, NULL, NULL, false, NULL })     /* max_steps 0 = unlimited */
 
 typedef struct Vm Vm;
 

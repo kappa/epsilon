@@ -6,11 +6,11 @@ machine commands, its data words, and what a backend for it must provide.
 None of this is a claim about historical EPSILON. ФЭСМ is the machine PE
 calls `portable-45`.
 
-Version 4 is version 1 with four machine commands ([Machine
+Version 4 is version 1 with eight machine commands ([Machine
 commands](#machine-commands)): the printer, added in version 2, the reader,
-added in version 3, and the byte printer and byte reader, added in version
-4. Version 4 also changed what the reader does with input that is not a
-character. The translator keeps no earlier version: `машина ФЭСМ-3;` and the
+added in version 3, and in version 4 the byte printer and byte reader,
+channels, and the commands that open, close and position files. Version 4
+also changed what the reader does with input that is not a character. The translator keeps no earlier version: `машина ФЭСМ-3;` and the
 ones before it are `E_FEATURE_UNKNOWN`. What a machine is, and the rules every command set
 of this project follows, are in `docs/machines.md`.
 
@@ -83,18 +83,72 @@ output that is not storage is `E_KIND`. A label on a command is a jump target
 only. A label that is used as data, or that stands on numbers only, makes its
 statement a data word, not a command; see [Data words](#data-words).
 
-ФЭСМ-4 has four commands. The machine stands in an environment that gives
-it two kinds of input and output on the same two streams, standard input and
-standard output: **characters**, which are Unicode code points and nothing
-else, and **bytes**, the 8-bit units of every present-day computer. A
-program needs both, and each has a command in each direction.
+ФЭСМ-4 has eight commands. The machine stands in an environment that gives
+it two kinds of input and output: **characters**, which are Unicode code
+points and nothing else, and **bytes**, the 8-bit units of every present-day
+computer. A program needs both, and each has a command in each direction.
+The rest open, close and position files.
 
-| Command | Fields | Meaning | Result | Failure |
-|---|---|---|---|---|
-| `(1, x, 0, r)` | `a1` = `x`. `a2` unused. `a3` = `r` | Sends the character whose Unicode code point is the value of `x` to the printer, encoded as UTF-8 | `r` is 0, or 1 if the printer is known to have failed | `x` is not a Unicode scalar value: `R_BAD_CHARACTER` |
-| `(2, 0, 0, r)` | `a1`, `a2` unused. `a3` = `r` | Takes the next character from standard input, decoded from UTF-8 | `r` is its code point, or 1 114 112 at the end of input, 1 114 114 if the input device failed; for input that is not a character, see below | None: every condition is reported in `r` |
-| `(3, x, 0, r)` | `a1` = `x`. `a2` unused. `a3` = `r` | Sends the byte `x` to standard output | `r` is 0, or 1 if the output is known to have failed | `x` is above 255: `R_BAD_BYTE` |
-| `(4, 0, 0, r)` | `a1`, `a2` unused. `a3` = `r` | Takes the next byte from standard input | `r` is the byte, 0 … 255, or 256 at the end of input, 257 if the input device failed | None: every condition is reported in `r` |
+The operation code is written in octal, so the eighth command is written
+`10`.
+
+| Command | Meaning | Result | Failure |
+|---|---|---|---|
+| `(1, x, k, r)` | Sends the character whose Unicode code point is `x` to channel `k`, encoded as UTF-8 | `r` is 0, or 1 if the channel cannot be written or is known to have failed | `x` is not a Unicode scalar value: `R_BAD_CHARACTER` |
+| `(2, 0, k, r)` | Takes the next character from channel `k`, decoded from UTF-8 | `r` is its code point, or 1 114 112 at the end of input, 1 114 114 if the channel cannot be read or failed; for input that is not a character, see below | None |
+| `(3, x, k, r)` | Sends the byte `x` to channel `k` | `r` is 0, or 1 as for `(1, …)` | `x` is above 255: `R_BAD_BYTE` |
+| `(4, 0, k, r)` | Takes the next byte from channel `k` | `r` is the byte, 0 … 255, or 256 at the end of input, 257 if the channel cannot be read or failed | None |
+| `(5, p, m, r)` | Opens the file whose name is the stored text at address `p`, in mode `m` | `r` is the new channel, 3 or more, or 0 if the file was not opened | `p` is not the address of readable cells: as any such read |
+| `(6, 0, k, r)` | Closes channel `k` | `r` is 0, or 1 if `k` is not an opened file or what it held could not be written | None |
+| `(7, n, k, r)` | The next transfer on channel `k` will be at byte `n` from the start of the file | `r` is 0, or 1 if that cannot be done | None |
+| `(10, 0, k, r)` | Tells where the next transfer on channel `k` will be | `r` is the byte number from the start, or a word of all ones, 35 184 372 088 831, if that cannot be told | None |
+
+In every command the first field is an input or unused, the second an input,
+the third the output. No command ends the program for a condition of the
+outside world: a file that is missing, a channel that is not open, the end
+of input and a failed device are all reported in `r`.
+
+### Channels
+
+A channel is a number that names a stream.
+
+| Channel | Is |
+|---|---|
+| 0 | Standard input, for the two readers only |
+| 1 | Standard output, for the two printers only |
+| 2 | Standard error, for the printers only |
+| 3 … 63 | Files the program has opened, numbered as they are opened; a closed number is given out again |
+
+A channel is one stream. The numbers of the first three are the ones every
+present-day system uses.
+
+**Opening.** The name is a stored text (`docs/strings.md`): its length, then
+one code point per cell. It is passed to the host as UTF-8 and means what
+the host says it means; a relative name is relative to the directory the
+translator was started in. The machine sets no limit on what may be opened:
+whoever runs the program confines it, if they want to, by the means of the
+host.
+
+| Mode | Opens for | A file that exists | A file that does not |
+|---|---|---|---|
+| 1 | Input | Is read from its start | Not opened |
+| 2 | Output | Loses its contents | Is created |
+| 3 | Output, added at its end | Is kept | Is created |
+| 4 | Both | Is kept, and both start at its beginning | Not opened |
+
+The file is not opened, and `r` is 0, when the host refuses, when the name
+is empty or longer than 4096 bytes or holds a value that is not a character
+or is 0, when the mode is none of the four, or when 61 files are already
+open.
+
+**Positions are counted in bytes** from the start of the file, for the
+character commands as well. Moving discards the end-of-input state, so a
+file can be read again. Channels 0, 1 and 2 cannot be closed or positioned.
+
+**Transmission.** Channels 1 and 2 transmit at a line break sent as a
+character, as described below for the printer. A file is transmitted when it
+is closed, when its buffer fills, and at the end of the run; an opened file
+is closed then if the program did not close it.
 
 The two readers report the outside world and never end the program. The
 character reader:
@@ -119,20 +173,20 @@ the program:
 
 Reading continues after the byte in both cases.
 
-**Characters and bytes are not meant to be mixed on one stream.** The
+**Characters and bytes are not meant to be mixed on one channel.** The
 character reader takes a whole UTF-8 sequence and the byte reader one byte,
 but a program that asks for both in turn, or sends both, gets no promise
-about how they interleave. A stream is text or it is bytes.
+about how they interleave. A channel is text or it is bytes.
 
 The byte printer does not transmit at a line break; bytes are transmitted
 when the buffer fills, before the next input, and at the end of the run. A
 failure is therefore usually learned late, and at the end of the run it is
 the write error, exit 2.
 
-Before it waits for input, the printer transmits what it holds, so that a
-prompt without a line break is seen.
+Before a reader waits on channel 0, the printer transmits what channel 1
+holds, so that a prompt without a line break is seen.
 
-The printer is standard output, and it works by lines:
+On channels 1 and 2 the printer works by lines:
 
 - Characters collect in the printer. Sending a line break (code point 10)
   transmits the line.
@@ -159,7 +213,7 @@ printed, on standard output.
 ```
 начало
     x:=65;
-    (1, x, 0, r);
+    (1, x, 1, r);
     стоп
 конец*
 ```
@@ -258,22 +312,14 @@ failures of this document. It must provide:
 - The operand locating order and the failure codes of `docs/ir.md`.
 - The return stack with procedure identity per frame and the abandoning rule
   (`docs/ir.md`, "Abandoning a call").
-- The printer: `cmd 1 A #0 -> D` reads `A`, fails with `R_BAD_CHARACTER` if
-  it is not a Unicode scalar value, writes it to the output stream as UTF-8,
-  transmits at least at code point 10, and writes 1 to `D` if the stream has
-  failed, else 0.
-- The reader: `cmd 2 #0 #0 -> D` writes to `D` the next character of the
-  input stream decoded from UTF-8, or one of the three values of [Machine
-  commands](#machine-commands), exactly as given there, after transmitting
-  what the printer holds; and the run option that chooses between U+FFFD and
-  1 114 113 for input that is not a character.
-- The byte printer: `cmd 3 A #0 -> D` reads `A`, fails with `R_BAD_BYTE` if
-  it is above 255, writes that byte to the output stream, and writes 1 to
-  `D` if the stream has failed, else 0.
-- The byte reader: `cmd 4 #0 #0 -> D` writes to `D` the next byte of the
-  input stream, or 256 at its end, or 257 if it failed, after transmitting
-  what the printer holds. A `cmd` with any other operation code is malformed
-  IR.
+- The eight machine commands, `cmd OP A B -> D`, exactly as [Machine
+  commands](#machine-commands) gives them: `A` the first field, `B` the
+  channel or the mode, `D` the result. That includes the 64 channels with 0,
+  1 and 2 standing for the standard streams, the transmission of channels 1
+  and 2 at a line break and of channel 1 before a read of channel 0, the run option that
+  chooses between U+FFFD and 1 114 113 for input that is not a character,
+  and the closing of opened files at the end of the run. A `cmd` with any
+  other operation code is malformed IR.
 - Lookup of a `--dump` name in `syms`, printing the cell as `NAME=decimal`, or
   `NAME=<undefined>` if no bit of it was written, after everything printed.
 - Failure reports at the instruction's `loc`.

@@ -19,6 +19,7 @@ static int vm_backend_run(const IrProgram *p, const RunOpts *o, FILE *out, Diag 
     VmOpts vo = o->vm;
     vo.out = out;
     vo.in = stdin;
+    vo.err = stderr;
     Vm *vm = vm_new(p, vo);
     int status = 0;
     if (vm_run(vm, d) != E_OK) {

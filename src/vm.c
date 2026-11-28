@@ -1,6 +1,7 @@
 #include "vm.h"
 
 #include <inttypes.h>
+#include <limits.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,6 +10,19 @@
 #include "util.h"
 
 typedef struct { uint32_t ret, proc; } Frame;   /* return address; index into p->procs of the called body */
+
+enum { CH_IN, CH_OUT, CH_ERR, CH_FIRST };          /* standard input, output, error; then opened files */
+enum { CHANNELS = 64 };
+
+/* in and out are one stream for a file opened both ways; last is then 'r' or 'w', the direction
+   of the last transfer, because C wants a positioning call between the two. */
+typedef struct {
+    FILE *in, *out;
+    bool open;
+    char last;
+    uint64_t in_final;     /* the reader: 0 while input lasts, else what every later read gives */
+    unsigned in_bad;       /* the reader: bytes of a broken sequence still to be reported */
+} Channel;
 
 struct Vm {
     const IrProgram *p;
@@ -22,8 +36,7 @@ struct Vm {
     uint64_t word_mask, arith_max;
     Diag *d;
     const Instr *in;       /* the executing instruction, for failure locations */
-    uint64_t in_final;     /* the reader: 0 while input lasts, else what every later read gives */
-    unsigned in_bad;       /* the reader: bytes of a broken sequence still to be reported */
+    Channel ch[CHANNELS];  /* the standard input, output and error, then opened files */
 };
 
 static uint64_t low_bits(unsigned n) { return n >= 64 ? UINT64_MAX : ((uint64_t)1 << n) - 1; }
@@ -46,11 +59,16 @@ Vm *vm_new(const IrProgram *p, VmOpts o) {
     vm->stack = xcalloc(o.max_call_depth, sizeof *vm->stack);
     vm->word_mask = low_bits(p->word_bits);
     vm->arith_max = low_bits(p->arith_bits);
+    vm->ch[CH_IN] = (Channel){ .in = o.in, .open = true };
+    vm->ch[CH_OUT] = (Channel){ .out = o.out, .open = true };
+    vm->ch[CH_ERR] = (Channel){ .out = o.err, .open = true };
     return vm;
 }
 
 void vm_free(Vm *vm) {
     if (!vm) return;
+    for (size_t k = CH_FIRST; k < CHANNELS; k++)
+        if (vm->ch[k].open) fclose(vm->ch[k].in ? vm->ch[k].in : vm->ch[k].out);
     free(vm->mem);
     free(vm->def);
     free(vm->stack);
@@ -300,54 +318,90 @@ static ErrCode allocate(Vm *vm, const Instr *in) {
     return write_opd(vm, &in->dst, first);
 }
 
-/* ФЭСМ (1, x, 0, r), docs/machines.md: the printer transmits at least at
-   each line break, and its error flag, never cleared, is the result. */
+enum { IN_END = 0x110000, IN_BAD_BYTE, IN_FAILED };
+enum { REPLACEMENT = 0xFFFD };
+enum { BYTE_END = 256, BYTE_FAILED };
+enum { MODE_IN = 1, MODE_OUT, MODE_APPEND, MODE_BOTH };
+enum { NAME_MAX_BYTES = 4096 };
+
+/* The channel a command's second field names, NULL if it is not open. */
+static ErrCode channel_of(Vm *vm, const Instr *in, Channel **ch) {
+    uint64_t k = 0;
+    ErrCode e;
+    if ((e = read_opd(vm, &in->b, &k))) return e;
+    *ch = k < CHANNELS && vm->ch[k].open ? &vm->ch[k] : NULL;
+    return E_OK;
+}
+
+/* The stream to write to: NULL if the channel cannot be written. *sink: it is a standard
+   channel with no stream, which takes anything. */
+static FILE *for_output(Vm *vm, Channel *ch, bool *sink) {
+    *sink = ch && !ch->out && (ch == &vm->ch[CH_OUT] || ch == &vm->ch[CH_ERR]);
+    if (!ch || !ch->out) return NULL;
+    if (ch->in == ch->out && ch->last == 'r') fseek(ch->out, 0, SEEK_CUR);
+    ch->last = 'w';
+    return ch->out;
+}
+
+static FILE *for_input(const Vm *vm, Channel *ch) {
+    if (!ch || !ch->in) return NULL;
+    if (ch == &vm->ch[CH_IN] && vm->ch[CH_OUT].out) fflush(vm->ch[CH_OUT].out);   /* so that a prompt is seen */
+    if (ch->in == ch->out && ch->last == 'w') fseek(ch->in, 0, SEEK_CUR);
+    ch->last = 'r';
+    return ch->in;
+}
+
+/* ФЭСМ (1, x, k, r), docs/fesm.md: a character to channel k. The standard channels
+   transmit at least at each line break. The error flag, never cleared, is the result. */
 static ErrCode print_char(Vm *vm, const Instr *in) {
     uint64_t c = 0;
     char bytes[4];
     int n;
     ErrCode e;
+    Channel *ch;
+    bool sink;
     if ((e = read_opd(vm, &in->a, &c))) return e;
     if (c > 0x10FFFF || !(n = utf8_encode((uint32_t)c, bytes)))
         return fail(vm, R_BAD_CHARACTER, "%" PRIu64 " is not a Unicode scalar value", c);
-    FILE *f = vm->o.out;
-    if (!f) return write_opd(vm, &in->dst, 0);
+    if ((e = channel_of(vm, in, &ch))) return e;
+    FILE *f = for_output(vm, ch, &sink);
+    if (!f) return write_opd(vm, &in->dst, sink ? 0 : 1);
     fwrite(bytes, 1, (size_t)n, f);
-    if (c == 10) fflush(f);
+    if (c == 10 && ch < &vm->ch[CH_FIRST]) fflush(f);
     return write_opd(vm, &in->dst, ferror(f) ? 1 : 0);
 }
 
-enum { IN_END = 0x110000, IN_BAD_BYTE, IN_FAILED };
-enum { REPLACEMENT = 0xFFFD };
-enum { BYTE_END = 256, BYTE_FAILED };
-
-/* The next byte, or -1 with vm->in_final set once the input has ended or failed. */
-static int in_byte(Vm *vm) {
-    int b = vm->o.in ? getc(vm->o.in) : EOF;
-    if (b == EOF) vm->in_final = vm->o.in && ferror(vm->o.in) ? IN_FAILED : IN_END;
+/* The next byte, or -1 with ch->in_final set once the input has ended or failed. */
+static int in_byte(Channel *ch) {
+    int b = getc(ch->in);
+    if (b == EOF) ch->in_final = ferror(ch->in) ? IN_FAILED : IN_END;
     return b;
 }
 
-/* ФЭСМ (2, 0, 0, r), docs/machines.md: the next character of the input, decoded from
-   UTF-8, or IN_END, or IN_BAD_BYTE once for each byte that is not part of valid UTF-8,
-   or IN_FAILED. The printer transmits what it holds first, so that a prompt is seen. */
+/* ФЭСМ (2, 0, k, r), docs/fesm.md: the next character of channel k, decoded from UTF-8,
+   or IN_END, or IN_FAILED; once for each byte that is not part of valid UTF-8, U+FFFD or
+   IN_BAD_BYTE. */
 static ErrCode read_char(Vm *vm, const Instr *in) {
+    Channel *ch;
+    ErrCode e;
+    if ((e = channel_of(vm, in, &ch))) return e;
+    if (ch == &vm->ch[CH_IN] && !ch->in) return write_opd(vm, &in->dst, IN_END);   /* no input stream */
+    if (!for_input(vm, ch)) return write_opd(vm, &in->dst, IN_FAILED);
     uint64_t bad = vm->o.undecodable_stops ? IN_BAD_BYTE : REPLACEMENT;
-    if (vm->in_bad) { vm->in_bad--; return write_opd(vm, &in->dst, bad); }
-    if (vm->in_final) return write_opd(vm, &in->dst, vm->in_final);
-    if (vm->o.out) fflush(vm->o.out);
-    int b = in_byte(vm);
-    if (b < 0) return write_opd(vm, &in->dst, vm->in_final);
+    if (ch->in_bad) { ch->in_bad--; return write_opd(vm, &in->dst, bad); }
+    if (ch->in_final) return write_opd(vm, &in->dst, ch->in_final);
+    int b = in_byte(ch);
+    if (b < 0) return write_opd(vm, &in->dst, ch->in_final);
     if (b < 0x80) return write_opd(vm, &in->dst, (uint64_t)b);
     /* Unicode Table 3-7: the range of the second byte depends on the first. */
     int more = b >= 0xC2 && b <= 0xDF ? 1 : b >= 0xE0 && b <= 0xEF ? 2 : b >= 0xF0 && b <= 0xF4 ? 3 : 0;
     int lo = b == 0xE0 ? 0xA0 : b == 0xF0 ? 0x90 : 0x80, hi = b == 0xED ? 0x9F : b == 0xF4 ? 0x8F : 0xBF;
     uint32_t cp = (uint32_t)b & (more == 1 ? 0x1F : more == 2 ? 0x0F : 0x07);
     for (int k = 0; k < more; k++, lo = 0x80, hi = 0xBF) {
-        int c = in_byte(vm);
+        int c = in_byte(ch);
         if (c < lo || c > hi) {                       /* the bytes taken so far are each reported */
-            if (c >= 0) ungetc(c, vm->o.in);
-            vm->in_bad = (unsigned)k;
+            if (c >= 0) ungetc(c, ch->in);
+            ch->in_bad = (unsigned)k;
             return write_opd(vm, &in->dst, bad);
         }
         cp = cp << 6 | ((uint32_t)c & 0x3F);
@@ -355,25 +409,106 @@ static ErrCode read_char(Vm *vm, const Instr *in) {
     return write_opd(vm, &in->dst, more ? cp : bad);
 }
 
-/* ФЭСМ (3, x, 0, r), docs/fesm.md: one byte to the output. It is not transmitted at once. */
+/* ФЭСМ (3, x, k, r), docs/fesm.md: one byte to channel k. It is not transmitted at once. */
 static ErrCode print_byte(Vm *vm, const Instr *in) {
     uint64_t b = 0;
     ErrCode e;
+    Channel *ch;
+    bool sink;
     if ((e = read_opd(vm, &in->a, &b))) return e;
     if (b > 255) return fail(vm, R_BAD_BYTE, "%" PRIu64 " is not a byte: a byte is 0 to 255", b);
-    FILE *f = vm->o.out;
-    if (!f) return write_opd(vm, &in->dst, 0);
+    if ((e = channel_of(vm, in, &ch))) return e;
+    FILE *f = for_output(vm, ch, &sink);
+    if (!f) return write_opd(vm, &in->dst, sink ? 0 : 1);
     putc((int)b, f);
     return write_opd(vm, &in->dst, ferror(f) ? 1 : 0);
 }
 
-/* ФЭСМ (4, 0, 0, r), docs/fesm.md: the next byte of the input, or BYTE_END, or BYTE_FAILED. */
+/* ФЭСМ (4, 0, k, r), docs/fesm.md: the next byte of channel k, or BYTE_END, or BYTE_FAILED. */
 static ErrCode read_byte(Vm *vm, const Instr *in) {
-    if (vm->in_final) return write_opd(vm, &in->dst, vm->in_final == IN_END ? BYTE_END : BYTE_FAILED);
-    if (vm->o.out) fflush(vm->o.out);
-    int b = in_byte(vm);
-    if (b < 0) return write_opd(vm, &in->dst, vm->in_final == IN_END ? BYTE_END : BYTE_FAILED);
+    Channel *ch;
+    ErrCode e;
+    if ((e = channel_of(vm, in, &ch))) return e;
+    if (ch == &vm->ch[CH_IN] && !ch->in) return write_opd(vm, &in->dst, BYTE_END);
+    if (!for_input(vm, ch)) return write_opd(vm, &in->dst, BYTE_FAILED);
+    if (ch->in_final) return write_opd(vm, &in->dst, ch->in_final == IN_END ? BYTE_END : BYTE_FAILED);
+    int b = in_byte(ch);
+    if (b < 0) return write_opd(vm, &in->dst, ch->in_final == IN_END ? BYTE_END : BYTE_FAILED);
     return write_opd(vm, &in->dst, (uint64_t)b);
+}
+
+/* ФЭСМ (5, p, m, r), docs/fesm.md: opens the file named by the stored text at address p in
+   mode m. The result is its channel, or 0 if it was not opened. */
+static ErrCode open_channel(Vm *vm, const Instr *in) {
+    uint64_t p = 0, mode = 0, n = 0, c = 0;
+    char name[NAME_MAX_BYTES + 4];
+    size_t len = 0, k = CH_FIRST;
+    ErrCode e;
+    if ((e = read_opd(vm, &in->a, &p)) || (e = read_opd(vm, &in->b, &mode)) || (e = read_cell(vm, p, &n))) return e;
+    bool ok = n > 0 && n <= NAME_MAX_BYTES;
+    for (uint64_t i = 1; ok && i <= n; i++) {
+        if ((e = read_cell(vm, p + i, &c))) return e;
+        int bytes = c > 0 && c <= 0x10FFFF ? utf8_encode((uint32_t)c, name + len) : 0;
+        ok = bytes > 0 && (len += (size_t)bytes) <= NAME_MAX_BYTES;
+    }
+    name[len] = '\0';
+    while (k < CHANNELS && vm->ch[k].open) k++;
+    FILE *f = NULL;
+    if (ok && k < CHANNELS) {
+        if (mode == MODE_IN) f = fopen(name, "rb");
+        else if (mode == MODE_OUT) f = fopen(name, "wb");
+        else if (mode == MODE_APPEND) f = fopen(name, "ab");
+        else if (mode == MODE_BOTH) f = fopen(name, "r+b");
+    }
+    if (!f) return write_opd(vm, &in->dst, 0);
+    vm->ch[k] = (Channel){ .in = mode == MODE_IN || mode == MODE_BOTH ? f : NULL,
+                           .out = mode == MODE_IN ? NULL : f, .open = true };
+    return write_opd(vm, &in->dst, k);
+}
+
+/* The stream of an opened file, NULL for anything else. */
+static FILE *file_of(const Vm *vm, const Channel *ch) {
+    return ch && ch >= &vm->ch[CH_FIRST] ? (ch->in ? ch->in : ch->out) : NULL;
+}
+
+/* ФЭСМ (6, 0, k, r), docs/fesm.md: closes channel k. 0, or 1 if it is not an opened file or
+   what it held could not be written. */
+static ErrCode close_channel(Vm *vm, const Instr *in) {
+    Channel *ch;
+    ErrCode e;
+    if ((e = channel_of(vm, in, &ch))) return e;
+    FILE *f = file_of(vm, ch);
+    if (!f) return write_opd(vm, &in->dst, 1);
+    bool failed = ferror(f) != 0;
+    failed = fclose(f) != 0 || failed;
+    *ch = (Channel){0};
+    return write_opd(vm, &in->dst, failed ? 1 : 0);
+}
+
+/* ФЭСМ (7, n, k, r), docs/fesm.md: the next transfer on channel k is at byte n from the
+   start. 0, or 1 if it could not be done. */
+static ErrCode move_channel(Vm *vm, const Instr *in) {
+    uint64_t n = 0;
+    Channel *ch;
+    ErrCode e;
+    if ((e = read_opd(vm, &in->a, &n)) || (e = channel_of(vm, in, &ch))) return e;
+    FILE *f = file_of(vm, ch);
+    if (!f || n > (uint64_t)LONG_MAX || fseek(f, (long)n, SEEK_SET) != 0) return write_opd(vm, &in->dst, 1);
+    ch->in_final = 0;
+    ch->in_bad = 0;
+    ch->last = 0;
+    return write_opd(vm, &in->dst, 0);
+}
+
+/* ФЭСМ (8, 0, k, r), docs/fesm.md: the byte at which the next transfer on channel k will be,
+   or a word of all ones if that cannot be told. */
+static ErrCode tell_channel(Vm *vm, const Instr *in) {
+    Channel *ch;
+    ErrCode e;
+    if ((e = channel_of(vm, in, &ch))) return e;
+    FILE *f = file_of(vm, ch);
+    long at = f ? ftell(f) : -1;
+    return write_opd(vm, &in->dst, at < 0 ? vm->word_mask : (uint64_t)at);
 }
 
 static const char *arith_sign(const Vm *vm, char op) {
@@ -532,6 +667,10 @@ static int step(Vm *vm, uint32_t *pc) {
         case 2: return read_char(vm, in);
         case 3: return print_byte(vm, in);
         case 4: return read_byte(vm, in);
+        case 5: return open_channel(vm, in);
+        case 6: return close_channel(vm, in);
+        case 7: return move_channel(vm, in);
+        case 8: return tell_channel(vm, in);
         default: bad_ir(vm, "unknown machine command");
         }
     }

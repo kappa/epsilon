@@ -39,7 +39,7 @@ TEST(machines) {
     CHECK_STR(machine_find("ФЭСМ")->id, "ФЭСМ-4");
     CHECK(machine_find("БЭСМ6")->version == 1 && machine_count == 4);
     CHECK(machine_find("ФЭСМ")->version == 4 && machine_find("ФЭСМ")->commands.kind == CS_DEFINED);
-    CHECK(command_find(machine_find("ФЭСМ"), 1) && command_find(machine_find("ФЭСМ"), 2) && command_find(machine_find("ФЭСМ"), 4) && !command_find(machine_find("ФЭСМ"), 5));
+    CHECK(command_find(machine_find("ФЭСМ"), 1) && command_find(machine_find("ФЭСМ"), 2) && command_find(machine_find("ФЭСМ"), 8) && !command_find(machine_find("ФЭСМ"), 9));
     CHECK(machine_find("М220")->commands.kind == CS_OPAQUE && !command_find(machine_find("М220"), 1));
     CHECK(backend_find(machine_find("ФЭСМ"), NULL) && backend_find(machine_find("ФЭСМ"), "vm"));
     CHECK(!backend_find(machine_find("М220"), NULL) && !backend_find(machine_find("ФЭСМ"), "js"));

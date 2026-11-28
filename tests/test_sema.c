@@ -67,10 +67,10 @@ TEST(machine_command_checks) {
     CHECK(S("x:=65; (1, x, 0, r); y:=r", PO) == E_OK);
     CHECK(S("(1, 65, 0, r)", PO) == E_OK);
     CHECK(S("список A[4×9]; A[1]:=65; (1, A[1], 0, A[2])", PO) == E_OK);
-    CHECK(S("(5, 65, 0, r)", PO) == M_COMMAND && t_loc().col == 9);
+    CHECK(S("(12, 65, 0, r)", PO) == M_COMMAND && t_loc().col == 9);
     CHECK(S("(50, 2500, 0, 0)", PO) == M_COMMAND);
-    CHECK(S("(1, 65, 5, r)", PO) == M_COMMAND);
-    CHECK(S("(1, 65, x, r)", PO) == M_COMMAND);
+    CHECK(S("(1, 65, 5, r)", PO) == E_OK && S("(1, 65, x, r)", PO) == E_OK);        /* the second field is the channel */
+    CHECK(S("(2, 5, 0, r)", PO) == M_COMMAND);
     CHECK(S("(1, 65, 0, 0)", PO) == E_KIND);
     CHECK(S("константа N=101; (1, 65, 0, N)", PO) == E_KIND);
     CHECK(S("замкнутая процедура П; начало конец; (1, П, 0, r)", PO) == E_KIND);
@@ -121,7 +121,7 @@ TEST(strings) {
     CHECK(SS("(1, \"а\", 0, r); стоп") == E_OK);
     CHECK(SS("x:=↑\"а\"; стоп") == E_KIND);
     CHECK(SS("(1, 65, 0, \"а\"); стоп") == E_KIND);
-    CHECK(SS("(1, 65, \"а\", r); стоп") == M_COMMAND);
+    CHECK(SS("(2, \"а\", 0, r); стоп") == M_COMMAND);
     CHECK(SS("код 'к'=101; x:='к'; стоп") == E_OK);                       /* single quotes unaffected */
     CHECK(t_err("начало x:=\"да\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_CHAR);
     CHECK(t_err("начало x:=\"да; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_UNTERMINATED_QUOTE);
@@ -193,11 +193,13 @@ TEST(ls_0_4) {                                                     /* [SYS72] §
 TEST(reader_command_checks) {
     CHECK(S("(2, 0, 0, r)", PO) == E_OK);
     CHECK(S("(2, 1, 0, r)", PO) == M_COMMAND);
-    CHECK(S("(2, 0, 1, r)", PO) == M_COMMAND);
+    CHECK(S("(2, 1, 0, r)", PO) == M_COMMAND);
     CHECK(S("(2, 0, 0, 5)", PO) == E_KIND);
-    CHECK(S("(5, 0, 0, r)", PO) == M_COMMAND);
+    CHECK(S("(11, 0, 0, r)", PO) == M_COMMAND);
     CHECK(S("(3, 65, 0, r); (4, 0, 0, r)", PO) == E_OK);                       /* the byte commands */
-    CHECK(S("(3, 65, 1, r)", PO) == M_COMMAND && S("(4, 1, 0, r)", PO) == M_COMMAND);
+    CHECK(S("(4, 1, 0, r)", PO) == M_COMMAND);
+    CHECK(S("(3, 65, k, r); (2, 0, 1, r); (5, t, 1, k); (6, 0, k, r); (7, 0, k, r); (10, 0, k, r)", PO) == E_OK);   /* channels; the code is octal */
+    CHECK(S("(6, 1, k, r)", PO) == M_COMMAND && S("(10, 1, k, r)", PO) == M_COMMAND && S("(12, 0, 0, r)", PO) == M_COMMAND);
     CHECK(t_err("машина ФЭСМ-4; начало стоп конец*", NULL, STAGE_SEMA) == E_OK);
     CHECK(t_err("машина ФЭСМ-3; начало стоп конец*", NULL, STAGE_SEMA) == t_err("машина ФЭСМ-1; начало стоп конец*", NULL, STAGE_SEMA));
     CHECK(t_err("машина ФЭСМ-3; начало стоп конец*", NULL, STAGE_SEMA) != E_OK);

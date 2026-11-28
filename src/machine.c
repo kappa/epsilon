@@ -6,10 +6,14 @@
 
 static const Command fesm_commands[] = {
     /* op a1    a2     a3 */
-    { 1, true, false, true },
-    { 2, false, false, true },
-    { 3, true, false, true },
-    { 4, false, false, true },
+    { 1, true, true, true },      /* a character out;  a2: the channel */
+    { 2, false, true, true },     /* a character in */
+    { 3, true, true, true },      /* a byte out */
+    { 4, false, true, true },     /* a byte in */
+    { 5, true, true, true },      /* open: a1 the name, a2 the mode */
+    { 6, false, true, true },     /* close */
+    { 7, true, true, true },      /* move to a1 bytes from the start */
+    { 8, false, true, true },     /* tell */
 };
 
 /* LS §2.1. */

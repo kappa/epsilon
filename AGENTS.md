@@ -67,18 +67,22 @@ Done:
   checks, IR, VM.
 - Machine `ФЭСМ-4` (formerly `portable-45@0.1`), executable, the default. It
   replaced `ФЭСМ-3` and the versions before it, which are no longer
-  accepted. Its defined command set has four commands, characters and
-  bytes each way on standard input and output. The printer `(1, x, 0, r)`
-  sends code point `x` as UTF-8 and stores 1 in `r` if output has failed,
-  else 0; a value that is not a Unicode scalar value is `R_BAD_CHARACTER`.
-  The reader `(2, 0, 0, r)` gives the next character, or 1114112 at the end
-  of input, 1114114 on a device failure; a byte that is not valid UTF-8 is
-  U+FFFD, or 1114113 under `run --undecodable stop` (`VmOpts`). The byte
-  printer `(3, x, 0, r)` sends one byte, above 255 `R_BAD_BYTE`; the byte
-  reader `(4, 0, 0, r)` gives 0–255, 256 at the end, 257 on a failure.
-  Readers never fail. Mixing characters and bytes on one stream is not
-  promised to work. A command lowers to the generic IR instruction `cmd`,
-  which only the VM gives a meaning.
+  accepted. Its defined command set has eight commands. Four move data:
+  the printer `(1, x, k, r)` sends code point `x` as UTF-8 (not a Unicode
+  scalar value: `R_BAD_CHARACTER`); the reader `(2, 0, k, r)` gives the
+  next character, 1114112 at the end, 1114114 on a failure, and for a byte
+  that is not valid UTF-8 U+FFFD, or 1114113 under `run --undecodable
+  stop`; the byte printer `(3, x, k, r)` sends one byte (above 255:
+  `R_BAD_BYTE`); the byte reader `(4, 0, k, r)` gives 0–255, 256 at the
+  end, 257 on a failure. The second field `k` is a channel: 0 standard
+  input, 1 standard output, 2 standard error, 3–63 files. Four are for files:
+  `(5, p, m, r)` opens the file named by the stored text at `p` in mode 1–4
+  and gives its channel or 0; `(6, 0, k, r)` closes; `(7, n, k, r)` moves to byte `n` from the
+  start; `(10, 0, k, r)` tells. Operation codes are octal, so the eighth
+  command is written 10. No command fails for a condition of the outside world.
+  Mixing characters and bytes on one channel is not promised to work. A
+  command lowers to the generic IR instruction `cmd`, which only the VM
+  gives a meaning.
 - Machines `М220-1`, `БЭСМ6-1`, `Минск22-1` (formerly `m220`, `besm6`,
   `minsk22`): check-only. They apply their historical restrictions and fail
   lowering with `M_NO_BACKEND`. The old ids and the options `--profile` and
