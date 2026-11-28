@@ -3,8 +3,7 @@
 #include <inttypes.h>
 #include <limits.h>
 
-enum { MAX_WIDTHS = sizeof ((Stmt *)0)->widths / sizeof ((Stmt *)0)->widths[0],
-       MAX_CLOSED_NESTING = 256 };       /* same as open-procedure nesting; bounds the recursion of every stage */
+enum { CLOSED_NESTING_MAX = 256 };       /* same as open-procedure nesting; bounds the recursion of every stage */
 
 typedef struct {
     Arena *a; Diag *d; const Machine *machine; bool strict;
@@ -188,7 +187,7 @@ static void parse_simple(Parser *p, Stmt *s) {
 
 static void add_width(Parser *p, Stmt *s, const Token *t) {
     uint64_t w = number(p, t);
-    if (s->nwidths == MAX_WIDTHS) diag_fail(p->d, E_WIDTH, t->loc, "more than %u syllables", (unsigned)MAX_WIDTHS);
+    if (s->nwidths == SYLLABLES_MAX) diag_fail(p->d, E_WIDTH, t->loc, "more than %u syllables", (unsigned)SYLLABLES_MAX);
     if (w > UINT_MAX) diag_fail(p->d, E_WIDTH, t->loc, "width %s is too large", t->text);
     s->widths[s->nwidths++] = (unsigned)w;
 }
@@ -326,9 +325,9 @@ static void parse_stmts(Parser *p, StmtVec *out);
 /* LS §7.8; the annotation was removed by the lexer. */
 static void parse_closed(Parser *p, Stmt *s) {
     Token *closed = next(p);
-    if (++p->closed_depth > MAX_CLOSED_NESTING)
+    if (++p->closed_depth > CLOSED_NESTING_MAX)
         diag_fail(p->d, E_NESTING, closed->loc, "closed procedure declarations nested deeper than %u levels",
-                  (unsigned)MAX_CLOSED_NESTING);
+                  (unsigned)CLOSED_NESTING_MAX);
     expect(p, T_PROC, "'процедура'");
     Token *name = expect_program_name(p);
     s->kind = ST_PROC;

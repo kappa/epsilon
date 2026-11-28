@@ -46,7 +46,7 @@ const char *diag_file_name(const Diag *d, uint32_t file) {
     return file < d->files.len ? d->files.data[file] : "?";
 }
 
-enum { MAX_NOTES = 8 };   /* expansion notes printed before the rest are summarised */
+enum { NOTES_MAX = 8 };   /* expansion notes printed before the rest are summarised */
 
 static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, const char *msg) {
     if (loc.line == 0) {   /* from a command-line option: no source position */
@@ -59,15 +59,15 @@ static void print_record(const Diag *d, FILE *out, ErrCode code, SrcLoc loc, con
     const Expansion *first_unprinted = NULL;
     for (uint32_t i = loc.exp; i != 0 && i < d->exps.len && steps < d->exps.len; i = d->exps.data[i].call.exp) {
         const Expansion *e = &d->exps.data[i];
-        if (steps++ == MAX_NOTES) first_unprinted = e;
-        if (steps > MAX_NOTES) continue;
+        if (steps++ == NOTES_MAX) first_unprinted = e;
+        if (steps > NOTES_MAX) continue;
         fprintf(out, "%s:%lu:%lu: note: in expansion of %s '%s'\n", diag_file_name(d, e->call.file),
                 (unsigned long)e->call.line, (unsigned long)e->call.col, e->construct ? "the construct" : "open procedure", e->macro);
     }
     if (first_unprinted)
         fprintf(out, "%s:%lu:%lu: note: … and %zu more expansion level%s\n", diag_file_name(d, first_unprinted->call.file),
                 (unsigned long)first_unprinted->call.line, (unsigned long)first_unprinted->call.col,
-                steps - MAX_NOTES, steps - MAX_NOTES == 1 ? "" : "s");
+                steps - NOTES_MAX, steps - NOTES_MAX == 1 ? "" : "s");
 }
 
 /* Names are shown as written: drops each NAME_MARK and the file index after it. */

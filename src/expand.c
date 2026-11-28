@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-enum { DEPTH_MAX = 256, SIZE_MAX_TOKENS = 4000000 };
+enum { DEPTH_MAX = 256, EXPANDED_TOKENS_MAX = 4000000 };
 
 typedef struct {
     MacroName id; size_t keylen; uint32_t scope;   /* keylen: bytes before any NAME_MARK; scope: see name_scope() */
@@ -78,8 +78,8 @@ static void add_macro(Expander *x, Macro m) {
 }
 
 static void emit(Expander *x, const Token *t) {
-    if (x->out.len >= SIZE_MAX_TOKENS)
-        diag_fail(x->d, E_OPEN_SIZE, t->loc, "expanded program exceeds %u tokens", (unsigned)SIZE_MAX_TOKENS);
+    if (x->out.len >= EXPANDED_TOKENS_MAX)
+        diag_fail(x->d, E_OPEN_SIZE, t->loc, "expanded program exceeds %u tokens", (unsigned)EXPANDED_TOKENS_MAX);
     VEC_PUSH(x->a, x->out, *t);
 }
 
@@ -204,9 +204,9 @@ static size_t define(Expander *x, const Token *s, size_t n, size_t i, bool start
 static void scan(Expander *x, const Token *s, size_t n, unsigned depth);
 
 static void push_copy(Expander *x, TokenVec *v, Token t, const Token *site) {
-    if (++x->copied > SIZE_MAX_TOKENS)
+    if (++x->copied > EXPANDED_TOKENS_MAX)
         diag_fail(x->d, E_OPEN_SIZE, site->loc, "open procedure expansion produces more than %u tokens",
-                  (unsigned)SIZE_MAX_TOKENS);
+                  (unsigned)EXPANDED_TOKENS_MAX);
     VEC_PUSH(x->a, *v, t);
 }
 
