@@ -1,0 +1,7 @@
+source: docs/katun.md
+args: run --dump a
+exit: 0
+stdout: дело
+stdout: дальше
+stdout: a=0
+stderr: строка 3: беда

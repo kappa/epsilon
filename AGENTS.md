@@ -135,10 +135,12 @@ Done:
   ending inside an element 7. `СЧВВ` counts what a transfer moved. Files:
   `ФАЙЛ(имя, режим, к)`, `ЗАКРЫТЬ ФАЙЛ(к)`, `КАНАЛ ВВОДА(к)` and
   `КАНАЛ ВЫВОДА(к)` to select the current channels, which are state in the
-  library, `ПЕРЕМОТАТЬ`, `ПОЗИЦИЯ`.
+  library, `КАНАЛЫ(в, ы)` to learn them, `ПЕРЕМОТАТЬ`, `ПОЗИЦИЯ`.
 - The library `Катунь-1` (`docs/katun.md`): `lib/Катунь.eps`, written in
   EPSILON on `ВЫВОД СИМВОЛА` of ВводВывод, which it needs; it uses no
-  machine command; its `КАНАЛ(k)` selects the output channel. No C code
+  machine command; its `КАНАЛ(k)` selects the output channel; `ЖУРНАЛ`
+  ends a line like `СТРОКА` but sends it to standard error; the first
+  argument of `ЧИСЛО` is how many last digits stand after a decimal point. No C code
   knows its name.
 - Data words (`docs/fesm.md`, "Data words"): on ФЭСМ a label that is read,
   assigned or under `↑`, or that stands on numbers only, makes the
@@ -148,13 +150,14 @@ Done:
   puts the words in `IrProgram.data` after the string texts and one
   `trap R_DATA_EXECUTED` where each block stands.
 - The extension `строки-1` (`docs/strings.md`), a row of
-  `feature_table`, accepted on every machine. A string is an operand whose
+  `feature_table`, on ФЭСМ only (its file names the machine and holds
+  `КОПИЯ(откуда, куда, сколько)` and `СРАВНИТЬ СТРОКИ(а, б, итог)`). A string is an operand whose
   value is the address of its stored text: `1 + n` cells, the length and then
   one code point per cell. Lowering puts all texts in `IrProgram.data`
   (`ndata` cells), placed after the named storage and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (182 programs), docs.
+- CLI, conformance corpus (187 programs), docs.
 
 Not started:
 
@@ -208,7 +211,7 @@ program tokens, `Config.machine`, and the file of each token's `loc`.
 | `src/backend.[ch]` | Backend registry, each backend naming one machine and version (`vm` for `ФЭСМ-4` only); `backend_find(machine, name)`; `--dump` output |
 | `src/main.c` | CLI |
 | `lib/Катунь.eps` | The library Katun, in EPSILON. `lib/` is the default library directory of a build |
-| `lib/строки.eps` | The file of the built-in extension `строки`: a header only |
+| `lib/строки.eps` | The file of the built-in extension `строки`, with its procedures in EPSILON: `КОПИЯ` (cells, like `memmove`) and `СРАВНИТЬ СТРОКИ` |
 | `lib/ВводВывод.eps` | The library part of `ВводВывод` |
 | `examples/` | Programs that are not tests. `ascii_operators.eps` turns the eleven non-ASCII operators of a source text into their ASCII aliases (`test_cli.sh` runs it); `bitm_str_lab/` holds exercises |
 
@@ -221,7 +224,7 @@ Tests:
 | `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
 | `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, both extensions, exact case, directories named `.eps`) |
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
-| `tests/lib/f` | The files of the features in `test_header.c`'s own feature table |
+| `tests/lib/f` | The files of the features in `test_header.c`'s own feature table; its bare `строки.eps` also serves `test_lower.c` and `test_parser.c` |
 | `tests/lib/d`, `tests/lib/e` | `строки.eps` with a procedure, and one lacking `описание`: the file of a built-in feature, for the same two |
 | `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `lib-vvodvyvod` the ВводВывод programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `source-text` comments, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names) and their whole ESEL compiler and interpreter (`docs/esel.md`; `test_cli.sh` checks that the compiler's output is the head of `esel-interpreter.in`), `sys72` examples from the 1972 monograph (`docs/sys72.md`), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |
@@ -362,8 +365,9 @@ one the input is empty.
   translation error. A name from a flag has no position and is reported as
   `command line: error[…]`.
 - **An empty needed file adds nothing, not even its `;`.** `lib/строки.eps`
-  has no statements, so a program that needs it has the same statement
-  numbers as one that does not.
+  is not empty: it declares procedures, so a program that needs it has
+  more statements, cells and instructions. Unit tests that count them
+  (`test_lower.c`, `test_parser.c`) take the bare `tests/lib/f/строки.eps`.
 - **A library is just a needed file spliced before the program.** There is
   no library kind. The bodies of `Config.needed` go in once, in order, right
   after the program's `начало`, each followed by a `;` located at that file's

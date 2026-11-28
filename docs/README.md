@@ -29,7 +29,7 @@ code), *record* (kept for history; not maintained).
 | [source-text.md](source-text.md) | How source is read on every machine: UTF-8, letters, reserved words in Russian and English, ASCII aliases, spaces inside names and numbers with their warnings | implemented |
 | [translator.md](translator.md) | The translator whatever the machine: the resolved configuration, its own rules and limits, diagnostics and exit codes, testing | implemented |
 | [fesm.md](fesm.md) | The machine the translator implements, `ФЭСМ-4` (formerly `portable-45@0.1`): arithmetic, memory, every case the language leaves undefined with its failure code; machine commands, the printer and the reader; data words; what a ФЭСМ backend must provide | implemented |
-| [strings.md](strings.md) | The `строки` extension: double-quoted strings, stored texts, where a string may stand | implemented |
+| [strings.md](strings.md) | The `строки` extension: double-quoted strings, stored texts, where a string may stand; the procedures `КОПИЯ` and `СРАВНИТЬ СТРОКИ` | implemented |
 | [katun.md](katun.md) | The Катунь output library: `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, the status scalar `СВ`, limits, and what is reconstructed against what is ours. Implemented by `lib/Катунь.eps` | implemented |
 | [vvodvyvod.md](vvodvyvod.md) | ВводВывод, input and output in two layers, a feature in two parts. Text, in `lib/ВводВывод.eps`: `ВВОД СИМВОЛА`, `ВВОД СТРОКИ`, `ВВОД ПОЛЯ`, `ВВОД ЧИСЛА`, `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ`. Raw bytes, constructs of the translator: `ВВОД(v, n)` and `ВЫВОД(v, n)`, also `input` and `output`, each element as the bytes its declared width needs. Files: `ФАЙЛ`, `ЗАКРЫТЬ ФАЙЛ`, selecting the current channels, positions. The status scalar `СВВ` and the count `СЧВВ` | implemented |
 
@@ -63,7 +63,7 @@ Libraries are EPSILON source, not documents; each has its contract above.
 | File | What it is |
 |---|---|
 | [../lib/Катунь.eps](../lib/Катунь.eps) | `Катунь-1`, the output library of [katun.md](katun.md). `lib/` is the translator's default library directory |
-| [../lib/строки.eps](../lib/строки.eps) | The file of the built-in extension `строки-1` of [strings.md](strings.md): a header only |
+| [../lib/строки.eps](../lib/строки.eps) | The file of the built-in extension `строки-1` of [strings.md](strings.md), with its procedures `КОПИЯ` and `СРАВНИТЬ СТРОКИ` |
 | [../lib/ВводВывод.eps](../lib/ВводВывод.eps) | `ВводВывод-1`, the library part of the input and output feature of [vvodvyvod.md](vvodvyvod.md) |
 
 ## Elsewhere

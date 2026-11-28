@@ -116,20 +116,28 @@ is larger than 256 gives 1 and nothing else is read.
 
 ### `ЧИСЛО(вид, формат, x)`
 
-Appends the number `x` to the line in decimal.
+Appends the number `x` to the line in decimal, with a decimal point if
+`вид` asks for one.
 
 | Parameter | Meaning in version 1 |
 |---|---|
-| `вид` | How `x` is stored. Must be 0, an unsigned whole number. Other values are reserved for kinds of number the language does not yet have |
-| `формат` | The minimum width in characters. A shorter number is preceded by spaces. 0 means no padding. A longer number is printed in full |
+| `вид` | How `x` is stored: how many of its last decimal digits are a fraction. 0 is a whole number. 2 is a number kept in hundredths, so 438 is printed `4.38`. From 0 to 11; above that, reserved |
+| `формат` | The minimum width in characters, the point included. A shorter number is preceded by spaces. 0 means no padding. A longer number is printed in full |
 | `x` | The number, from 0 to 2³⁶-1 = 68719476735 |
 
-Sets `СВ` to 0; to 1 if the padded number does not fit; to 3 if `вид` is not 0
-or `x` is above 2³⁶-1. The arguments are checked first: a bad argument gives
+Sets `СВ` to 0; to 1 if the padded number does not fit; to 3 if `вид` is
+above 11 or `x` is above 2³⁶-1. The arguments are checked first: a bad argument gives
 3 even when the line is full. A width of any size is accepted; one above 256
 never fits.
 
 `ЧИСЛО(0, 0, 55)` appends `55`. `ЧИСЛО(0, 6, 55)` appends four spaces and `55`.
+
+**A fraction.** The language has whole numbers only, so a program that
+needs a fraction keeps the number in tenths, hundredths and so on, and
+`вид` says which. There is always a digit before the point and exactly
+`вид` digits after it: `ЧИСЛО(2, 0, 438)` appends `4.38`, `ЧИСЛО(2, 0, 7)`
+`0.07`, `ЧИСЛО(1, 0, 120)` `12.0`. Nothing is rounded: the program rounds
+before it prints.
 
 Sign position and the insertion of spaces within a number, which the manual
 mentions, are not in this version.
@@ -148,6 +156,18 @@ learned at that point. In both cases the characters before the stop are
 sent, the rest and the line break are not, and the line is emptied.
 
 A line that is not printed when the program reaches `стоп` is lost.
+
+### `ЖУРНАЛ`
+
+Ends the line as `СТРОКА` does, but sends it to standard error, channel 2,
+whatever channel is selected, and leaves that selection as it was. It is
+for messages about the run, as `clog` is in C++. `СВ` as for `СТРОКА`.
+
+```
+ТЕКСТ("строка "); ЧИСЛО(0, 0, n); ТЕКСТ(": не разобрана"); ЖУРНАЛ;
+```
+
+The manual has no such procedure; it is ours.
 
 ### `РАЗМЕТКА(a, b, c, d, e, f)` — not yet defined
 
@@ -230,12 +250,12 @@ Selecting Katun takes these names in the program's single global namespace:
 
 | Names | Use |
 |---|---|
-| `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, `РАЗМЕТКА`, `КАНАЛ` | The procedures |
+| `ТЕКСТ`, `ЧИСЛО`, `СТРОКА`, `ЖУРНАЛ`, `РАЗМЕТКА`, `КАНАЛ` | The procedures |
 | `СВ` | The status scalar. A program reads it |
 | `КЛ` | The line. A program must not use it |
 | names beginning `ь` | Katun's internals. Private to `Катунь.eps`: they cannot clash with a program's names, even its own `ь` names (`docs/program-header.md`) |
 
-A program that declares any of the first seven again, as a word, vector,
+A program that declares any of the first eight again, as a word, vector,
 label or procedure, or uses a procedure as a scalar or a value, gets
 `E_DUP_NAME` at its own line, citing the name's place in `Катунь.eps`
 (`docs/program-header.md`, "Names shared between files"). Reading `СВ`, or
