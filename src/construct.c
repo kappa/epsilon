@@ -117,6 +117,28 @@ static void add(Text *x, const char *fmt, ...) {
     if (n > 0) x->len += (size_t)n < x->cap - x->len ? (size_t)n : x->cap - x->len - 1;
 }
 
+static bool same_name(const Token *a, const Token *b) {
+    return a->kind == T_NAME && b->kind == T_NAME && name_scope(a) == name_scope(b) && strcmp(a->text, b->text) == 0;
+}
+
+/* Whether the program gives the name `x` an address somewhere: x := ↑…, x := a vector's name,
+   x a formal of a closed procedure, or x a label. A guess from the text, for a warning only. */
+static bool holds_address(const Maker *m, const Token *t, const Token *x) {
+    for (size_t k = 0; t[k].kind != T_EOF; k++) {
+        if (t[k].kind == T_PROC && t[k + 1].kind == T_NAME && t[k + 2].kind == T_LPAREN) {
+            for (size_t f = k + 3; t[f].kind != T_RPAREN && t[f].kind != T_EOF; f++)
+                if (same_name(&t[f], x)) return true;
+            continue;
+        }
+        if (!same_name(&t[k], x)) continue;
+        if (t[k + 1].kind == T_COLON) return true;
+        if (t[k + 1].kind != T_ASSIGN) continue;
+        if (t[k + 2].kind == T_UP) return true;
+        if (t[k + 2].kind == T_NAME && t[k + 3].kind != T_LBRACK && find_vec(m, &t[k + 2])) return true;
+    }
+    return false;
+}
+
 /* t[i] is the construct's name and t[i + 1] its '('. Returns the index after its ')'. */
 static size_t rewrite(Maker *m, const Token *t, size_t i, bool input) {
     size_t end = closer(t, i + 1), comma = 0, depth = 0, commas = 0;
@@ -130,6 +152,9 @@ static size_t rewrite(Maker *m, const Token *t, size_t i, bool input) {
                   t[i].text, input ? "input" : "output");
     Run v = { &t[i + 2], comma - (i + 2) }, n = { &t[comma + 1], end - comma - 1 }, cell = { NULL, 0 };
     const Vec *vec = v.n == 1 && v.t[0].kind == T_NAME ? find_vec(m, v.t) : NULL;
+    if (!vec && v.n == 1 && v.t[0].kind == T_NAME && !holds_address(m, t, v.t))
+        diag_warn(m->d, W_VALUE_AS_ADDRESS, v.t[0].loc, "'%s' is not a vector and is nowhere given an address: its value will be taken"
+                  " as the address of the cells to %s; for '%s' itself write ↑%s", v.t[0].text, input ? "input" : "output", v.t[0].text, v.t[0].text);
     const Run *widths = vec ? vec->widths : &cell;
     size_t units = vec ? vec->nwidths : 1;
 

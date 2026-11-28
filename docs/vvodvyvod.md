@@ -233,6 +233,16 @@ decides what an element is:
 `n` is any expression, evaluated once before the transfer. `n` = 0 does
 nothing and sets `СВВ` to 0.
 
+**A scalar is taken as an address, not as a value.** `ВЫВОД(сумма, 1)`
+sends the cell whose address is in `сумма`, not `сумма` itself; that is
+`ВЫВОД(↑сумма, 1)`. Since the first is far more often a slip than an
+intention, the translator warns, `W_VALUE_AS_ADDRESS`, when the first
+argument is a name that is not a vector and that the program nowhere gives
+an address: by `x:=↑…`, by `x:=` a vector's name, as a formal of a closed
+procedure, or as a label. The check reads the text and does not follow
+values: an address that reaches the scalar another way, as in `p:=q`,
+still draws the warning.
+
 ### The bytes of an element
 
 **An element travels as the bytes its declared width needs, the most

@@ -1,0 +1,4 @@
+source: docs/vvodvyvod.md
+args: check
+exit: 0
+stderr: W_VALUE_AS_ADDRESS
