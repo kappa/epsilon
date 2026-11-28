@@ -1,4 +1,4 @@
-source: docs/fesm.md
+source: docs/source-text.md
 args: run --dump s
 exit: 0
 stdout: s=7

@@ -8,7 +8,7 @@
 #define P(body) "начало " body " конец*"
 
 #define SEL "открытая процедура выборка(P,Q); начало i:=P; Q; S:=A[i] конец; "
-TEST(joining) {                                        /* docs/fesm.md, "Source text"; ALGOL 60 §2.3 */
+TEST(joining) {                                        /* docs/source-text.md; ALGOL 60 §2.3 */
     uint64_t v[1];
     CHECK_STR(t_expanded("начало id list := 50 000; стоп конец*"), "начало idlist := 50000 ; стоп конец *");
     CHECK_STR(t_expanded("начало q 9 a := 001 010; стоп конец*"), "начало q9a := 001010 ; стоп конец *");

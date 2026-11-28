@@ -292,9 +292,13 @@ All documents are listed in [docs/README.md](docs/README.md). The main ones:
   `начало`
 - [Machines](docs/machines.md): what a machine is, command sets, and how
   backends relate to machines
+- [Source text](docs/source-text.md): encoding, reserved words in both
+  languages, ASCII aliases, spaces inside names and numbers
+- [The translator](docs/translator.md): the resolved configuration, rules
+  and limits on every machine, diagnostics and exit codes
 - [The ФЭСМ-3 machine](docs/fesm.md): word size, arithmetic range, memory,
-  machine commands, failure codes and source encoding of this implementation,
-  and what a ФЭСМ backend must provide
+  machine commands, data words, failure codes, and what a ФЭСМ backend must
+  provide
 - [Strings](docs/strings.md): the `строки` extension and stored texts
 - [Katun](docs/katun.md): the output library `Катунь`
 - [The intermediate representation](docs/ir.md): what `epsilon ir` prints and

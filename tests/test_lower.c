@@ -118,7 +118,7 @@ TEST(stored_texts_after_named_storage) {
     CHECK(p->static_cells == 2 && p->ndata == 2);                  /* а, б; a call needs no cells of its own */
     CHECK(p->instrs[2].op == I_MOVE && p->instrs[2].a.kind == OPD_IMM && p->instrs[2].a.v == 3);
 }
-TEST(addressed_constants_after_data_words) {                       /* docs/fesm.md, "Addresses of constants" */
+TEST(addressed_constants_after_data_words) {                       /* docs/fesm.md, "Decisions" */
     IrProgram *p = LS("на Д; Т: (7); Д: x:=\"я\"; y:=↑5; z:=↑5; w:=↑6; стоп");
     CHECK(p->static_cells == 4 && p->ndata == 5);                  /* text (2), data word, 5, 6 */
     CHECK(p->data[2] == 7 && p->data[3] == 5 && p->data[4] == 6);

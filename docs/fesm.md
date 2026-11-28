@@ -1,34 +1,24 @@
 # The ФЭСМ-3 machine
 
-Choices of the machine `ФЭСМ-3`, the default machine of the translator. None
-of this is a claim about historical EPSILON. ФЭСМ is the machine PE calls `portable-45`.
+The machine `ФЭСМ-3`, the default machine of the translator: its arithmetic,
+its memory, what it does in every case the language leaves undefined, its
+machine commands, its data words, and what a backend for it must provide.
+None of this is a claim about historical EPSILON. ФЭСМ is the machine PE
+calls `portable-45`.
 
-Version 2 is version 1 with one machine command, the printer
-([Machine commands](#machine-commands)). It replaces version 1: the
-translator keeps no earlier version, and `машина ФЭСМ-1;` is
-`E_FEATURE_UNKNOWN`. What a machine is, and the rules every command set of
-this project follows, are in `docs/machines.md`.
+Version 3 is version 1 with two machine commands: the printer, added in
+version 2, and the reader ([Machine commands](#machine-commands)). The
+translator keeps no earlier version: `машина ФЭСМ-2;` and `машина ФЭСМ-1;`
+are `E_FEATURE_UNKNOWN`. What a machine is, and the rules every command set
+of this project follows, are in `docs/machines.md`.
 
 This document is the resource and behaviour disclosure that LS §9.4 asks of an
 implementation. It fills the "TBD" rows of PE §2 for the `epsilon` translator.
 "LS" and "PE" are the upstream documents named in `docs/upstream.md`.
 
-`epsilon --print-config` reports the resolved configuration (PE §6):
-
-```
-language: Эпсилон-1972
-machine: ФЭСМ-3 (default)
-extensions: (none)
-services: (none)
-libraries: (none)
-backend: vm
-```
-
-The one built-in feature is the extension `строки-1` (`docs/strings.md`),
-accepted on every machine. Any other name in `нужно` or `--need` is looked
-for as a needed file in the library directories, and fails with
-`E_FEATURE_UNKNOWN` if there is none (`docs/program-header.md`, "Needing a
-file").
+What holds on every machine is elsewhere: how source text is read in
+`docs/source-text.md`, and the translator's own rules, limits, diagnostics
+and exit codes in `docs/translator.md`.
 
 ## Decisions
 
@@ -40,7 +30,6 @@ file").
 | `/` by zero | Failure; otherwise integer part of the quotient | `R_DIV_ZERO` |
 | `& ∨ ⊕`, comparisons | Full 45-bit unsigned | |
 | `← →` | The count is any operand, 0…45. A larger count is `E_SHIFT_COUNT` when it is a number, a constant or a code, else a failure at run time. Bits leaving the word are dropped, zeros enter; a count of 45 gives 0 | `E_SHIFT_COUNT`, `R_SHIFT_COUNT` |
-| Value of a code | Its pattern with every `*` as 0; for a range, the lower end (LS §4.3) | |
 | `↑` of a number, a constant or a code | The address of a cell that holds the value. Equal values share one cell, whatever they were written as. The cells follow the data words; they are ordinary writable memory, and writing one does not change the constant, only what the same address shows later. The M-220 translator shared such cells in the same way (procedure `КОНСТ`, [SYS72] p. 67). Taking such an address draws a warning | `W_CONSTANT_ADDRESS` |
 | Value too wide for a syllable / vector element | Failure | `R_WIDTH_OVERFLOW` |
 | Memory | Word-addressed. Address 0 is never valid. Cells 1…S are static: one per scalar, word and vector head, in textual order of first appearance (destination before right-hand side). The stored texts of strings (`строки`, `docs/strings.md`) follow in T cells S+1…S+T, then the data words ([Data words](#data-words)), one cell each, then the cells of addressed constants, all defined from the start and writable. The heap starts after them, bump-allocated, never freed. Default limit 1 048 576 words (`--memory`) | `R_OUT_OF_MEMORY` |
@@ -49,7 +38,7 @@ file").
 | Uninitialised storage | Per-bit "defined" mask. A whole-cell write defines all 45 bits; a syllable or element write defines only its bits. A read narrower than the word (a syllable, or a vector element narrower than 45 bits) fails unless all its bits are defined. A whole-word read (a scalar, word, vector head, element of a vector of words or 45-bit vector element) fails unless at least one bit is defined, and sees undefined bits as zero | `R_UNINIT` |
 | `∈` on pattern of n bits | True iff value < 2ⁿ and `lo ≤ (value & mask) ≤ hi` | |
 | Evaluation order | Right-hand side operands left to right, then destination subscripts | |
-| Closed call | Each actual is assigned to its formal in turn, left to right, so an actual that names an earlier formal sees its new value ([SYS72] §1.6.5.3). A call has parentheses exactly when it has actuals; `П()` is `E_SYNTAX`. Return stack depth 1024. Recursion runs mechanically on the shared global formals; no reentrancy is promised. A taken `на` or conditional jump whose target lies outside the body of the procedure on top of the return stack abandons that call (LS §7.8), repeatedly, until the target is inside the top call's body or the stack is empty | `R_CALL_DEPTH`, `R_RETURN_WITHOUT_CALL` |
+| Closed call | Each actual is assigned to its formal in turn, left to right (LS §7.8). Return stack depth 1024. Recursion runs mechanically on the shared global formals; no reentrancy is promised. A taken `на` or conditional jump whose target lies outside the body of the procedure on top of the return stack abandons that call (LS §7.8), repeatedly, until the target is inside the top call's body or the stack is empty | `R_CALL_DEPTH`, `R_RETURN_WITHOUT_CALL` |
 | Reaching `конец*` | Failure | `R_FELL_OFF_END` |
 | Step limit | `--max-steps N`, default unlimited | `R_STEP_LIMIT` |
 | Machine commands | Only those of [Machine commands](#machine-commands); any other is rejected at translation | `M_COMMAND` |
@@ -57,14 +46,8 @@ file").
 | Reaching a data word | Failure | `R_DATA_EXECUTED` |
 | Printer character | The value sent must be a Unicode scalar value: 0…0xD7FF or 0xE000…0x10FFFF | `R_BAD_CHARACTER` |
 | Significant name length | Whole name | |
-| Names beginning `ь` or `Ь` | Private to the file they are written in (`docs/program-header.md`, "Private names"), in the main file too. Under `--strict-1972` a value, program or code name beginning so is rejected at its declaration or first use (LS §3.5) | `E_RESERVED_NAME` |
-| A name used in two files | One name. Declaring it again, of any kind, or using another file's procedure or label as a value, is a clash, reported in the file loaded later and citing the other (`docs/program-header.md`, "Names shared between files") | `E_DUP_NAME` |
-| `список слов` | Supported, as on every machine here | |
-| Open procedure declared inside another | An ordinary declaration: it can be called whether or not the outer procedure is, and it is left out when the outer body is inserted, so expanding the outer procedure twice does not declare it twice ([SYS72] §1.7.3.1). A formal of the outer procedure may not be mentioned inside it. A call with no actuals has no parentheses | `E_OPEN_FORMAL_IN_INNER`, `E_OPEN_SYNTAX` |
-| Subscripts and vector lengths | A number, a constant, a scalar, or also a whole word or a data label; LS §6.5 has only the first three, and the authors' 1973 programs subscript by whole words | |
-| Limits | Source ≤ 16 MiB (each needed file too); open-procedure nesting ≤ 256; open- and closed-procedure declaration nesting ≤ 256 each (`E_NESTING`); expanded program ≤ 4 000 000 tokens; files needing files ≤ 256 deep | `E_SOURCE_TOO_BIG` (`E_LIBRARY` for a needed file), `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE`, `E_FEATURE_DEPENDENCY` |
 
-Further facts of this implementation:
+Further facts:
 
 - `--memory N` makes cells 1…N usable. N must be a positive decimal number.
   A host allocation failure while growing memory within that limit is also
@@ -76,14 +59,6 @@ Further facts of this implementation:
 - Subscript sums and differences (`A[i+j]`, `A[i−j]`) are not subject to the
   36-bit arithmetic range. Only `R_NEGATIVE` (for a difference below zero) and
   the address check (`R_BAD_ADDRESS`) apply.
-- `E_OPEN_SIZE` also caps the total number of tokens copied during
-  substitution, not only the size of the expanded program, so chains of
-  empty-bodied open procedures cannot run for unbounded time.
-- A code or constant literal on the left of `:=` (`'+':=1`) is `E_SYNTAX`:
-  the grammar requires a variable reference there.
-- Names are case-sensitive and never normalised. Latin `A` and Cyrillic `А` are
-  different names; `W_CONFUSABLE` warns when a new implicit scalar looks
-  identical to an existing name.
 
 ## Machine commands
 
@@ -212,7 +187,7 @@ both. Which it is follows from how its label is used.
 
 Any other shape, a name in a field, or a digit 8 or 9 is `E_SYNTAX`; a
 number too wide for its place is `E_NUM_RANGE`. Spaces inside a number mean
-nothing, so `(210 026 222 141 120)` is one word.
+nothing (`docs/source-text.md`), so `(210 026 222 141 120)` is one word.
 
 **Storage and behaviour**
 
@@ -237,214 +212,14 @@ nothing, so `(210 026 222 141 120)` is one word.
   made of numbers only, under a label nothing jumps to, is silently data and
   fails only when reached (`R_DATA_EXECUTED`).
 
-## Source adapter
-
-LS §3.2–3.3 leave the source encoding implementation-defined. Source files are UTF-8.
-
-- Whitespace (space, tab, CR, LF) separates tokens. Inside a name or a number it means nothing; see [Spaces inside names and numbers](#spaces-inside-names-and-numbers). A leading UTF-8 BOM is skipped.
-- Letters: Latin `A–Z a–z`, Cyrillic U+0410–U+044F plus `Ё ё`, Greek U+0391–U+03A9 and U+03B1–U+03C9.
-- Reserved words (exact lowercase spelling): `начало конец стоп на да слово список константа код процедура замкнутая открытая слов`, plus plural declarators `слова списки константы коды`, which lex to the same token kind as their singular; and their English spellings, see [English spellings](#english-spellings).
-- The header words `язык машина описание описания библиотека нужно` and `language machine description descriptions library needs` are not reserved: after `начало` they are ordinary names.
-- Invalid UTF-8 anywhere in the source, including inside quoted code names and
-  annotations, is `E_BAD_UTF8`.
-- ASCII aliases, rejected with `E_ALIAS_IN_STRICT` under `--strict-1972`:
-
-| Canonical | `−` | `×` | `∨` | `⊕` | `←` | `→` | `↑` | `≤` | `≥` | `≠` | `∈` | `∉` |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Alias | `-` | `*` | `\|` | `^` | `<<` | `>>` | `@` | `<=` | `>=` | `!=` | `~` | `!~` |
-
-`*` always lexes as `T_STAR`; the parser accepts it as `×` in expressions and vector declarations unless strict.
-
-### English spellings
-
-The authors' 1973 programs are printed with English keywords (PR74
-pp. 426–434; LS Appendix E). Every keyword and header word has an English
-spelling beside the Russian one. There is no mode: either spelling is
-accepted anywhere.
-
-| Russian | English |
-|---|---|
-| `начало` | `begin` |
-| `конец` | `end` |
-| `стоп` | `stop` |
-| `на` | `goto` |
-| `да` | `yes` |
-| `слово`, `слова` | `word` |
-| `список`, `списки` | `vector` |
-| `список слов` | `vector of words` |
-| `константа`, `константы` | `const` |
-| `код`, `коды` | `code` |
-| `процедура` | `procedure` |
-| `замкнутая` | `closed` |
-| `открытая` | `open` |
-
-- The English words of the table are reserved in every program, like the
-  Russian ones. There are no English plurals, and `proc`, which PR74 prints
-  once, is a name.
-- `of` and `words` are not reserved. Directly after the English `vector`
-  the two words `of words` are the keyword phrase; anywhere else they are
-  names. So the first vector declared after `vector` cannot have a name
-  beginning `of words`; after `список`, or after a comma, it can.
-- A file that mixes the two languages translates, with the warning
-  `W_MIXED_KEYWORDS`: once per file, at the first keyword or header word in
-  the other language than the file's first. Each needed file is judged on its
-  own. Operators do not count.
-- The program still ends with `*` after the final `end`.
-- Free text may follow an open-procedure header as well as a closed one
-  (LS §3.6; PR74 p. 427), in either language.
-- The free text after a procedure header ends at the first `начало` or
-  `begin`, so that prose cannot contain the word `begin` on its own. Under
-  `--strict-1972` only `начало` ends it.
-- `--strict-1972` rejects an English keyword with `E_ALIAS_IN_STRICT`.
-- Messages name the Russian spelling (`expected 'начало'`).
-- Names of machines, features and libraries have one spelling: `ФЭСМ`,
-  `Эпсилон-1972`, `строки`, `Катунь`.
-
-A program with ASCII names, the default machine and no library is pure ASCII:
-
-```
-begin
-    vector a[10*9];
-    i := 0;
-k:  i := i+1; a[i] := i; i < 10 ? yes k;
-    stop
-end*
-```
-
-### Spaces inside names and numbers
-
-Both historical sources write `S лев`, `id list`, `50 000`. As in ALGOL 60
-(Revised Report §2.3), spaces and line breaks inside a name or a number have
-no significance. LS §3.2 leaves this to the implementation.
-
-- In the program text, from `начало` on, a name absorbs every name and number
-  written directly after it: `id list` is `idlist`, `t 4` is `t4`, `q 9 a` is
-  `q9a`.
-- Adjacent numbers are one number, their digits written together: `50 000` is
-  50000, and `001 010` keeps its leading zeros.
-- A number followed by a name stays two tokens, an error as before.
-- Quoted codes and strings are not joined.
-- **The header is exempt.** `нужно строки` is two words, and a name in the
-  header cannot contain spaces.
-- Two spellings are one name when they are equal without their spaces. A
-  machine's limit on significant characters counts the joined name: on `М220`
-  `id list` is `idlis`.
-- Messages and `--dump` show the joined name (`idlist`). `--dump "id list"`
-  finds it too. `epsilon tokens FILE` shows the tokens before joining;
-  `tokens --expanded` shows them joined.
-- Allowed under `--strict-1972`: the 1972 manual prints such names.
-
-**A name cannot contain a keyword.** In print the keywords were bold; in plain
-text they are reserved words. `код символа`, `длина слова` and `конец строки`
-are not names. A syntax error at a keyword directly after a name says so.
-
-**What joining costs.** A missing operator between two names is no longer a
-syntax error: `x := a b;` reads the name `ab`. Two warnings cover the likely
-slips:
-
-| Code | Fires when |
-|---|---|
-| `W_JOINED_NAME` | A name written with spaces comes into existence by being read: it is not declared, not a label, and its first use is not the left side of an assignment |
-| `W_JOINED_NUMBER` | The digits are not grouped in threes: a group after the first is not exactly three digits, or the first is longer than three |
-
-| Source | `W_JOINED_NAME`? |
-|---|---|
-| `con 1 : …` and `да con 1` | no: a label |
-| `список id 1 […]`, a formal, a procedure name | no: declared |
-| `t 4 := 5;`, `S лев := 0;` | no: an assignment |
-| `x := t 4;` or `x := a b;` with no such name yet | yes |
-| `x := t 4;` where `t4` exists | no |
-
-`50 000`, `10 001 000` and `210 026 222 141 120` are silent; `1 2`, `12 34`
-and `1234 567` give `W_JOINED_NUMBER`. Inside a `константа` or `код`
-declaration the digits are bits (LS §3.4) and any grouping is silent:
-`константа k = 1010 1100`. "New" and "first use" for `W_JOINED_NAME` mean
-in the order of the text, so a spaced name read in a procedure body that
-is assigned further down warns. Not caught: `t 4` typed for `t + 4`
-when `t4` exists, `a b := 1`, and `A[1 234]`.
-
-Joining happens before open procedures are expanded, which has three
-consequences:
-
-- A call of an open procedure without parameters must be followed by a
-  separator: `m x := 2` is the name `mx`, not a call of `m`.
-- Two formals side by side in a body are one name: with formals `f` and `g`,
-  `f g := 7` assigns to `fg`, and neither is replaced. In a body `f 1` is the
-  name `f1`.
-- Tokens that become neighbours only through expansion are not joined.
-
-The letter `x` is a name, never `×`; the ASCII spelling of `×` is `*`.
-
-No extension syntax is accepted unless a feature selects it: no comments, no
-nested expressions, no negative literals (LS §3.6, App. A item 5; PE §3). A
-double-quoted string lexes as a token so that the header can use one; from
-`начало` on it is `E_BAD_CHAR` unless the configuration selects `строки`.
-
-## Diagnostics and exit codes
-
-Every diagnostic carries a stable code: `E_…` core error, `M_…` machine error,
-`R_…` runtime failure, `W_…` warning.
-
-```
-FILE:LINE:COL: error[E_DUP_NAME]: message
-FILE:LINE:COL: note: in expansion of open procedure 'NAME'
-```
-
-One note line per open-procedure expansion level, innermost first, for at
-most 8 levels; deeper chains end with one line
-`FILE:LINE:COL: note: … and N more expansion levels` at the next unprinted
-level. A duplicate name whose earlier declaration was copied by an expansion
-cites the call of that expansion. LINE and
-COL are 1-based; COL counts code points. The first error ends translation.
-
-FILE is the file the position is in: the main file as named on the command
-line, or a needed file at the path it was found at. A position inside a needed
-file's open procedure, expanded in another file, is in the needed file. A
-path inside a message writes each byte that is not valid UTF-8 as `\xHH`;
-FILE itself is printed as given.
-
-| Exit | Meaning |
-|---|---|
-| 0 | `стоп` reached with no printer failure, or the check passed |
-| 1 | translation error (core or machine) |
-| 2 | runtime failure, or a write error on standard output (`epsilon: write error on standard output` on stderr). A printer failure gives 2 even when the program handled it and reached `стоп` |
-| 64 | usage error: unknown subcommand, option, backend or dump name; bad option value; malformed id on the command line; `--need` with `--strict-1972`; unreadable file |
-
-## Historical machines: check only
-
-The machines `М220`, `БЭСМ6` and `Минск22` (`--machine М220`, or `машина М220;`
-in the header) enforce the static restrictions below and the core-language
-checks with their own word size (which bounds number literals, constants, code
-patterns, syllable widths and shift counts). They do not execute: `run` and `ir`
-fail with `M_NO_BACKEND`, exit 1, and `--print-config` reports
-`backend: (none)`. No historical instruction set, I/O or memory layout is
-emulated.
-
-The historical machines do not enforce their source alphabets: every machine
-reads source through the source adapter above. For example `Минск22` accepts
-Cyrillic names although LS §2.1 lists uppercase Latin letters only for it.
-
-| Machine | Word / arithmetic bits | Significant name length | Closed-procedure formals | Raw machine commands |
-|---|---|---|---|---|
-| `М220-1` | 45 / 36 | first 5 code points | must be new names, `M_FORMAL` | accepted; their labels may be used as data |
-| `БЭСМ6-1` | 48 / 40 | first 6 code points | any kind | accepted; their labels may be used as data |
-| `Минск22-1` | 36 / 36 | first 6 code points | any kind | accepted; their labels may be used as data |
-
-These rules describe each machine's EPSILON translator of the time, not its
-hardware. Vectors of words and subscript sums are allowed on every machine.
-The 1972 manual lacks vectors of words on the M-220 and BESM-6 and subscript
-sums on the M-220 (KR72 p. 13); those translators had not implemented them
-yet, and the authors' own M-220 programs in [PR74] use both.
-
-Using any other label as data is `M_LABEL_AS_DATA` on every machine.
-
 ## What a ФЭСМ backend must provide
 
 A backend for ФЭСМ-3 runs the IR of `docs/ir.md` and gives the results and
 failures of this document. It must provide:
 
 - Word memory addressed from 1, with `static_cells` cells present at start,
-  then the `ndata` cells of `data` (stored texts, then data words), defined
+  then the `ndata` cells of `data` (stored texts, data words, cells of
+  addressed constants), defined
   and writable, and a growable heap above them,
   limited by `--memory`.
 - Per-bit definedness, or an equivalent that gives the same `R_UNINIT` results.
@@ -464,14 +239,6 @@ failures of this document. It must provide:
 - Failure reports at the instruction's `loc`.
 
 The backend interface is `Backend` in `src/backend.h`: a name, the machine
-and version it implements (`ФЭСМ`, 2), and a `run` function taking the
+and version it implements (`ФЭСМ`, 3), and a `run` function taking the
 `IrProgram`, the run options and an output stream. A backend is registered in
 the table in `src/backend.c`; `backend_find` looks it up by machine and name.
-
-## Testing
-
-Unit tests are built with clang and `-fsanitize=address,undefined`
-(`TEST_CC ?= clang` in the Makefile; `make test TEST_CC=gcc` works where gcc's
-sanitizer runtimes are installed). `make test` also runs the conformance corpus
-in `tests/corpus/` against the normal build of `build/epsilon`. Each corpus
-case records the KR72 page or LS/PE section it is derived from.

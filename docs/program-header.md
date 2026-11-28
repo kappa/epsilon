@@ -72,7 +72,7 @@ ends at that token, which also begins the program. Consequently:
 
 The header is read under the same source encoding (UTF-8, LS §3.1) and
 whitespace rules (LS §3.2) as the program, with one difference: spaces
-inside names and numbers are not joined in the header (`docs/fesm.md`,
+inside names and numbers are not joined in the header (`docs/source-text.md`,
 "Spaces inside names and numbers"), so a name in the header cannot contain
 a space. Its tokens are:
 
@@ -100,7 +100,7 @@ an ordinary name.
 
 The English header words mean exactly the same; `machine ФЭСМ; needs строки;
 begin` is a header. The names in it are not translated. Mixing the two
-languages in one file draws `W_MIXED_KEYWORDS` (`docs/fesm.md`, "English
+languages in one file draws `W_MIXED_KEYWORDS` (`docs/source-text.md`, "English
 spellings"). The header ends at the first `начало` or `begin`.
 
 ## Ids

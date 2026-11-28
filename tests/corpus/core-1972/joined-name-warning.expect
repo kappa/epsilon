@@ -1,4 +1,4 @@
-source: docs/fesm.md
+source: docs/source-text.md
 args: check
 exit: 0
 stderr: W_JOINED_NAME

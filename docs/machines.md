@@ -273,6 +273,34 @@ Both commands leave a field unused, written `0`. If channels or files come,
 that field can select one in a later version of the machine, with 0 staying
 the standard stream.
 
+### The historical machines: check only
+
+The machines `М220`, `БЭСМ6` and `Минск22` (`--machine М220`, or `машина М220;`
+in the header) enforce the static restrictions below and the core-language
+checks with their own word size (which bounds number literals, constants, code
+patterns, syllable widths and shift counts). They do not execute: `run` and `ir`
+fail with `M_NO_BACKEND`, exit 1, and `--print-config` reports
+`backend: (none)`. No historical instruction set, I/O or memory layout is
+emulated.
+
+The historical machines do not enforce their source alphabets: every machine
+reads source as `docs/source-text.md` describes. For example `Минск22` accepts
+Cyrillic names although LS §2.1 lists uppercase Latin letters only for it.
+
+| Machine | Word / arithmetic bits | Significant name length | Closed-procedure formals | Raw machine commands |
+|---|---|---|---|---|
+| `М220-1` | 45 / 36 | first 5 code points | must be new names, `M_FORMAL` | accepted; their labels may be used as data |
+| `БЭСМ6-1` | 48 / 40 | first 6 code points | any kind | accepted; their labels may be used as data |
+| `Минск22-1` | 36 / 36 | first 6 code points | any kind | accepted; their labels may be used as data |
+
+These rules describe each machine's EPSILON translator of the time, not its
+hardware. Vectors of words and subscript sums are allowed on every machine.
+The 1972 manual lacks vectors of words on the M-220 and BESM-6 and subscript
+sums on the M-220 (KR72 p. 13); those translators had not implemented them
+yet, and the authors' own M-220 programs in [PR74] use both.
+
+Using any other label as data is `M_LABEL_AS_DATA` on every machine.
+
 ## A stress test: a `linux` machine
 
 Not planned. It was used to test whether this model holds: a machine whose

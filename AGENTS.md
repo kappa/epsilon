@@ -17,7 +17,9 @@ from its reference manual. It checks source and runs it on a deterministic
 | `docs/vvodvyvod.md` | The library ВводВывод: `input`, `output`, the cell format, `СВВ` |
 | `docs/esel.md` | The authors' ESEL compiler and interpreter as corpus programs: how to run them, ESEL's coding, every change to the printed listings |
 | `docs/machines.md` | What a machine is: command sets (none, opaque, defined), the four-field command form, backends belong to one machine |
-| `docs/fesm.md` | The machine ФЭСМ-3: every choice this implementation made where LS leaves a gap, with failure codes; its machine commands; what a ФЭСМ backend must provide |
+| `docs/fesm.md` | The machine ФЭСМ-3: arithmetic, memory, every case LS leaves undefined with its failure code; its machine commands; data words; what a ФЭСМ backend must provide |
+| `docs/source-text.md` | How source is read on every machine: encoding, letters, reserved words, English spellings, ASCII aliases, spaces inside names and numbers |
+| `docs/translator.md` | The translator whatever the machine: resolved configuration, its own rules and limits, diagnostics, exit codes |
 | `docs/ir.md` | The IR and the instructions a backend must implement |
 | `README.md` | CLI usage |
 
@@ -215,7 +217,8 @@ one the input is empty.
   freed individually. The VM owns its memory with `malloc` and `vm_free`.
 - **No undefined behaviour passes silently.** Where LS leaves a case
   undefined, ФЭСМ fails with a named `R_` code. Never truncate, wrap or
-  zero-fill. A new such decision gets a row in `docs/fesm.md`.
+  zero-fill. A new such decision gets a row in `docs/fesm.md`; a rule that
+  holds on every machine goes to `docs/translator.md` or `docs/source-text.md`.
 - **The IR is the backend boundary.** `ir.h` includes no AST or Sema header,
   and a backend sees only the `IrProgram` and `RunOpts`. Keep it that way.
   `ir_print` output is pinned by tests; update `docs/ir.md` with any IR change.
@@ -242,7 +245,7 @@ one the input is empty.
 ## Things that will surprise you
 
 - **Two adjacent names are one name.** `id list` is `idlist` and `50 000` is
-  50000 (`docs/fesm.md`, "Spaces inside names and numbers"). A missing
+  50000 (`docs/source-text.md`, "Spaces inside names and numbers"). A missing
   operator between two names is therefore not a syntax error; `W_JOINED_NAME`
   and `W_JOINED_NUMBER` catch the likely slips. A joined token's text has no
   spaces, so every comparison and message uses the joined form. `Diag.joins`
@@ -287,7 +290,7 @@ one the input is empty.
   expansion (`E_OPEN_SIZE`); call depth 1024; memory 1,048,576 words by
   default.
 - **Historical machines do not enforce their alphabets**, only the
-  restrictions listed in `docs/fesm.md`.
+  restrictions listed in `docs/machines.md`.
 - **The printer transmits on a line break.** The VM flushes the stream after
   code point 10 and before every read of the reader; other characters wait
   in the stdio buffer until a line break, a read, a full buffer or the end
@@ -371,7 +374,8 @@ Real, small, deliberately left:
 - **A language check:** `sema.c` (or `parser.c` for syntax), a code in
   `diag.h` if none fits, a unit test, a corpus program.
 - **A machine:** a row in `src/machine.c`; restrictions are checked in
-  `sema.c`; document it in `docs/fesm.md`.
+  `sema.c`; document it in `docs/machines.md`, or in a document of its own
+  as `docs/fesm.md` if it runs.
 - **A built-in feature** (extension or service): a row in
   `feature_table` (`src/feature.c`), then the behaviour it enables.
 - **An instruction or operand kind:** `ir.h`, `ir_print`, `lower.c`, `vm.c`,
