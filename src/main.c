@@ -18,7 +18,7 @@ enum { EXIT_TRANSLATION = 1, EXIT_WRITE_ERROR = 2, EXIT_USAGE = 64 };
 static const char usage_text[] =
     "usage: epsilon check  [options] FILE      translate and check; print nothing on success\n"
     "       epsilon run    [options] FILE      translate and execute\n"
-    "       epsilon ir     [options] FILE      print the IR\n"
+    "       epsilon ir     [--lines] [options] FILE      print the IR; --lines: with the source file and line of each statement\n"
     "       epsilon tokens [--expanded] [options] FILE\n"
     "       epsilon --print-config [options] [FILE]\n"
     "options: --machine ID (default ФЭСМ)  --need ID  --library-path DIR  --strict-1972\n"
@@ -42,7 +42,7 @@ typedef enum { CMD_CHECK, CMD_RUN, CMD_IR, CMD_TOKENS } Subcommand;
 static const char *const command_names[] = { "check", "run", "ir", "tokens" };
 
 typedef struct {
-    bool print_config, strict, expanded;
+    bool print_config, strict, expanded, lines;
     const char *words[2], *machine, *backend, *dump, *memory, *max_steps, *undecodable;
     const char **needs, **libs; size_t nwords, nneeds, nlibs;
 } Args;
@@ -71,6 +71,7 @@ static int parse_args(int argc, char **argv, Arena *arena, Args *a) {
         if (strcmp(s, "--print-config") == 0) { a->print_config = true; continue; }
         if (strcmp(s, "--strict-1972") == 0)  { a->strict = true; continue; }
         if (strcmp(s, "--expanded") == 0)     { a->expanded = true; continue; }
+        if (strcmp(s, "--lines") == 0)        { a->lines = true; continue; }
         if (strcmp(s, "--machine") == 0)        value = &a->machine;
         else if (strcmp(s, "--need") == 0)      value = &a->needs[a->nneeds++];
         else if (strcmp(s, "--library-path") == 0) value = &a->libs[a->nlibs++];
@@ -235,7 +236,7 @@ static int translate_file(const Args *a, const char *file, Subcommand cmd, const
     } else if (cmd == CMD_TOKENS) {
         print_tokens(&d, a->expanded ? &t.expanded.tokens : &t.tokens);
     } else if (cmd == CMD_IR) {
-        ir_print(t.ir, stdout);
+        ir_print(t.ir, a->lines ? &d : NULL, stdout);
     } else if (cmd == CMD_RUN) {
         /* NOLINTNEXTLINE(clang-analyzer-core.NullDereference) -- lower succeeded, so the machine has a default backend, and pick_backend set b */
         status = b->run(t.ir, ro, stdout, &d);
@@ -261,7 +262,7 @@ static int cli(int argc, char **argv, Arena *arena) {
     if (a.print_config) {
         if (a.nwords == 2 || (a.nwords == 1 && find_command(a.words[0]) < ncommands))
             return usage("--print-config takes no subcommand");
-        if (a.expanded || a.dump || a.memory || a.max_steps || a.undecodable)
+        if (a.expanded || a.lines || a.dump || a.memory || a.max_steps || a.undecodable)
             return usage("--print-config takes only --machine, --need, --library-path, --backend and --strict-1972");
         return show_config(&a, a.nwords ? a.words[0] : NULL, &sel, arena);
     }
@@ -272,6 +273,7 @@ static int cli(int argc, char **argv, Arena *arena) {
     if (cmd == ncommands) return usage("unknown subcommand '%s'", command);
     if (a.nwords < 2) return usage("%s: missing FILE", command);
     if (a.expanded && cmd != CMD_TOKENS) return usage("--expanded applies only to 'tokens'");
+    if (a.lines && cmd != CMD_IR) return usage("--lines applies only to 'ir'");
     if ((a.dump || a.memory || a.max_steps || a.undecodable) && cmd != CMD_RUN)
         return usage("--dump, --memory, --max-steps and --undecodable apply only to 'run'");
 

@@ -54,7 +54,7 @@ TEST(codes_and_print) {
     IrProgram *p = L("код 'пм'=10**; x:=9; x∉'пм'? да Д; Д: стоп");
     CHECK(p->codesets[0].mask == 12 && p->instrs[1].op == I_BR_IN && p->instrs[1].sub == 'n' && p->instrs[1].target == 2);
     char buf[64] = {0}; FILE *f = tmpfile(); if (!f) { T_FAIL("tmpfile failed"); return; }
-    ir_print(p, f); rewind(f); fgets(buf, sizeof buf, f); fclose(f);
+    ir_print(p, NULL, f); rewind(f); fgets(buf, sizeof buf, f); fclose(f);
     CHECK_STR(buf, "0000 move @1 <- #9\n");
 }
 TEST(machine_command) {
@@ -63,7 +63,7 @@ TEST(machine_command) {
     CHECK(p->instrs[1].a.kind == OPD_CELL && p->instrs[1].b.kind == OPD_IMM && p->instrs[1].b.v == 0);
     CHECK(p->instrs[1].dst.kind == OPD_CELL && p->instrs[1].dst.v == 2);
     char buf[3][64] = {{0}}; FILE *f = tmpfile(); if (!f) { T_FAIL("tmpfile failed"); return; }
-    ir_print(p, f); rewind(f);
+    ir_print(p, NULL, f); rewind(f);
     for (int i = 0; i < 3; i++) if (!fgets(buf[i], sizeof buf[i], f)) buf[i][0] = 0;
     fclose(f);
     CHECK_STR(buf[1], "0001 cmd 1 @1 #0 -> @2\n");

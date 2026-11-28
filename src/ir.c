@@ -43,9 +43,18 @@ static void print_assign(const char *op, const Instr *in, FILE *out) {
 
 static void print_target(const Instr *in, FILE *out) { fprintf(out, " ->%04" PRIu32, in->target); }
 
-void ir_print(const IrProgram *p, FILE *out) {
+void ir_print(const IrProgram *p, const Diag *d, FILE *out) {
+    uint32_t file = UINT32_MAX, line = 0, exp = 0;
     for (size_t i = 0; i < p->ninstrs; i++) {
         const Instr *in = &p->instrs[i];
+        if (d && (in->loc.file != file || in->loc.line != line || in->loc.exp != exp)) {
+            file = in->loc.file; line = in->loc.line; exp = in->loc.exp;
+            fprintf(out, "; %s:%" PRIu32, diag_file_name(d, file), line);
+            size_t steps = 0;                                   /* each call that brought the text here, innermost first */
+            for (uint32_t e = exp; e != 0 && e < d->exps.len && steps++ < d->exps.len; e = d->exps.data[e].call.exp)
+                fprintf(out, " from %s:%" PRIu32, diag_file_name(d, d->exps.data[e].call.file), d->exps.data[e].call.line);
+            fputc('\n', out);
+        }
         fprintf(out, "%04zu ", i);
         switch (in->op) {
         case I_MOVE: print_assign("move", in, out); break;

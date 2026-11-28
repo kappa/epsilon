@@ -103,7 +103,7 @@ and `КАНАЛ ВЫВОДА`; everything else then works on them unchanged.
 ```
 epsilon check  [options] FILE     translate and run every static check, without executing; print nothing on success
 epsilon run    [options] FILE     translate, execute on the selected backend
-epsilon ir     [options] FILE     print the IR
+epsilon ir     [--lines] [options] FILE     print the IR; with --lines, a line "; PATH:LINE" before the instructions of each source line
 epsilon tokens [--expanded] [options] FILE    one token per line: LINE:COL KIND text (PATH:LINE:COL for a needed file's token)
 epsilon --print-config [options] [FILE]    print the configuration, with FILE's header if given
 

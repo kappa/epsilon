@@ -42,7 +42,7 @@ make lint            # cppcheck and clang-tidy; fails on any finding not suppres
 make clean
 
 ./build/epsilon run --dump s tests/corpus/core-1972/sum55.eps    # prints s=55
-./build/epsilon ir FILE              # IR listing
+./build/epsilon ir FILE              # IR listing; --lines adds "; PATH:LINE" before each source line's instructions
 ./build/epsilon tokens --expanded FILE
 ./build/epsilon check --machine М220 FILE
 ./build/epsilon --print-config FILE  # the configuration FILE's header resolves to

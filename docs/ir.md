@@ -100,6 +100,15 @@ Each cell also carries a mask of the bits that have been written; see
 | `data`, `ndata` | The stored texts of all strings, laid out from cell `static_cells`+1, in the order the strings occur in the program after splicing and expansion, so the texts of needed files come first; then the data words (`docs/fesm.md`, "Data words"), one cell each, in source order; then one cell for each distinct value whose address the program takes with `↑` of a number, a constant or a code, in order of first use. Empty when the program has none of the three |
 | `exps`, `nexps` | Open-procedure expansion table, indexed by `loc.exp`, for "expanded from" notes on runtime failures. The VM backend currently takes these from the `Diag` instead |
 
+`epsilon ir --lines FILE` adds the source of the instructions: a line
+`; PATH:LINE` stands before the first instruction of each run that comes
+from one line of one file. Needed files appear under their own paths.
+The instructions of an open procedure stand under the line of its body,
+followed by where it was called: `; lib/ВводВывод.eps:36 from
+program.eps:9`. A call inside another open procedure adds a further
+`from`, innermost first. A construct such as `ВВОД (v, n)` is shown the
+same way.
+
 `epsilon ir` prints only `instrs`. Layouts, code sets, stored texts, data words, symbols
 and procedure ranges are not shown.
 

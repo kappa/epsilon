@@ -422,6 +422,15 @@ else
     failed=$((failed + 1))
 fi
 
+# ir --lines: a line "; PATH:LINE" before the instructions of each source line, a needed file's among them.
+printf 'нужно ВводВывод;\nначало\n    x:=1;\n    ВЫВОД СИМВОЛА(65);\n    ВВОД СИМВОЛА(y);\n    стоп\nконец*\n' > "$tmp/lines.eps"
+expect ir-lines 0 ir --lines "$tmp/lines.eps" &&
+    has_line ir-lines "; $tmp/lines.eps:3" && has ir-lines out '/lib/ВводВывод.eps:' &&
+    has ir-lines out "/lib/ВводВывод.eps:36 from $tmp/lines.eps:5"
+expect ir-no-lines 0 ir "$tmp/lines.eps" &&
+    if grep -q '^;' "$tmp/out"; then echo "FAIL ir-no-lines: locations without --lines"; failed=$((failed + 1)); else passed=$((passed + 1)); fi
+expect lines-only-ir 64 run --lines "$sum"
+
 # The example converter: the eleven operators become their ASCII aliases, except inside quotes.
 ascii=$(dirname "$0")/../examples/ascii_operators.eps
 printf 'a×b≠c∨d⊕e←f→g↑h≤i≥j∈k∉l "×" {↑ "} ≠ \047≤\047 я\n' > "$tmp/ops.txt"

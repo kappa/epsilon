@@ -53,6 +53,8 @@ typedef struct {
 } IrProgram;
 
 /* One line per instruction, in the format of the plan's Task 6. */
-void ir_print(const IrProgram *, FILE *);
+/* With a Diag, a line "; PATH:LINE" stands before the instructions of each source line, followed by
+   " from PATH:LINE" for each open procedure call or construct that put the text there. */
+void ir_print(const IrProgram *, const Diag *, FILE *);
 
 #endif
