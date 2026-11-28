@@ -82,12 +82,55 @@ The header itself uses strings for `описание` regardless of this extensi
 | | |
 |---|---|
 | Feature id | `строки-1`, an extension |
-| Its file | `lib/строки.eps`, a header with an empty body (`docs/program-header.md`, "A feature in two parts") |
-| Machine | Any. The stored-text format assumes a word can hold a Unicode code point (21 bits), which every machine's does |
+| Its file | `lib/строки.eps`, which holds the procedures below (`docs/program-header.md`, "A feature in two parts") |
+| Machine | `ФЭСМ`, any version: its file names that machine, so on another one `нужно строки` is `E_FEATURE_CONFLICT`. A procedure on stored texts reads cells through a vector whose elements are one word wide, and that width differs between machines |
 | Other features | None |
+
+## Procedures
+
+The file of the extension holds two procedures, written in EPSILON. A
+program that needs `строки` has both, and cannot declare these names itself
+(`E_DUP_NAME`).
+
+### `КОПИЯ(откуда, куда, сколько)`
+
+Copies `сколько` whole cells from the address `откуда` to the address
+`куда`, as `memmove` does in C. A closed procedure.
+
+- **Any cells**, not only texts. To copy a stored text, copy its length
+  plus one cells.
+- **The two ranges may overlap.** The copy then runs from the end that
+  overwrites nothing still to be read.
+- **Every cell copied must have been written**, as for any read
+  (`docs/fesm.md`). There is no check that the room at `куда` is enough.
+
+```
+нужно строки;
+начало
+    список имя[11×45], т[0×45];
+    т:="Эпсилон"; n:=т[1]+1;
+    КОПИЯ(т, имя, n);
+    стоп
+конец*
+```
+
+### `СРАВНИТЬ СТРОКИ(а, б, итог)`
+
+Compares the stored texts at the addresses `а` and `б` and puts the outcome
+into `итог`. An open procedure: `итог` is anything that can be assigned.
+
+| `итог` | Meaning |
+|---|---|
+| 0 | The texts are equal: the same length and the same characters |
+| 1 | The first comes earlier |
+| 2 | The first comes later |
+
+The order is by code point, character by character, so it is the order of
+the Unicode table and not of any alphabet: `Z` comes before `a`, and `ё`
+after `я`. A text that is the beginning of another comes before it; the
+empty text comes before every other.
 
 ## Not in version 1
 
 - A way to write a double quote or a line break inside a string.
-- Any operation on strings. Comparing, copying and measuring texts are for
-  libraries written in EPSILON.
+- Other operations on strings: joining, searching, changing case.

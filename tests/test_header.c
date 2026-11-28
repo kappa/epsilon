@@ -156,7 +156,7 @@ TEST(through_translate) {
 TEST(strings_feature) {
     CHECK(feature_count == 2 && strcmp(feature_table[0].name, "строки") == 0);
     CHECK(t_err("нужно строки; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK);
-    CHECK(t_err("нужно строки-1; начало стоп конец*", "М220", STAGE_SEMA) == E_OK);
+    CHECK(t_err("нужно строки-1; начало стоп конец*", "М220", STAGE_SEMA) == E_FEATURE_CONFLICT);
     CHECK(t_err("нужно строки-2; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_UNKNOWN);
     CHECK(t_err("нужно Строки; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_UNKNOWN && strstr(t_msg(), "did you mean 'строки'"));
 }

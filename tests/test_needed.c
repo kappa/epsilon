@@ -156,7 +156,7 @@ TEST(built_in_feature_with_a_file) {                 /* docs/program-header.md, 
     CHECK(t_err("нужно Строчная; начало ДлинаТекста(0); стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK);
     CHECK(t_err("нужно Строчная; начало x:=\"а\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_CHAR);
     t_libs(dirs, 2);
-    CHECK(t_err("нужно строки; начало x:=\"два\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK);        /* lib/строки.eps: a header only */
+    CHECK(t_err("нужно строки; начало x:=\"два\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK);        /* lib/строки.eps */
     t_libs(dirs, 1);
     CHECK(t_err("нужно строки; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_LIBRARY);              /* a built-in feature must have its file */
     CHECK(strstr(t_msg(), "built in") && strstr(t_msg(), "tests/lib/c"));

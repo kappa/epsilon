@@ -159,6 +159,8 @@ TEST(wrong_kind_aborts) {
 }
 
 int main(void) {
+    static const char *bare[] = { "tests/lib/f" };                /* a строки file with no procedures: these tests index statements */
+    t_libs(bare, 1);
     RUN(example_7_12);
     RUN(constants);
     RUN(codes);

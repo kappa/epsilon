@@ -133,6 +133,8 @@ TEST(no_strings_no_data) { CHECK(L("x:=1; стоп")->ndata == 0); }
 TEST(check_only_machine) { CHECK(t_err(P("стоп"), "М220", STAGE_LOWER) == M_NO_BACKEND); }
 
 int main(void) {
+    static const char *bare[] = { "tests/lib/f" };                /* a строки file with no procedures: these tests count cells and instructions */
+    t_libs(bare, 1);
     RUN(example_7_12);
     RUN(layout_and_syllables);
     RUN(vectors);

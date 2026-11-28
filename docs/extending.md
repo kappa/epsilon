@@ -107,10 +107,10 @@ and described like everything else, and the file is where the part of the
 feature that *can* be written in EPSILON goes.
 
 `строки` is the model. Its translator part makes `"…"` an operand whose
-value is the address of a stored text. Its file, `lib/строки.eps`, is today
-a header and an empty body; procedures over stored texts belong there.
+value is the address of a stored text. Its file, `lib/строки.eps`, holds the
+procedures over stored texts, `КОПИЯ` and `СРАВНИТЬ СТРОКИ`.
 
-`ВводВывод` is the second example, an extension whose file is not empty:
+`ВводВывод` is the second example:
 its constructs `ВВОД` and `ВЫВОД` are in the translator, because they need
 the element width of a vector, and its procedures are in
 `lib/ВводВывод.eps` ([vvodvyvod.md](vvodvyvod.md)).
@@ -147,9 +147,10 @@ the element width of a vector, and its procedures are in
 описание "Это не обычная библиотека, а библиотечная часть расширения языка.";
 описание "Само расширение встроено в транслятор: он знает имя строки и сам разбирает текст в кавычках.";
 описание "Этот файл обязателен: без него транслятор не примет нужно строки.";
+описание "Процедуры: КОПИЯ переносит ячейки, СРАВНИТЬ СТРОКИ сличает два хранимых текста.";
+машина ФЭСМ;
 начало
-    {Процедур пока нет. Процедуры для работы с хранимыми текстами,
-     написанные на Эпсилоне, будут стоять здесь.}
+    {здесь процедуры КОПИЯ и СРАВНИТЬ СТРОКИ}
 конец*
 ```
 
@@ -163,7 +164,8 @@ the element width of a vector, and its procedures are in
   rules for a library above.
 - **Machine.** A file that uses machine commands names its machine, as a
   library does, and the feature is then available on that machine only:
-  `ВводВывод` is for `ФЭСМ-4`, `строки` for every machine.
+  `ВводВывод` is for `ФЭСМ-4`, whose commands it uses; `строки` is for
+  `ФЭСМ` of any version.
 - **A contract between the parts.** When the translator part writes calls
   to names of the file, as the constructs of `ВводВывод` do, the
   specification lists those names and what they must do.

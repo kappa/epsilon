@@ -1,0 +1,12 @@
+source: docs/strings.md
+args: run --dump а,б,в,г,д,е,ж,и,к
+exit: 0
+stdout: а=0
+stdout: б=1
+stdout: в=2
+stdout: г=1
+stdout: д=2
+stdout: е=0
+stdout: ж=1
+stdout: и=2
+stdout: к=1

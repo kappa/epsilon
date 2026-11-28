@@ -1,3 +1,4 @@
 source: docs/strings.md
 args: check
-exit: 0
+exit: 1
+stderr: E_FEATURE_CONFLICT

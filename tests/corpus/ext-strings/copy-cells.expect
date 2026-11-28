@@ -1,0 +1,17 @@
+source: docs/strings.md
+args: run --dump б1,б6,в3,в4,в5,в6,г1,г2,г3,г4,г5,д1,е1,е4
+exit: 0
+stdout: б1=1
+stdout: б6=6
+stdout: в3=1
+stdout: в4=2
+stdout: в5=3
+stdout: в6=4
+stdout: г1=3
+stdout: г2=4
+stdout: г3=5
+stdout: г4=6
+stdout: г5=5
+stdout: д1=3
+stdout: е1=3
+stdout: е4=1074

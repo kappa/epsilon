@@ -339,8 +339,8 @@ for any extension.
 - **Shown twice.** `--print-config` lists the feature on its `extensions:`
   or `services:` line and the file on `libraries:`.
 
-`lib/строки.eps` is the file of `строки`: a header and an empty body. It
-gains procedures by having them written there.
+`lib/строки.eps` is the file of `строки`. Its procedures on stored texts
+(`docs/strings.md`, "Procedures") are written there.
 
 ### What happens to a needed file
 
