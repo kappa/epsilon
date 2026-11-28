@@ -99,7 +99,7 @@ The operation code is written in octal, so the eighth command is written
 | `(3, x, k, r)` | Sends the byte `x` to channel `k` | `r` is 0, or 1 as for `(1, …)` | `x` is above 255: `R_BAD_BYTE` |
 | `(4, 0, k, r)` | Takes the next byte from channel `k` | `r` is the byte, 0 … 255, or 256 at the end of input, 257 if the channel cannot be read or failed | None |
 | `(5, p, m, r)` | Opens the file whose name is the stored text at address `p`, in mode `m` | `r` is the new channel, 3 or more, or 0 if the file was not opened | `p` is not the address of readable cells: as any such read |
-| `(6, 0, k, r)` | Closes channel `k` | `r` is 0, or 1 if `k` is not an opened file or what it held could not be written | None |
+| `(6, 0, k, r)` | Closes channel `k` | `r` is 0; 1 if `k` is not an opened file, and nothing has changed; 2 if it is closed but what it held could not be written | None |
 | `(7, n, k, r)` | The next transfer on channel `k` will be at byte `n` from the start of the file | `r` is 0, or 1 if that cannot be done | None |
 | `(10, 0, k, r)` | Tells where the next transfer on channel `k` will be | `r` is the byte number from the start, or a word of all ones, 35 184 372 088 831, if that cannot be told | None |
 
@@ -185,7 +185,9 @@ about how they interleave. A channel is text or it is bytes.
 The byte printer does not transmit at a line break; bytes are transmitted
 when the buffer fills, before input from a terminal, and at the end of the run. A
 failure is therefore usually learned late, and at the end of the run it is
-the write error, exit 2.
+the write error, exit 2. Channel 2 is the exception: a failure of standard
+error reaches the program through `r` and nothing else, since there is
+nowhere left to report it.
 
 Before a reader waits on channel 0, the printer transmits what channel 1
 holds, so that a prompt without a line break is seen. It does so only when

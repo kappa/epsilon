@@ -99,7 +99,7 @@ connect a program to the standard procedures do in the 1972 manual.
 | 6 | A value that is not a character | `ВЫВОД СИМВОЛА`, `ВЫВОД СТРОКИ` |
 | 7 | The input ended inside an element | `ВВОД` |
 | 8 | The file was not opened | `ФАЙЛ` |
-| 9 | The channel is not an opened file, or the file refused | `ЗАКРЫТЬ ФАЙЛ`, `ПЕРЕМОТАТЬ`, `ПОЗИЦИЯ` |
+| 9 | The channel is not an opened file, or the file refused; nothing has changed | `ЗАКРЫТЬ ФАЙЛ`, `ПЕРЕМОТАТЬ`, `ПОЗИЦИЯ` |
 
 A program may test `СВВ` and may ignore it. Nothing here ends the program
 for a condition of the outside world. `СВВ` is 0 before the first call.
@@ -378,7 +378,7 @@ This prints the file `данные.txt` on standard output.
 | `ФАЙЛ(имя, режим, к)` | Opens the file named by the stored text `имя` and puts its channel number into `к` | 0, or 8 with `НЕТ КАНАЛА` in `к` |
 | `КАНАЛ ВВОДА(к)` | All later input comes from channel `к` | 0 |
 | `КАНАЛ ВЫВОДА(к)` | All later output goes to channel `к` | 0 |
-| `ЗАКРЫТЬ ФАЙЛ(к)` | Closes the channel. If it was selected, that direction returns to the standard stream | 0, or 9 |
+| `ЗАКРЫТЬ ФАЙЛ(к)` | Closes the channel. If it was selected, that direction returns to the standard stream | 0; 3 if it is closed but its last output could not be written; 9 if `к` is not an opened file: nothing changes then, the selection included |
 | `ПЕРЕМОТАТЬ(к, n)` | The next transfer on channel `к` will be at byte `n` from the start of the file | 0, or 9 |
 | `ПОЗИЦИЯ(к, x)` | Puts into `x` the byte at which the next transfer on channel `к` will be | 0, or 9 |
 
@@ -397,7 +397,8 @@ This prints the file `данные.txt` on standard output.
 - **Selecting does not check.** A channel that is not open, or not open for
   that direction, shows at the next transfer, as `СВВ` 3. `НЕТ КАНАЛА` is
   such a channel, so a program that ignores a failed `ФАЙЛ` does not
-  quietly use the standard streams instead.
+  quietly use the standard streams instead, even if it goes on to close
+  that channel.
 - **A file opened `ДЛЯ ПРАВКИ`** is selected with both `КАНАЛ ВВОДА` and
   `КАНАЛ ВЫВОДА`; it has one position for both.
 - **Positions are in bytes**, in the text layer as well.

@@ -486,8 +486,8 @@ static FILE *file_of(const Vm *vm, const Channel *ch) {
     return ch && ch >= &vm->ch[CH_FIRST] ? (ch->rd ? ch->rd : ch->wr) : NULL;
 }
 
-/* ФЭСМ (6, 0, k, r), docs/fesm.md: closes channel k. 0, or 1 if it is not an opened file or
-   what it held could not be written. */
+/* ФЭСМ (6, 0, k, r), docs/fesm.md: closes channel k. 0; 1 if it is not an opened file, and
+   nothing has changed; 2 if it is closed but what it held could not be written. */
 static ErrCode close_channel(Vm *vm, const Instr *in) {
     Channel *ch;
     ErrCode e;
@@ -497,7 +497,7 @@ static ErrCode close_channel(Vm *vm, const Instr *in) {
     bool failed = ferror(f) != 0;
     failed = fclose(f) != 0 || failed;
     *ch = (Channel){0};
-    return write_opd(vm, &in->dst, failed ? 1 : 0);
+    return write_opd(vm, &in->dst, failed ? 2 : 0);
 }
 
 /* ФЭСМ (7, n, k, r), docs/fesm.md: the next transfer on channel k is at byte n from the

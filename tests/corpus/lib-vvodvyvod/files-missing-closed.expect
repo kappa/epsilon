@@ -1,0 +1,5 @@
+source: docs/vvodvyvod.md
+args: run --dump закрыть,вывод
+exit: 0
+stdout: закрыть=9
+stdout: вывод=3

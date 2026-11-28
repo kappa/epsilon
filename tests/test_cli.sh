@@ -339,6 +339,11 @@ EOF
         failed=$((failed + 1))
     fi
 
+    # Closing a file that cannot write what it holds: СВВ 3, and output is back on the standard stream.
+    printf 'нужно ВводВывод, строки; начало ФАЙЛ("/dev/full", ДЛЯ ЗАПИСИ, к); КАНАЛ ВЫВОДА(к); ВЫВОД СИМВОЛА(65); ЗАКРЫТЬ ФАЙЛ(к); з:=СВВ; ВЫВОД СТРОКИ("дальше"); стоп конец*\n' > "$tmp/close-fails.eps"
+    expect close-fails 0 run --dump з "$tmp/close-fails.eps" &&
+        line_is close-fails 1 'дальше' && line_is close-fails 2 'з=3'
+
     # A file still open at стоп is closed then; what it could not write is the write error, exit 2.
     printf 'нужно ВводВывод, строки; начало ФАЙЛ("/dev/full", ДЛЯ ЗАПИСИ, к); КАНАЛ ВЫВОДА(к); ВЫВОД СИМВОЛА(65); стоп конец*\n' > "$tmp/left-open.eps"
     "$bin" run "$tmp/left-open.eps" > "$tmp/out" 2> "$tmp/err"
