@@ -110,18 +110,10 @@ feature that *can* be written in EPSILON goes.
 value is the address of a stored text. Its file, `lib/строки.eps`, is today
 a header and an empty body; procedures over stored texts belong there.
 
-`ВводВывод` is the second example, and the one that shows both parts doing
-real work. `ВВОД (v, n)` has to fill the vector `v` element by element, and
-only the translator knows the element width a vector was declared with; a
-procedure written in EPSILON receives an address and nothing more. So `ВВОД`
-and `ВЫВОД` are the translator part, as Read and Write were in Pascal:
-`src/construct.c` replaces each call by a loop written in EPSILON.
-Everything that needs no such knowledge is in `lib/ВводВывод.eps`: the
-input and output of one character and of one line, the status scalar `СВВ`,
-and the two private procedures that move one element as bytes. The loop the
-translator writes calls those two, and [vvodvyvod.md](vvodvyvod.md), "How
-they are translated", names them: the two parts share a contract and change
-together.
+`ВводВывод` is the second example, an extension whose file is not empty:
+its constructs `ВВОД` and `ВЫВОД` are in the translator, because they need
+the element width of a vector, and its procedures are in
+`lib/ВводВывод.eps` ([vvodvyvod.md](vvodvyvod.md)).
 
 ### Part one: the translator
 
@@ -132,15 +124,18 @@ together.
    file being read has the feature. `Config.features` holds the main file's
    features and `Needed.features` each needed file's; `config_has` and
    `features_have` test them. For `строки` the test is in `src/translate.c`
-   and the rest in the lexer, sema and lowering.
+   and the rest in the lexer, sema and lowering. `ВводВывод` has a stage of
+   its own, `src/construct.c`, between open-procedure expansion and the
+   parser: it rewrites tokens into EPSILON, and nothing after it knows the
+   feature exists. Prefer that where it is enough.
 3. **Per file, always.** A token's `loc.file` says which file it is from.
    The extension applies to a file only if that file's header names it, or
    the file is the extension's own.
 4. **If it reaches the IR,** follow "An instruction or operand kind" in
    `AGENTS.md` and update [ir.md](ir.md). Prefer lowering to what the IR
    already has: `строки` needs no instruction of its own.
-5. **Tests:** unit tests in the stage's `tests/test_*.c`, and a corpus group
-   `tests/corpus/ext-NAME/`.
+5. **Tests:** unit tests in the stage's `tests/test_*.c`, and a corpus
+   group.
 
 ### Part two: the file
 
@@ -166,6 +161,12 @@ together.
   of the directory must be able to tell it from a pure library.
 - **The body** is empty, or holds the feature's procedures, written by the
   rules for a library above.
+- **Machine.** A file that uses machine commands names its machine, as a
+  library does, and the feature is then available on that machine only:
+  `ВводВывод` is for `ФЭСМ-4`, `строки` for every machine.
+- **A contract between the parts.** When the translator part writes calls
+  to names of the file, as the constructs of `ВводВывод` do, the
+  specification lists those names and what they must do.
 - **Its own text has the extension** without naming it. Do not write
   `нужно NAME` in the file: that is a file needing itself, a cycle.
 
@@ -187,7 +188,7 @@ program still names the extension itself if its own text uses it.
 | The file | `lib/NAME.eps` |
 | Its specification | A document under `docs/`, as [strings.md](strings.md), covering both parts. Add it to `docs/README.md` |
 | A difference from the 1972 language | A row in [upstream.md](upstream.md) |
-| Its tests | `tests/test_*.c` and `tests/corpus/ext-NAME/` |
+| Its tests | `tests/test_*.c` and a corpus group: `tests/corpus/ext-strings/`, `tests/corpus/lib-vvodvyvod/` |
 
 Under `--strict-1972` there is no header and so no `нужно`: nothing in this
 document is available to a strict program.
@@ -206,4 +207,5 @@ make test && make lint
 |---|---|
 | [program-header.md](program-header.md), "Needing a file", "A feature in two parts", "Private names" | The rules themselves |
 | `AGENTS.md`, "Adding things" | The short form of the same steps, for someone changing the translator |
-| [katun.md](katun.md), [strings.md](strings.md) | The two models |
+| [katun.md](katun.md) | The example of a library |
+| [strings.md](strings.md), [vvodvyvod.md](vvodvyvod.md) | The examples of an extension |
