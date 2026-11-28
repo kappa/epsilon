@@ -327,6 +327,17 @@ EOF
         failed=$((failed + 1))
     fi
 
+    # A file still open at стоп is closed then; what it could not write is the write error, exit 2.
+    printf 'нужно ВводВывод, строки; начало ФАЙЛ("/dev/full", ДЛЯ ЗАПИСИ, к); КАНАЛ ВЫВОДА(к); ВЫВОД СИМВОЛА(65); стоп конец*\n' > "$tmp/left-open.eps"
+    "$bin" run "$tmp/left-open.eps" > "$tmp/out" 2> "$tmp/err"
+    status=$?
+    if [ "$status" = 2 ] && grep -q "write error on channel 3" "$tmp/err"; then
+        passed=$((passed + 1))
+    else
+        echo "FAIL file-left-open-write-error: exit $status, want 2 and a write error message: $(cat "$tmp/err")"
+        failed=$((failed + 1))
+    fi
+
     printf 'нужно Катунь; начало ЧИСЛО(0,0,1); СТРОКА; СВ=2? да Д; стоп; Д: z:=0; y:=1/z конец*\n' > "$tmp/katun.eps"
     "$bin" run "$tmp/katun.eps" > /dev/full 2> "$tmp/err"
     status=$?

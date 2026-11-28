@@ -33,6 +33,12 @@ static int vm_backend_run(const IrProgram *p, const RunOpts *o, FILE *out, Diag 
             else fprintf(out, "%s=<undefined>\n", o->dump[i]);
         }
     }
+    unsigned failed = vm_close(vm);
+    if (failed) {
+        fflush(out);
+        fprintf(stderr, "epsilon: write error on channel %u, a file still open at the end of the run\n", failed);
+        status = 2;
+    }
     vm_free(vm);
     return status;
 }

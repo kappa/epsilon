@@ -150,7 +150,9 @@ length; whatever it is moved to, everything sent to it is added at the end.
 **Transmission.** Channels 1 and 2 transmit at a line break sent as a
 character, as described below for the printer. A file is transmitted when it
 is closed, when its buffer fills, and at the end of the run; an opened file
-is closed then if the program did not close it.
+is closed then if the program did not close it. If that closing cannot
+write what the file still held, the run ends with a write error, exit 2,
+as for standard output.
 
 The two readers report the outside world and never end the program. The
 character reader:

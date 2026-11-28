@@ -65,10 +65,22 @@ Vm *vm_new(const IrProgram *p, VmOpts o) {
     return vm;
 }
 
+unsigned vm_close(Vm *vm) {
+    unsigned failed = 0;
+    for (unsigned k = CH_FIRST; k < CHANNELS; k++) {
+        Channel *ch = &vm->ch[k];
+        FILE *f = ch->in ? ch->in : ch->out;
+        if (!ch->open || !f) continue;
+        bool bad = ch->out && ferror(f);
+        if ((fclose(f) != 0 || bad) && ch->out && !failed) failed = k;
+        *ch = (Channel){ 0 };
+    }
+    return failed;
+}
+
 void vm_free(Vm *vm) {
     if (!vm) return;
-    for (size_t k = CH_FIRST; k < CHANNELS; k++)
-        if (vm->ch[k].open) fclose(vm->ch[k].in ? vm->ch[k].in : vm->ch[k].out);
+    vm_close(vm);
     free(vm->mem);
     free(vm->def);
     free(vm->stack);

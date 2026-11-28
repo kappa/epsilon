@@ -402,7 +402,8 @@ This prints the file `данные.txt` on standard output.
 - **A character left waiting** after a cut line is dropped when the input
   channel is selected, positioned or closed.
 - **Closing.** Output to a file is safely written when the file is closed.
-  A file still open at `стоп` is closed then.
+  A file still open at `стоп` is closed then; a failure of that late
+  writing no longer reaches the program, and ends the run with exit 2.
 - **Katun** prints through the current output channel; its `КАНАЛ(к)` is
   `КАНАЛ ВЫВОДА(к)`.
 

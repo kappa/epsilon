@@ -24,6 +24,7 @@ Vm     *vm_new(const IrProgram *, VmOpts);                    /* aborts the proc
                                                                   memory in vm_run reports R_OUT_OF_MEMORY */
 ErrCode vm_run(Vm *, Diag *);            /* E_OK when I_STOP executes; otherwise diag_set(code, instr loc, …) and return the code */
 bool    vm_peek(const Vm *, uint64_t addr, uint64_t *value);  /* false if out of range or undefined */
+unsigned vm_close(Vm *);                 /* closes the files still open; the first channel that could not write what it held, or 0 */
 void    vm_free(Vm *);
 
 #endif
