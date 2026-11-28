@@ -336,9 +336,10 @@ one the input is empty.
 - **Some corpus programs write files** under `build/`, named
   `corpus-*`; `make clean` removes them with the rest.
 - **The printer transmits on a line break.** The VM flushes the stream after
-  code point 10 and before every read of the reader; other characters wait
-  in the stdio buffer until a line break, a read, a full buffer or the end
-  of the run. A printer failure therefore
+  code point 10, and before a read of standard input when that is a
+  terminal (`VmOpts.prompts`, set by the backend with `isatty`); other
+  characters wait in the stdio buffer until a line break, a full buffer or
+  the end of the run. A printer failure therefore
   reaches the program as `r` = 1 on the command that sends the line break
   (or later), and a failure at the end of the run is the write error, exit 2.
   `--dump` lines follow the printed output on the same stream.

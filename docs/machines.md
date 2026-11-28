@@ -269,8 +269,12 @@ Katun (`docs/katun.md`) and ВводВывод (`docs/vvodvyvod.md`) are written
 EPSILON on top of them. The readers report the outside world and never end
 the program.
 
-Before it waits for input, the printer transmits what it holds, so that a
-prompt without a line break is seen.
+Before it waits for input from a terminal, the printer transmits what it
+holds, so that a prompt without a line break is seen. When the input is a
+file or a pipe nobody is waiting for a prompt, and nothing is transmitted
+on that account: a program that copies its input to its output would
+otherwise send every character separately. What is printed is the same in
+both cases; only when it leaves differs.
 
 The second field of every command selects a channel, which is how files came in without changing the form of a command.
 

@@ -327,6 +327,18 @@ EOF
         failed=$((failed + 1))
     fi
 
+    # Standard input is not a terminal here, so a read does not transmit what was printed:
+    # the printer's failure is not yet known to the command after the read.
+    printf 'начало (1,65,1,a); (2,0,0,c); (1,66,1,b); b=1? да Д; стоп; Д: z:=0; y:=1/z конец*\n' > "$tmp/noflush.eps"
+    "$bin" run "$tmp/noflush.eps" < /dev/null > /dev/full 2> "$tmp/err"
+    status=$?
+    if [ "$status" = 2 ] && grep -q "write error on standard output" "$tmp/err" && ! grep -q R_DIV_ZERO "$tmp/err"; then
+        passed=$((passed + 1))
+    else
+        echo "FAIL no-flush-before-read: exit $status: $(cat "$tmp/err")"
+        failed=$((failed + 1))
+    fi
+
     # A file still open at стоп is closed then; what it could not write is the write error, exit 2.
     printf 'нужно ВводВывод, строки; начало ФАЙЛ("/dev/full", ДЛЯ ЗАПИСИ, к); КАНАЛ ВЫВОДА(к); ВЫВОД СИМВОЛА(65); стоп конец*\n' > "$tmp/left-open.eps"
     "$bin" run "$tmp/left-open.eps" > "$tmp/out" 2> "$tmp/err"

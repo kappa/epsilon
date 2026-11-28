@@ -65,7 +65,7 @@ TEST(jump_out_of_body_abandons_call) {                          /* LS §7.8 */
 TEST(termination) {
     CHECK(t_run(P("x:=1"), "x", v) == R_FELL_OFF_END);                    /* LS §7.7: no implicit stop */
     CHECK(t_run(P("x:=y+1; стоп"), "", v) == R_UNINIT);
-    CHECK(t_run_with(P("М: на М"), (VmOpts){ 1u << 20, 1000, 1024, NULL, NULL, false, NULL }, "", v) == R_STEP_LIMIT);
+    CHECK(t_run_with(P("М: на М"), (VmOpts){ .memory_words = 1u << 20, .max_steps = 1000, .max_call_depth = 1024 }, "", v) == R_STEP_LIMIT);
 }
 TEST(printer) {
     char out[64];

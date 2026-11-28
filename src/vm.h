@@ -15,7 +15,8 @@
 /* out: the printer; NULL accepts and discards every character. in: the reader's input; NULL is an empty input. */
 typedef struct { uint64_t memory_words, max_steps; unsigned max_call_depth; FILE *out, *in;
                  bool undecodable_stops;             /* the reader reports input that is not a character; else it gives U+FFFD */
-                 FILE *err; } VmOpts;                /* channel 2 */
+                 FILE *err;                          /* channel 2 */
+                 bool prompts; } VmOpts;             /* someone may be answering: out is transmitted before a read of in */
 #define VM_DEFAULTS ((VmOpts){ .memory_words = 1u << 20, .max_call_depth = 1024 })     /* max_steps 0 = unlimited */
 
 typedef struct Vm Vm;

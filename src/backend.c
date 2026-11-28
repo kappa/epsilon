@@ -1,7 +1,12 @@
+/* isatty and fileno are POSIX, which reserves this name for the application to define, before any header. */
+/* NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
+#define _POSIX_C_SOURCE 200809L
+
 #include "backend.h"
 
 #include <inttypes.h>
 #include <string.h>
+#include <unistd.h>
 
 static const IrSym *find_sym(const IrProgram *p, const char *name) {
     for (size_t i = 0; i < p->nsyms; i++)
@@ -20,6 +25,7 @@ static int vm_backend_run(const IrProgram *p, const RunOpts *o, FILE *out, Diag 
     vo.out = out;
     vo.in = stdin;
     vo.err = stderr;
+    vo.prompts = isatty(fileno(stdin)) == 1;
     Vm *vm = vm_new(p, vo);
     int status = 0;
     if (vm_run(vm, d) != E_OK) {

@@ -359,7 +359,7 @@ static FILE *for_output(Vm *vm, Channel *ch, bool *sink) {
 
 static FILE *for_input(const Vm *vm, Channel *ch) {
     if (!ch || !ch->rd) return NULL;
-    if (ch == &vm->ch[CH_IN] && vm->ch[CH_OUT].wr) fflush(vm->ch[CH_OUT].wr);   /* so that a prompt is seen */
+    if (vm->o.prompts && ch == &vm->ch[CH_IN] && vm->ch[CH_OUT].wr) fflush(vm->ch[CH_OUT].wr);   /* so that a prompt is seen */
     if (ch->rd == ch->wr && ch->last == 'w') fseek(ch->rd, 0, SEEK_CUR);
     ch->last = 'r';
     return ch->rd;

@@ -183,12 +183,14 @@ but a program that asks for both in turn, or sends both, gets no promise
 about how they interleave. A channel is text or it is bytes.
 
 The byte printer does not transmit at a line break; bytes are transmitted
-when the buffer fills, before the next input, and at the end of the run. A
+when the buffer fills, before input from a terminal, and at the end of the run. A
 failure is therefore usually learned late, and at the end of the run it is
 the write error, exit 2.
 
 Before a reader waits on channel 0, the printer transmits what channel 1
-holds, so that a prompt without a line break is seen.
+holds, so that a prompt without a line break is seen. It does so only when
+standard input is a terminal: with a file or a pipe there, nothing is
+transmitted before a read.
 
 On channels 1 and 2 the printer works by lines:
 
@@ -320,7 +322,7 @@ failures of this document. It must provide:
   commands](#machine-commands) gives them: `A` the first field, `B` the
   channel or the mode, `D` the result. That includes the 64 channels with 0,
   1 and 2 standing for the standard streams, the transmission of channels 1
-  and 2 at a line break and of channel 1 before a read of channel 0, the run option that
+  and 2 at a line break and of channel 1 before a read of channel 0 when that is a terminal, the run option that
   chooses between U+FFFD and 1 114 113 for input that is not a character,
   and the closing of opened files at the end of the run. A `cmd` with any
   other operation code is malformed IR.
