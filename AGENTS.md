@@ -329,7 +329,8 @@ one the input is empty.
 - **Limits.** Source 16 MB, each needed file too; open-procedure nesting
   256; open- and closed-procedure declaration nesting 256 each (`E_NESTING`); a chain of
   needed files 256 deep (`E_FEATURE_DEPENDENCY`); 4M tokens copied during
-  expansion (`E_OPEN_SIZE`); call depth 1024; memory 1,048,576 words by
+  expansion, and in the program after the constructs are written out
+  (`E_OPEN_SIZE`); 100,000 statements (`E_STATEMENTS`); call depth 1024; memory 1,048,576 words by
   default.
 - **Historical machines do not enforce their alphabets**, only the
   restrictions listed in `docs/machines.md`.

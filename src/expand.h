@@ -15,6 +15,9 @@ typedef struct { TokenVec tokens; MacroName *macros; size_t nmacros; } Expanded;
    each call, non-hygienically. Every copied body token gets loc.exp pointing
    at a new entry of d->exps (pushed into the arena; index 0 is reserved).
    macros holds the declarations seen, in order. Fails through diag_fail. */
+/* The most tokens a program may have after open procedures and constructs are written out: E_OPEN_SIZE. */
+enum { EXPANDED_TOKENS_MAX = 4000000 };
+
 Expanded expand_open(Arena *, Diag *, const Machine *, TokenVec in);
 
 #endif

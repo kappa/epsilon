@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "expand.h"
 #include "machine.h"
 
 static const char FEATURE[] = "ВводВывод";
@@ -199,6 +200,8 @@ TokenVec construct_expand(Arena *a, Diag *d, const Config *c, TokenVec prog) {
                 if (strcmp(t[i].text, constructs[which].name) == 0) break;
         if (which < sizeof constructs / sizeof *constructs && i > 0 && t[i - 1].kind == T_PROC)
             diag_fail(d, E_DUP_NAME, t[i].loc, "'%s' is a construct of %s here, so a procedure cannot have that name", t[i].text, FEATURE);
+        if (m.out.len >= EXPANDED_TOKENS_MAX)
+            diag_fail(d, E_OPEN_SIZE, t[i].loc, "the program exceeds %u tokens once its constructs are written out", (unsigned)EXPANDED_TOKENS_MAX);
         if (which < sizeof constructs / sizeof *constructs) i = rewrite(&m, t, i, constructs[which].input);
         else VEC_PUSH(a, m.out, t[i++]);
     }

@@ -460,6 +460,12 @@ expect ir-no-lines 0 ir "$tmp/lines.eps" &&
     if grep -q '^;' "$tmp/out"; then echo "FAIL ir-no-lines: locations without --lines"; failed=$((failed + 1)); else passed=$((passed + 1)); fi
 expect lines-only-ir 64 run --lines "$sum"
 
+# Limits that end in a code, not in exhausted memory (docs/translator.md, "Limits").
+{ printf 'начало\n'; yes 'x:=1;' | head -n 100001; printf 'стоп конец*\n'; } > "$tmp/many.eps"
+expect statements-limit 1 check "$tmp/many.eps" && has statements-limit err E_STATEMENTS
+{ printf 'нужно ВводВывод;\nначало список а[1×8];\n'; yes 'ВЫВОД(а,0);' | head -n 80000; printf 'стоп конец*\n'; } > "$tmp/constructs.eps"
+expect constructs-limit 1 check "$tmp/constructs.eps" && has constructs-limit err E_OPEN_SIZE
+
 # The example converter: the eleven operators become their ASCII aliases, except inside quotes.
 ascii=$(dirname "$0")/../examples/ascii_operators.eps
 printf 'a×b≠c∨d⊕e←f→g↑h≤i≥j∈k∉l "×" {↑ "} ≠ \047≤\047 я\n' > "$tmp/ops.txt"

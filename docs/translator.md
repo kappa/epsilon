@@ -39,11 +39,15 @@ it (`docs/upstream.md` lists the departures).
 | Open procedure declared inside another | An ordinary declaration, as in LS §7.9. One choice is ours: a formal of the outer procedure may not be mentioned inside it, where [SYS72] §1.7.3.1 would leave it a plain name | `E_OPEN_FORMAL_IN_INNER` |
 | Formals of a closed procedure | A scalar, a word or a vector head. A label cannot be one, though LS §7.8 allows it | `E_KIND` |
 | Subscripts and vector lengths | A number, a constant, a scalar, or also a whole word or a label that is data. LS §6.5 has only the first three; the authors' 1973 programs subscript by whole words, and their M-220 translator by labels of table words (`ТХ[R13]`, [SYS72] p. 70) | |
-| Limits | Source ≤ 16 MiB (each needed file too); open-procedure nesting ≤ 256; open- and closed-procedure declaration nesting ≤ 256 each (`E_NESTING`); expanded program ≤ 4 000 000 tokens; files needing files ≤ 256 deep | `E_SOURCE_TOO_BIG` (`E_LIBRARY` for a needed file), `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE`, `E_FEATURE_DEPENDENCY` |
+| Limits | Source ≤ 16 MiB (each needed file too); open-procedure nesting ≤ 256; open- and closed-procedure declaration nesting ≤ 256 each (`E_NESTING`); expanded program ≤ 4 000 000 tokens, counted after open procedures and again after the constructs of `ВводВывод` are written out; ≤ 100 000 statements, declared items and the statements of procedure bodies included; files needing files ≤ 256 deep | `E_SOURCE_TOO_BIG` (`E_LIBRARY` for a needed file), `E_OPEN_DEPTH`, `E_NESTING`, `E_OPEN_SIZE`, `E_STATEMENTS`, `E_FEATURE_DEPENDENCY` |
 
 - `E_OPEN_SIZE` also caps the total number of tokens copied during
   substitution, not only the size of the expanded program, so chains of
   empty-bodied open procedures cannot run for unbounded time.
+- `E_STATEMENTS` is there because a statement is large in the translator's
+  memory, about 4 KB: without the limit a source file well inside 16 MiB
+  ends in exhausted memory, not in a diagnostic. 100 000 statements need
+  about half a gigabyte.
 - A code or constant literal on the left of `:=` (`'+':=1`) is `E_SYNTAX`:
   the grammar requires a variable reference there.
 

@@ -3,13 +3,15 @@
 #include <inttypes.h>
 #include <limits.h>
 
-enum { CLOSED_NESTING_MAX = 256 };       /* same as open-procedure nesting; bounds the recursion of every stage */
+enum { CLOSED_NESTING_MAX = 256,
+       STATEMENTS_MAX = 100000 };       /* a statement is large in memory; see docs/translator.md, "Limits" */       /* same as open-procedure nesting; bounds the recursion of every stage */
 
 typedef struct {
     Arena *a; Diag *d; const Machine *machine; bool strict;
     TokenVec toks; size_t i;          /* toks.data[i] is the current token; never moves past T_EOF */
     uint64_t max;                     /* largest word value */
     unsigned closed_depth;            /* closed-procedure declarations currently open */
+    unsigned nstmts;                  /* statements and declared items so far, bodies of procedures included */
     Program *prog;
 } Parser;
 
@@ -277,6 +279,11 @@ static void parse_vector_shape(Parser *p, Stmt *s, bool words) {
     expect(p, T_RBRACK, words ? "':' or ']'" : "']'");
 }
 
+static void count_statement(Parser *p, const Stmt *s) {
+    if (++p->nstmts > STATEMENTS_MAX)
+        diag_fail(p->d, E_STATEMENTS, s->loc, "the program has more than %u statements", (unsigned)STATEMENTS_MAX);
+}
+
 static void parse_tail(Parser *p, Stmt *s, TokKind declarator, bool words) {
     Token *name = declarator == T_CODE ? expect(p, T_QUOTED, "a quoted code name")
                                       : expect(p, T_NAME, "a value name");
@@ -314,6 +321,7 @@ static void parse_declarations(Parser *p, StmtVec *out, Stmt first) {
     Stmt s = first;
     for (;;) {
         parse_tail(p, &s, d->kind, words);
+        count_statement(p, &s);
         VEC_PUSH(p->a, *out, s);
         if (!accept(p, T_COMMA)) return;
         s = (Stmt){ .loc = d->loc };
@@ -448,6 +456,7 @@ static void parse_statement(Parser *p, StmtVec *out) {
         parse_simple(p, &s);
         break;
     }
+    count_statement(p, &s);
     VEC_PUSH(p->a, *out, s);
 }
 
@@ -459,7 +468,7 @@ static void parse_stmts(Parser *p, StmtVec *out) {
 Program *parse(Arena *a, Diag *d, const Machine *machine, TokenVec toks, bool strict) {
     Program *prog = arena_alloc(a, sizeof *prog);
     Parser p = { a, d, machine, strict, toks, 0,
-                 machine->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << machine->word_bits) - 1, 0, prog };
+                 machine->word_bits >= 64 ? UINT64_MAX : ((uint64_t)1 << machine->word_bits) - 1, 0, 0, prog };
     expect(&p, T_BEGIN, "'начало'");
     parse_stmts(&p, &prog->stmts);
     prog->end_loc = expect(&p, T_END, "';' or 'конец'")->loc;

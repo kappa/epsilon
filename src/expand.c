@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-enum { DEPTH_MAX = 256, EXPANDED_TOKENS_MAX = 4000000 };
+enum { DEPTH_MAX = 256 };
 
 typedef struct {
     MacroName id; size_t keylen; uint32_t scope;   /* keylen: bytes before any NAME_MARK; scope: see name_scope() */
