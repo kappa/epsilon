@@ -230,7 +230,7 @@ language: Эпсилон-1972
 machine: ФЭСМ-3 (default)
 extensions: строки-1
 services: (none)
-libraries: Катунь-1 (lib/Катунь.eps)
+libraries: Катунь-1 (lib/Катунь.eps), строки-1 (lib/строки.eps)
 backend: vm
 ```
 

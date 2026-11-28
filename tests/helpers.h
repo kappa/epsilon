@@ -12,7 +12,7 @@
 ErrCode     t_err(const char *src, const char *machine, Stage upto);
 ErrCode     t_err_strict(const char *src, Stage upto);     /* t_err for ФЭСМ, strict */
 const Selection *t_sel(const char *machine);         /* static; valid until the next call; NULL: no machine */
-void        t_libs(const char **dirs, size_t n);     /* library directories of every later t_sel; default none */
+void        t_libs(const char **dirs, size_t n);     /* library directories of every later t_sel; default lib/ */
 const char *t_kinds(const char *src, bool strict);   /* "BEGIN NAME ASSIGN …" without EOF, or err_name on failure */
 const char *t_expanded(const char *src);             /* token texts joined by one space (QUOTED shown with quotes), or err_name */
 Program    *t_parse(const char *src);                /* ФЭСМ; NULL on failure */

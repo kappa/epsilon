@@ -9,7 +9,8 @@
 static Arena *last_arena, *sel_arena;
 static Diag last;
 static char out_buf[8192];
-static LibPath libs;
+static const char *default_dirs[] = { "lib" };          /* where the files of the built-in features are */
+static LibPath libs = { default_dirs, 1 };
 
 static void release_last(void) { arena_free(last_arena); last_arena = NULL; }
 static void release_sel(void) { arena_free(sel_arena); sel_arena = NULL; }

@@ -64,6 +64,7 @@ typedef struct {
 enum { NEED_DEPTH_MAX = 256 };
 
 static const Feature **resolve_needs(Loader *, const Header *, const Selection *, size_t *nout, const char *by);
+static const Feature **with_own(Arena *, const Feature **, size_t *n, const Feature *own);
 
 static bool same_file(FileKey x, FileKey y) { return x.dev == y.dev && x.ino == y.ino; }
 
@@ -73,7 +74,7 @@ static const Id *entry_id(const Header *h, HeaderWord w) {
     return NULL;
 }
 
-_Noreturn static void no_file(Loader *L, const Id *id, const char *by, const char *near, const char *odd) {
+_Noreturn static void no_file(Loader *L, const Id *id, const char *by, const char *near, const char *odd, bool built_in) {
     size_t len = 1, ndirs = L->libs->ndirs;
     const char **shown = arena_alloc(L->a, (ndirs + 1) * sizeof *shown);
     for (size_t i = 0; i < ndirs; i++) len += strlen(shown[i] = diag_path(L->a, L->libs->dirs[i])) + 2;
@@ -83,6 +84,10 @@ _Noreturn static void no_file(Loader *L, const Id *id, const char *by, const cha
     ErrCode code = by ? E_FEATURE_DEPENDENCY : E_FEATURE_UNKNOWN;
     const char *q = by ? "'" : "", *who = by ? by : "", *needs = by ? "' needs " : "";
     const char *hint1 = near ? " — did you mean '" : "", *hint = near ? near : "", *hint2 = near ? "'?" : "";
+    if (built_in)
+        diag_fail(L->d, E_LIBRARY, id->loc, "%s%s%sfeature '%s' is built in, but its file '%s.eps' or '%s.эпс' is %s%s%s%s",
+                  q, who, needs, id->name, id->name, id->name, odd ? "not a regular file: " : ndirs ? "not in " : "missing: there is no library directory to search",
+                  odd ? diag_path(L->a, odd) : dirs, odd || !near ? "" : " — did you mean '", odd || !near ? "" : near);
     if (odd)
         diag_fail(L->d, code, id->loc, "%s%s%sunknown feature '%s': not built in, and '%s' is not a regular file%s%s%s",
                   q, who, needs, id->name, diag_path(L->a, odd), hint1, hint, hint2);
@@ -101,7 +106,7 @@ static void check_version(Arena *a, Diag *d, const Id *id, const Needed *n) {
               diag_path(a, n->path));
 }
 
-static void load(Loader *L, const Id *id, const char *path, FileKey key, const char *by) {
+static void load(Loader *L, const Id *id, const Feature *f, const char *path, FileKey key, const char *by) {
     Arena *a = L->a;
     Diag *d = L->d;
     size_t len;
@@ -125,6 +130,9 @@ static void load(Loader *L, const Id *id, const char *path, FileKey key, const c
     library_entry_check(a, d, &h, path);
     const Id *lib = entry_id(&h, HE_LIBRARY), *machine = entry_id(&h, HE_MACHINE), *language = entry_id(&h, HE_LANGUAGE);
     if (lib) { n.has_version = true; n.version = lib->version; }
+    if (f && (!lib || lib->version != f->version || !entry_id(&h, HE_DESCRIPTION)))
+        diag_fail(d, E_LIBRARY, lib ? lib->loc : t[0].loc, "'%s' is the file of the built-in feature '%s': it must have the entries "
+                  "'библиотека %s-%u' and 'описание'", diag_path(a, path), f->name, f->name, f->version);
     check_version(a, d, id, &n);
     if (machine && (strcmp(machine->name, L->machine->name) != 0 || (machine->has_version && machine->version != L->machine->version))) {
         char version[16] = "";
@@ -141,21 +149,21 @@ static void load(Loader *L, const Id *id, const char *path, FileKey key, const c
 
     VEC_PUSH(a, L->chain, key);
     L->depth++;
-    n.features = resolve_needs(L, &h, NULL, &n.nfeatures, id->name);
+    n.features = with_own(a, resolve_needs(L, &h, NULL, &n.nfeatures, id->name), &n.nfeatures, f);
     L->depth--;
     L->chain.len--;
     VEC_PUSH(a, L->needed, n);
     VEC_PUSH(a, L->keys, key);
 }
 
-/* The built-in feature id names, or NULL once the file of that name is loaded.
+/* The built-in feature id names, or NULL if none does; the file of that name is loaded,
+   and a built-in feature must have one (docs/program-header.md, "A feature in two parts").
    by: the name of the needed file whose header has id, NULL for the program. */
 static const Feature *need(Loader *L, const Id *id, const char *by) {
     const char *near, *hint, *odd;
     const Feature *f = find_feature(L->d, id, L->table, L->ntable, &near);
-    if (f) return f;
     const char *path = library_find(L->a, L->libs, id->name, &hint, &odd);
-    if (!path) no_file(L, id, by, near ? near : hint, odd);
+    if (!path) no_file(L, id, by, f ? NULL : near ? near : hint, odd, f != NULL);
     FileKey key;
     if (!file_key(path, &key)) diag_fail(L->d, E_LIBRARY, id->loc, "cannot read '%s'", diag_path(L->a, path));
     for (size_t i = 0; i < L->chain.len; i++)
@@ -169,16 +177,25 @@ static const Feature *need(Loader *L, const Id *id, const char *by) {
                 diag_fail(L->d, E_LIBRARY, id->loc, "'%s' is the file '%s', whose entry 'библиотека' names '%s'; "
                           "it belongs in '%s.eps' or '%s.эпс'", diag_path(L->a, path), diag_path(L->a, n->path), n->name, n->name, n->name);
             check_version(L->a, L->d, id, n);
-            return NULL;
+            return f;
         }
     if (L->depth >= NEED_DEPTH_MAX)
         diag_fail(L->d, E_FEATURE_DEPENDENCY, id->loc, "needing '%s' here makes files needed more than %u levels deep",
                   diag_path(L->a, path), (unsigned)NEED_DEPTH_MAX);
-    load(L, id, path, key, by);
-    return NULL;
+    load(L, id, f, path, key, by);
+    return f;
 }
 
 typedef struct { const Feature *f; Id id; } Mention;
+
+/* The file of a built-in feature has that feature in its own text without naming it. */
+static const Feature **with_own(Arena *a, const Feature **fs, size_t *n, const Feature *own) {
+    if (!own || features_have(fs, *n, own->name)) return fs;
+    const Feature **out = arena_alloc(a, (*n + 1) * sizeof *out);
+    if (*n) memcpy(out, fs, *n * sizeof *out);
+    out[(*n)++] = own;
+    return out;
+}
 
 /* The built-in features named by h's нужно entries and then by s (may be NULL), in that order;
    the files named are loaded on the way. */
@@ -244,6 +261,9 @@ Config config_resolve(Arena *a, Diag *d, const Header *h, const Selection *s,
     FileKey main_key;
     if (d->files.len && file_key(d->files.data[0], &main_key)) VEC_PUSH(a, L.chain, main_key);
     c.features = resolve_needs(&L, h, s, &c.nfeatures, NULL);
+    const Id *lib = entry_id(h, HE_LIBRARY);
+    const char *near;
+    if (lib) c.features = with_own(a, c.features, &c.nfeatures, find_feature(d, lib, table, ntable, &near));
     c.needed = L.needed.data;
     c.nneeded = L.needed.len;
     return c;

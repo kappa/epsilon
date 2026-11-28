@@ -172,8 +172,9 @@ A feature is an extension (PE §1.3), a service or a library (PE §1.4). The
 source does not say which: the kind is a fact about the feature, and is
 reported by `--print-config`.
 
-All three kinds share **one namespace**: no two features have the same name,
-whatever their kinds (PE §6).
+All three kinds share **one namespace** (PE §6): a name means one feature.
+A feature may have a built-in part and a part written in EPSILON under that
+one name (see [A feature in two parts](#a-feature-in-two-parts)).
 
 ### Rules common to all
 
@@ -262,9 +263,11 @@ never how the header is.
 file that another file needs. Any EPSILON source file can be needed, and any
 can be translated on its own.
 
-`нужно Катунь` first looks among the features built into the translator
-(extensions and services). Failing that, it looks for the file `Катунь.eps`
-or `Катунь.эпс` in the library directories, in this order:
+`нужно Катунь` looks for the file `Катунь.eps` or `Катунь.эпс` in the library
+directories, and among the features built into the translator (extensions
+and services). Every feature has a file; a built-in one has a row in the
+translator as well (see [A feature in two parts](#a-feature-in-two-parts)).
+The directories are searched in this order:
 
 1. each `--library-path DIR` on the command line;
 2. each directory in the environment variable `EPSILON_LIB`, separated by
@@ -297,6 +300,47 @@ that cannot be opened.
 - **The path shown** in diagnostics and by `--print-config` is the directory
   as given, joined with the file name: `--library-path lib` gives
   `lib/Катунь.eps`.
+
+### A feature in two parts
+
+**Every feature has a file.** A library is nothing but its file. An extension
+or a service is built into the translator, and it has a file too, in the
+same directories and found in the same way. So the library directories list
+everything a program can need, and each file's header says what it is.
+
+Some features cannot be written in EPSILON alone, and cannot be built into
+the translator alone either. Strings are the example: reading `"…"` in the
+program text is the translator's work, while procedures over stored texts
+would be ordinary EPSILON. Such a feature has two parts under one name:
+
+| Part | Where it is | What it gives |
+|---|---|---|
+| Built in | A row of the translator's feature table | A change in how the text of the file that asked is understood |
+| Written in EPSILON | The file `NAME.eps` or `NAME.эпс` in the library directories | Procedures, storage, statements that run first; or nothing but the header |
+
+`нужно NAME` takes both. The file is loaded exactly as any needed file is,
+and the built-in part applies to the file whose header has the entry, as
+for any extension.
+
+- **The file is required.** A built-in feature whose file is not found is
+  `E_LIBRARY`, with the directories searched.
+- **Its header describes it.** The file must have `библиотека NAME-N`, with
+  the version of the built-in part, and an `описание` entry; otherwise
+  `E_LIBRARY` in the file. Its body may be empty: `начало конец*`.
+- **One version.** `нужно NAME-N` must agree with both parts.
+- **The file's own text.** The built-in part applies to the file's own text
+  without being named: a file that says `библиотека NAME-N` for a built-in
+  `NAME` is read with it, whether it is needed or translated on its own.
+  Writing `нужно NAME` there is a file needing itself, a cycle
+  (`E_FEATURE_DEPENDENCY`).
+- **Another file's need.** When a library needs `NAME`, the file is loaded
+  for it like any library a library needs; the built-in part still applies
+  to that library's text only.
+- **Shown twice.** `--print-config` lists the feature on its `extensions:`
+  or `services:` line and the file on `libraries:`.
+
+`lib/строки.eps` is the file of `строки`: a header and an empty body. It
+gains procedures by having them written there.
 
 ### What happens to a needed file
 
@@ -545,5 +589,6 @@ Each of these is an error:
 | Scope of a header | Its own file. Extensions never travel between files; libraries needed by a library are loaded for it |
 | Separate entries per kind of dependency | No. One entry, `нужно`, and one namespace for extensions, services and libraries |
 | Records of the configuration | `--print-config` prints it, needed files included. The IR records the machine and the main file's built-in features (`docs/ir.md`) |
+| A built-in feature and its file | Every built-in feature has a file `NAME.eps`, required, with `библиотека` and `описание`; `нужно` takes both parts, with one version. So every feature can be found and read in the library directories |
 | A clash between files | `E_DUP_NAME` in the file loaded later, citing the other |
 | How deep files may need files | 256 levels, like the other nesting limits |

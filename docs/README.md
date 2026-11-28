@@ -61,6 +61,7 @@ Libraries are EPSILON source, not documents; each has its contract above.
 | File | What it is |
 |---|---|
 | [../lib/Катунь.eps](../lib/Катунь.eps) | `Катунь-1`, the output library of [katun.md](katun.md). `lib/` is the translator's default library directory |
+| [../lib/строки.eps](../lib/строки.eps) | The file of the built-in extension `строки-1` of [strings.md](strings.md): a header only |
 | [../lib/ВводВывод.eps](../lib/ВводВывод.eps) | `ВводВывод-1`, the `input` and `output` library of [vvodvyvod.md](vvodvyvod.md) |
 
 ## Elsewhere

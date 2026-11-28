@@ -180,6 +180,18 @@ expect need-flag 0 run --library-path tests/lib/c --need Б --dump бб "$sum" &
     stdout_is need-flag 'бб=2'
 expect print-config-needed 0 --print-config --library-path tests/lib/c "$need" &&
     line_is print-config-needed 5 'libraries: В-3 (tests/lib/c/В.eps; needed by Б), Б-1 (tests/lib/c/Б.eps)'
+printf 'нужно строки; начало ДлинаТекста("два"); стоп конец*\n' > "$tmp/two-parts.eps"
+expect feature-two-parts 0 run --library-path tests/lib/d --dump длина "$tmp/two-parts.eps" &&
+    stdout_is feature-two-parts 'длина=3'
+expect print-config-two-parts 0 --print-config --library-path tests/lib/d "$tmp/two-parts.eps" &&
+    line_is print-config-two-parts 3 'extensions: строки-1' &&
+    line_is print-config-two-parts 5 'libraries: строки-1 (tests/lib/d/строки.eps)'
+mkdir -p "$tmp/own" "$tmp/twice"
+printf 'библиотека строки-1; описание "сам файл"; начало x:="а"; стоп конец*\n' > "$tmp/own/строки.eps"
+expect feature-file-alone 0 check "$tmp/own/строки.eps"
+printf 'библиотека строки-1; описание "дважды"; нужно строки; начало конец*\n' > "$tmp/twice/строки.eps"
+expect feature-file-needs-itself 1 check --library-path "$tmp/twice" "$tmp/two-parts.eps" &&
+    has feature-file-needs-itself err E_FEATURE_DEPENDENCY
 printf 'нужно Сам; начало стоп конец*\n' > "$tmp/Сам.eps"
 expect need-itself 1 check --library-path "$tmp" "$tmp/Сам.eps" &&
     has need-itself err E_FEATURE_DEPENDENCY

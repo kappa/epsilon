@@ -94,6 +94,11 @@ Done:
   (unreadable, wrong `библиотека` name), `E_FEATURE_DEPENDENCY` (cycle,
   chain over 256), `E_FEATURE_UNKNOWN` with a case hint, `E_FEATURE_CONFLICT`
   (another machine or language). `--print-config` lists them on `libraries:`.
+  A name in `feature_table` must have its file as well (`lib/строки.eps`),
+  with `библиотека NAME-N` at the row's version and an `описание`, else
+  `E_LIBRARY`: the row applies to the file that asked, and the file is
+  loaded like any other (`docs/program-header.md`, "A feature in two
+  parts").
 - Per-file rules. An extension applies only to the file whose header names
   it (`строки` is checked per token's file). Names beginning `ь`/`Ь` are
   private to their file, in every file, of every kind including code names;
@@ -173,16 +178,18 @@ program tokens, `Config.machine`, and the file of each token's `loc`.
 | `src/backend.[ch]` | Backend registry, each backend naming one machine and version (`vm` for `ФЭСМ-3` only); `backend_find(machine, name)`; `--dump` output |
 | `src/main.c` | CLI |
 | `lib/Катунь.eps` | The library Katun, in EPSILON. `lib/` is the default library directory of a build |
+| `lib/строки.eps` | The file of the built-in extension `строки`: a header only |
 
 Tests:
 
 | Path | What |
 |---|---|
 | `tests/test.h`, `tests/harness.c` | Minimal harness: `TEST`, `RUN`, `CHECK`, `CHECK_U64`, `CHECK_STR` |
-| `tests/helpers.[ch]` | `t_err`, `t_err_strict`, `t_sel`, `t_libs` (library directories for every later `t_sel`; default none), `t_kinds`, `t_expanded`, `t_parse`, `t_run`, `t_run_with`, `t_run_out` (captures printer output), `t_run_io` (also gives the program its standard input), `t_loc` (includes `file`), `t_msg` |
+| `tests/helpers.[ch]` | `t_err`, `t_err_strict`, `t_sel`, `t_libs` (library directories for every later `t_sel`; default `lib/`), `t_kinds`, `t_expanded`, `t_parse`, `t_run`, `t_run_with`, `t_run_out` (captures printer output), `t_run_io` (also gives the program its standard input), `t_loc` (includes `file`), `t_msg` |
 | `tests/test_*.c` | One binary per stage; each has its own `main` listing its `RUN` lines. `test_header.c` covers the header and `config_resolve`, `test_library.c` the file search, `test_needed.c` loading, splicing, per-file rules and clashes |
 | `tests/lib/a`, `tests/lib/b` | Files for `test_library.c` (search order, both extensions, exact case, directories named `.eps`) |
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
+| `tests/lib/d`, `tests/lib/e` | `строки.eps` with a procedure, and one lacking `описание`: the file of a built-in feature, for the same two |
 | `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `lib-vvodvyvod` the ВводВывод programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `source-text` comments, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names) and their whole ESEL compiler and interpreter (`docs/esel.md`; `test_cli.sh` checks that the compiler's output is the head of `esel-interpreter.in`), `sys72` examples from the 1972 monograph (`docs/sys72.md`), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |
 
@@ -391,6 +398,10 @@ Real, small, deliberately left:
 - **A backend:** implement `Backend.run` and add it, with its machine and
   version, to the `backends` table in `src/backend.c`. Follow "What a ФЭСМ
   backend must provide" in `docs/fesm.md`.
+- **Its file.** Every built-in feature needs `lib/NAME.eps` with
+  `библиотека NAME-N` and `описание`; the body may be empty or hold the
+  part of the feature written in EPSILON. The built-in part applies to
+  the file's own text without being named.
 - **An extension (PE §3):** a row in `feature_table`, as `строки` has, and
   the behaviour it enables, tested on whether the configuration selects it.
   Selection (`нужно`, `--need`, `config_resolve`) and `--print-config` need

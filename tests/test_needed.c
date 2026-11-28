@@ -124,12 +124,12 @@ TEST(clash_cites_the_expansion_call) {
     CHECK(t_err("нужно Объявляет;\nначало\nОб: x:=1;\nОбъяви;\nстоп конец*", "ФЭСМ", STAGE_SEMA) == E_DUP_NAME);
     CHECK(t_loc().file == 0 && t_loc().line == 3 && strstr(t_msg(), "expansion of 'Объяви' called at test.eps:4:1"));
 }
-static const char *dirs[] = { "tests/lib/c" };
+static const char *dirs[] = { "tests/lib/c", "lib" };
 TEST(paths_in_messages_escaped) {
     const char *odd[] = { "d\xff" "12x" };
     t_libs(odd, 1);
     CHECK(t_err("нужно Нет; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_UNKNOWN && strstr(t_msg(), "in d\\xFF12x"));
-    t_libs(dirs, 1);
+    t_libs(dirs, 2);
 }
 
 TEST(each_file_has_its_own_spelling) {
@@ -146,8 +146,27 @@ TEST(data_words_in_a_needed_file) {
     CHECK(v[0] == 5 && v[1] == 6 && v[2] == 1);                      /* the library's ьтабл is its own data word */
     CHECK(t_run("нужно Табл; начало x := 1; стоп конец*", "x", v) == E_OK && v[0] == 1);   /* a public table the program does not read */
 }
-int main(void) {
+TEST(built_in_feature_with_a_file) {                 /* docs/program-header.md, "A feature in two parts" */
+    const char *d[] = { "tests/lib/d", "tests/lib/c" };
+    t_libs(d, 2);
+    CHECK(t_run("нужно строки; начало ДлинаТекста(\"два\"); стоп конец*", "длина", v) == E_OK && v[0] == 3);
+    CHECK(t_run("нужно строки-1; начало ДлинаТекста(\"я\"); стоп конец*", "длина", v) == E_OK && v[0] == 1);
+    CHECK(t_err("нужно строки-2; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_FEATURE_UNKNOWN);
+    /* another file's need loads the file too, but the strings stay with the file that asked */
+    CHECK(t_err("нужно Строчная; начало ДлинаТекста(0); стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK);
+    CHECK(t_err("нужно Строчная; начало x:=\"а\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_CHAR);
+    t_libs(dirs, 2);
+    CHECK(t_err("нужно строки; начало x:=\"два\"; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK);        /* lib/строки.eps: a header only */
     t_libs(dirs, 1);
+    CHECK(t_err("нужно строки; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_LIBRARY);              /* a built-in feature must have its file */
+    CHECK(strstr(t_msg(), "built in") && strstr(t_msg(), "tests/lib/c"));
+    const char *bad[] = { "tests/lib/e" };
+    t_libs(bad, 1);
+    CHECK(t_err("нужно строки; начало стоп конец*", "ФЭСМ", STAGE_SEMA) == E_LIBRARY && t_loc().file != 0);   /* no описание */
+    t_libs(dirs, 2);
+}
+int main(void) {
+    t_libs(dirs, 2);
     RUN(procedures_and_order);
     RUN(versions);
     RUN(failures);
@@ -172,5 +191,6 @@ int main(void) {
     RUN(clashes_with_formals);
     RUN(clash_in_the_file_loaded_later);
     RUN(clash_cites_the_expansion_call);
+    RUN(built_in_feature_with_a_file);
     return t_summary();
 }

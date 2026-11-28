@@ -82,6 +82,7 @@ The header itself uses strings for `описание` regardless of this extensi
 | | |
 |---|---|
 | Feature id | `строки-1`, an extension |
+| Its file | `lib/строки.eps`, a header with an empty body (`docs/program-header.md`, "A feature in two parts") |
 | Machine | Any. The stored-text format assumes a word can hold a Unicode code point (21 bits), which every machine's does |
 | Other features | None |
 
