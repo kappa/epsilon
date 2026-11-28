@@ -1,0 +1,6 @@
+source: docs/source-text.md
+args: run --dump а,б,в
+exit: 0
+stdout: а=255
+stdout: б=50000
+stdout: в=7

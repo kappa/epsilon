@@ -115,7 +115,7 @@ Every command of a machine defined in this project has the M-220 shape
 
 | Field | Role |
 |---|---|
-| `op` | The operation code, written in octal as on the M-220 |
+| `op` | The operation code, octal as on the M-220 unless written with a prefix |
 | `a1`, `a2` | Inputs. Read in this order before the command acts |
 | `a3` | Output. Written when the command completes |
 
@@ -243,7 +243,7 @@ and keeps no earlier ones at this stage.
 | `(5, p, m, r)` | Opens the file named by the stored text at `p` in mode `m`; `r` is its channel |
 | `(6, 0, k, r)` | Closes channel `k` |
 | `(7, n, k, r)` | Moves channel `k` to byte `n` from the start |
-| `(10, 0, k, r)` | Tells where channel `k` is |
+| `(0o10, 0, k, r)` | Tells where channel `k` is |
 
 Channel 0 is standard input, 1 standard output, 2 standard error.
 Their results, their failures, the modes and the handling of input that is

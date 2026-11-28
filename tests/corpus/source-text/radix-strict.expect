@@ -1,0 +1,4 @@
+source: docs/source-text.md
+args: run --strict-1972 --dump s
+exit: 0
+stdout: s=55

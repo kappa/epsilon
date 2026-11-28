@@ -1,0 +1,6 @@
+source: docs/source-text.md
+args: run --dump ра,рб,i
+exit: 0
+stdout: ра=65
+stdout: рб=65
+stdout: i=11111

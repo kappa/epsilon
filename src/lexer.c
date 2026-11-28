@@ -4,7 +4,7 @@
 #include <string.h>
 
 static const char *const tok_names[] = {
-    "EOF", "NAME", "PNAME", "NUMBER", "QUOTED", "STRING",
+    "EOF", "NAME", "PNAME", "NUMBER", "RADIX", "QUOTED", "STRING",
     "BEGIN", "END", "STOP", "GOTO", "YES", "WORD", "VECTOR", "WORDS_OF", "CONST", "CODE", "PROC", "CLOSED", "OPEN",
     "COMMA", "COLON", "SEMI", "ASSIGN", "EQ", "QUESTION", "LPAREN", "RPAREN", "LBRACK", "RBRACK", "STAR",
     "PLUS", "MINUS", "TIMES", "SLASH", "AND", "OR", "XOR", "SHL", "SHR", "UP",
@@ -214,7 +214,40 @@ TokenVec lex(Arena *a, Diag *d, const char *src, size_t n, bool strict, uint32_t
 static bool is_name_part(TokKind k) { return k == T_NAME || k == T_PNAME; }
 static bool is_word(const Token *t, const char *word) { return t->kind == T_NAME && strcmp(t->text, word) == 0; }
 
-TokenVec join_spaced(Arena *a, Diag *d, const Token *t, size_t n) {
+/* docs/source-text.md, "Numbers in another radix": a name that begins 0b, 0o, 0d or 0x is a number,
+   and never a program name. Gives the radix, 0 for any other name. bare: 0b alone is allowed, the
+   start of a code pattern whose first position is `*`. */
+static unsigned radix_of(Diag *d, const Token *tok, bool bare) {
+    static const char *const digits = "0123456789abcdef";
+    const char *s = tok->text;
+    if (s[0] != '0') return 0;
+    if (!strncmp(s + 1, "х", 2) || !strncmp(s + 1, "о", 2))
+        diag_fail(d, E_BAD_DIGIT, tok->loc, "'%s' begins with a Cyrillic letter; the prefix of a number is the Latin 0x or 0o", s);
+    unsigned radix = s[1] == 'b' ? 2 : s[1] == 'o' ? 8 : s[1] == 'd' ? 10 : s[1] == 'x' ? 16 : 0;
+    if (!radix) return 0;
+    if (!s[2] && !(bare && radix == 2)) diag_fail(d, E_BAD_DIGIT, tok->loc, "'%s' has no digits after its prefix", s);
+    for (const char *p = s + 2; *p; p++) {
+        const char *at = (*p & 0x80) ? NULL : strchr(digits, *p >= 'A' && *p <= 'F' ? *p + 32 : *p);
+        if (!at || (unsigned)(at - digits) >= radix)
+            diag_fail(d, E_BAD_DIGIT, tok->loc, "'%s' is a number in base %u, and holds a character that is not one of its digits%s",
+                      s, radix, (*p & 0x80) ? " (the digits A to F are Latin letters)" : "");
+    }
+    return radix;
+}
+
+bool radix_value(const Token *t, uint64_t max, uint64_t *v) {
+    unsigned radix = t->text[1] == 'b' ? 2 : t->text[1] == 'o' ? 8 : t->text[1] == 'd' ? 10 : 16;
+    *v = 0;
+    for (uint32_t i = 2; i < t->len; i++) {
+        char c = t->text[i];
+        unsigned digit = c <= '9' ? (unsigned)(c - '0') : (unsigned)((c | 32) - 'a') + 10;
+        if (*v > (max - digit) / radix) return false;
+        *v = *v * radix + digit;
+    }
+    return true;
+}
+
+TokenVec join_spaced(Arena *a, Diag *d, const Token *t, size_t n, bool strict) {
     TokenVec v = { 0 };
     bool bits = false;                /* inside a constant or code declaration: bit groups, LS §3.4 */
     for (size_t i = 0, j; i < n; i = j) {
@@ -239,9 +272,18 @@ TokenVec join_spaced(Arena *a, Diag *d, const Token *t, size_t n) {
             for (size_t k = i, at = 0; k < j; at += t[k++].len) memcpy(text + at, t[k].text, t[k].len);
             tok.text = text;
             tok.len = (uint32_t)len;
-            if (name) VEC_PUSH(a, d->joins, tok.loc);
-            else if (!threes && !bits)
-                diag_warn(d, W_JOINED_NUMBER, tok.loc, "the digit groups '%s %s…' are read as one number, %s", t[i].text, t[i + 1].text, text);
+        }
+        bool radix = name && !strict && radix_of(d, &tok, bits && j < n && t[j].kind == T_STAR);
+        if (radix) tok.kind = T_RADIX;
+        if (j > i + 1) {
+            if (radix) {                              /* groups of one length; the first, after the prefix, may be shorter */
+                size_t first = t[i].len > 2 ? i : i + 1;
+                threes = t[first].len - (first == i ? 2 : 0) <= t[j - 1].len;
+                for (size_t k = first + 1; k < j; k++) threes = threes && t[k].len == t[j - 1].len;
+            }
+            if (name && !radix) VEC_PUSH(a, d->joins, tok.loc);
+            else if (!threes && (radix || !bits))
+                diag_warn(d, W_JOINED_NUMBER, tok.loc, "the digit groups '%s %s…' are read as one number, %s", t[i].text, t[i + 1].text, tok.text);
         }
         VEC_PUSH(a, v, tok);
     }

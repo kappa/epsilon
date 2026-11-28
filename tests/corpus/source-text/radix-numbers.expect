@@ -1,0 +1,14 @@
+source: docs/source-text.md
+args: run --dump а,б,в,г,д,е,ж,з,и,к,л
+exit: 0
+stdout: а=5
+stdout: б=15
+stdout: в=255
+stdout: г=255
+stdout: д=0
+stdout: е=127
+stdout: ж=15
+stdout: з=35184372088831
+stdout: и=172
+stdout: к=65535
+stdout: л=65535

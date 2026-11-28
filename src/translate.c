@@ -66,7 +66,7 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     out->config = config_resolve(a, d, &out->header, sel, feature_table, feature_count);
     out->config.has_backend = backend_find(out->config.machine, NULL) != NULL;
     const Machine *machine = out->config.machine;
-    TokenVec prog = splice(a, join_spaced(a, d, toks + out->header.body, out->tokens.len - out->header.body), &out->config);
+    TokenVec prog = splice(a, join_spaced(a, d, toks + out->header.body, out->tokens.len - out->header.body, strict), &out->config);
     out->program = prog;
     check_strings(d, prog, &out->config);
     if (upto == STAGE_HEADER) return true;

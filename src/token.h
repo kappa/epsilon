@@ -8,7 +8,7 @@
 #include "util.h"
 #include "diag.h"
 
-typedef enum { T_EOF, T_NAME, T_PNAME, T_NUMBER, T_QUOTED, T_STRING,
+typedef enum { T_EOF, T_NAME, T_PNAME, T_NUMBER, T_RADIX, T_QUOTED, T_STRING,
   T_BEGIN, T_END, T_STOP, T_GOTO, T_YES, T_WORD, T_VECTOR, T_WORDS_OF, T_CONST, T_CODE, T_PROC, T_CLOSED, T_OPEN,
   T_COMMA, T_COLON, T_SEMI, T_ASSIGN, T_EQ, T_QUESTION, T_LPAREN, T_RPAREN, T_LBRACK, T_RBRACK, T_STAR,
   T_PLUS, T_MINUS, T_TIMES, T_SLASH, T_AND, T_OR, T_XOR, T_SHL, T_SHR, T_UP,
@@ -27,6 +27,7 @@ TokenVec lex(Arena *, Diag *, const char *src, size_t n, bool strict, uint32_t f
    a name absorbs the names and numbers directly after it, and adjacent numbers
    are one number. t: n tokens of one file's program text. Records each
    joined name's location in Diag.joins; warns W_JOINED_NUMBER. */
-TokenVec join_spaced(Arena *, Diag *, const Token *t, size_t n);
+bool     radix_value(const Token *t, uint64_t max, uint64_t *v);   /* a T_RADIX token's value; false if above max */
+TokenVec join_spaced(Arena *, Diag *, const Token *t, size_t n, bool strict);
 
 #endif

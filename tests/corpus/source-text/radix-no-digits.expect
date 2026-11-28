@@ -1,0 +1,4 @@
+source: docs/source-text.md
+args: check
+exit: 1
+stderr: E_BAD_DIGIT

@@ -58,22 +58,31 @@ static Token *expect_program_name(Parser *p) {
 
 static const char *key(Parser *p, const Token *t) { return name_key(p->a, p->machine, t->text, t->len, t->loc.file); }
 
-/* LS §3.4: a decimal literal; it must fit in a word. */
+static bool is_number(TokKind k) { return k == T_NUMBER || k == T_RADIX; }
+
+/* LS §3.4: a decimal literal, or ours with a radix prefix, whose digits the lexer has checked; it must fit in a word. */
 static uint64_t number(Parser *p, const Token *t) {
     uint64_t v = 0;
-    for (uint32_t i = 0; i < t->len; i++) {
+    bool fits = t->kind != T_RADIX || radix_value(t, p->max, &v);
+    for (uint32_t i = 0; fits && t->kind == T_NUMBER && i < t->len; i++) {
         unsigned digit = (unsigned)(t->text[i] - '0');
-        if (v > (p->max - digit) / 10)
-            diag_fail(p->d, E_NUM_RANGE, t->loc, "number %s is larger than the largest %u-bit word, %" PRIu64,
-                      t->text, p->machine->word_bits, p->max);
+        fits = v <= (p->max - digit) / 10;
         v = v * 10 + digit;
     }
+    if (!fits)
+        diag_fail(p->d, E_NUM_RANGE, t->loc, "number %s is larger than the largest %u-bit word, %" PRIu64,
+                  t->text, p->machine->word_bits, p->max);
     return v;
+}
+
+static Token *expect_number(Parser *p, const char *expected) {
+    if (!is_number(cur(p)->kind)) syntax(p, expected);
+    return next(p);
 }
 
 static Atom parse_atom(Parser *p) {
     Token *t = cur(p);
-    if (t->kind == T_NUMBER) { next(p); return (Atom){ true, number(p, t), NULL, t->loc }; }
+    if (is_number(t->kind)) { next(p); return (Atom){ true, number(p, t), NULL, t->loc }; }
     if (t->kind == T_NAME) { next(p); return (Atom){ false, 0, key(p, t), t->loc }; }
     syntax(p, "a number or value name");
 }
@@ -87,14 +96,14 @@ static IndexExpr parse_index(Parser *p) {
     return x;
 }
 
-static bool starts_primary(TokKind k) { return k == T_NUMBER || k == T_QUOTED || k == T_NAME || k == T_STRING; }
+static bool starts_primary(TokKind k) { return is_number(k) || k == T_QUOTED || k == T_NAME || k == T_STRING; }
 
 static Primary parse_primary(Parser *p) {
     Token *t = cur(p);
     Primary x = { .loc = t->loc };
     if (!starts_primary(t->kind)) syntax(p, "a number, code name or value name");
     next(p);
-    if (t->kind == T_NUMBER) { x.kind = PR_NUM; x.num = number(p, t); return x; }
+    if (is_number(t->kind)) { x.kind = PR_NUM; x.num = number(p, t); return x; }
     if (t->kind == T_STRING) {
         x.kind = PR_STRING;
         x.num = p->prog->strings.len;
@@ -220,10 +229,11 @@ static void push_bits(Parser *p, uint64_t *v, unsigned shift, unsigned bits, con
     *v = *v << shift | bits;
 }
 
-/* LS §3.4: consecutive binary numbers, or one quoted octal body. */
+/* LS §3.4: consecutive binary numbers, or one quoted octal body; ours: one number with a radix prefix. */
 static uint64_t parse_const_bits(Parser *p) {
     uint64_t v = 0;
     Token *t = cur(p);
+    if (t->kind == T_RADIX) { next(p); return number(p, t); }
     if (t->kind == T_QUOTED) {
         next(p);
         if (t->len == 0 || t->text[0] == ' ')
@@ -237,7 +247,7 @@ static uint64_t parse_const_bits(Parser *p) {
         }
         return v;
     }
-    if (t->kind != T_NUMBER) syntax(p, "binary digits or a quoted octal constant");
+    if (t->kind != T_NUMBER) syntax(p, "binary digits, a quoted octal constant or a number with a prefix");
     for (; t->kind == T_NUMBER; t = cur(p)) {
         for (uint32_t i = 0; i < t->len; i++) {
             if (t->text[i] != '0' && t->text[i] != '1')
@@ -249,13 +259,22 @@ static uint64_t parse_const_bits(Parser *p) {
     return v;
 }
 
-typedef struct { unsigned nbits; uint64_t mask, bits; SrcLoc loc; } Pattern;
+typedef struct { unsigned nbits; uint64_t mask, bits; SrcLoc loc; bool number; } Pattern;   /* number: written 0o, 0d or 0x; a whole word */
 
-/* LS §4.3: consecutive binary numbers and `*` wildcards. */
+/* LS §4.3: consecutive binary numbers and `*` wildcards. Ours: the binary digits may begin with 0b,
+   and a pattern without `*` may be one number with another prefix. */
 static Pattern parse_pattern(Parser *p) {
     Pattern pt = { .loc = cur(p)->loc };
-    for (Token *t = cur(p); t->kind == T_NUMBER || t->kind == T_STAR; t = cur(p)) {
-        for (uint32_t i = 0; i < t->len; i++) {
+    Token *t = cur(p);
+    uint32_t prefix = t->kind == T_RADIX ? 2 : 0;
+    if (prefix && t->text[1] != 'b') {
+        next(p);
+        if (cur(p)->kind == T_STAR)
+            diag_fail(p->d, E_BAD_BITS, cur(p)->loc, "a code pattern with '*' is written in binary, with no prefix or with 0b");
+        return (Pattern){ p->machine->word_bits, p->max, number(p, t), t->loc, true };
+    }
+    for (; t->kind == T_NUMBER || t->kind == T_STAR || prefix; t = cur(p), prefix = 0) {
+        for (uint32_t i = prefix; i < t->len; i++) {
             char c = t->text[i];
             if (c != '0' && c != '1' && c != '*')
                 diag_fail(p->d, E_BAD_BITS, t->loc, "code pattern bits are binary: 0, 1 or *");
@@ -276,6 +295,13 @@ static void parse_code_tail(Parser *p, Stmt *s) {
     bool range = accept(p, T_COLON);
     if (range) {
         hi = parse_pattern(p);
+        if (lo.number != hi.number) {                 /* one endpoint is a number: the other is read as one too */
+            Pattern *bin = lo.number ? &hi : &lo;
+            if (bin->mask != ((uint64_t)1 << bin->nbits) - 1)
+                diag_fail(p->d, E_BAD_BITS, bin->loc, "a code pattern with '*' is written in binary at both ends of its range");
+            bin->nbits = p->machine->word_bits;
+            bin->mask = p->max;
+        }
         if (hi.nbits != lo.nbits)
             diag_fail(p->d, E_CODE_RANGE, hi.loc, "range endpoints have %u and %u bits", lo.nbits, hi.nbits);
         if (hi.mask != lo.mask)
@@ -293,7 +319,7 @@ static void parse_vector_shape(Parser *p, Stmt *s, bool words) {
     as_decl(s)->length = parse_atom(p);
     if (!is_times(p)) syntax(p, "'×'");
     next(p);
-    do add_width(p, s, expect(p, T_NUMBER, "an element width"));
+    do add_width(p, s, expect_number(p, "an element width"));
     while (words && accept(p, T_COLON));
     expect(p, T_RBRACK, words ? "':' or ']'" : "']'");
     keep_widths(p, s);
@@ -323,7 +349,7 @@ static void parse_tail(Parser *p, Stmt *s, TokKind declarator, bool words) {
     case T_WORD:
         stmt_begin(s, ST_WORD);
         expect(p, T_LBRACK, "'['");
-        do add_width(p, s, expect(p, T_NUMBER, "a syllable width"));
+        do add_width(p, s, expect_number(p, "a syllable width"));
         while (accept(p, T_COLON));
         expect(p, T_RBRACK, "':' or ']'");
         keep_widths(p, s);
@@ -394,13 +420,14 @@ static void parse_raw_command(Parser *p, Stmt *s) {
     next(p);
 }
 
-/* docs/machines.md, "The four-field form": `( op , a1 , a2 , a3 )`, op in octal. */
+/* docs/machines.md, "The four-field form": `( op , a1 , a2 , a3 )`, op in octal unless it has a prefix. */
 static void parse_command(Parser *p, Stmt *s) {
     next(p);
     Token *op = cur(p);
-    if (op->kind != T_NUMBER) syntax(p, "an octal operation code");
+    if (!is_number(op->kind)) syntax(p, "an operation code");
     s->name_loc = op->loc;
-    for (uint32_t i = 0; i < op->len; i++) {
+    if (op->kind == T_RADIX) as_call(s)->value = number(p, op);
+    for (uint32_t i = 0; op->kind == T_NUMBER && i < op->len; i++) {
         unsigned digit = (unsigned)(op->text[i] - '0');
         if (digit > 7) diag_fail(p->d, E_SYNTAX, op->loc, "operation code %s is not octal", op->text);
         if (as_call(s)->value > (p->max - digit) / 8)
@@ -424,7 +451,7 @@ static void parse_machine(Parser *p, Stmt *s) {
     stmt_begin(s, ST_MACHINE);
     if (p->machine->commands.kind != CS_DEFINED) { parse_raw_command(p, s); return; }
     size_t start = p->i + 1;
-    if (ahead(p) == T_NUMBER && p->toks.data[start + 1].kind == T_RPAREN) {
+    if (is_number(ahead(p)) && p->toks.data[start + 1].kind == T_RPAREN) {
         next(p); next(p); next(p);
     } else {
         parse_command(p, s);

@@ -1,0 +1,4 @@
+source: docs/fesm.md
+args: run
+exit: 0
+stderr: W_OCTAL

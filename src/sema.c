@@ -345,19 +345,21 @@ static uint64_t data_word(Checker *c, const Stmt *s) {
     const Token *t = as_call(s)->raw.data;
     size_t n = as_call(s)->raw.len, fields = (n + 1) / 2;
     bool shape = (n == 1 || n == 7);
-    for (size_t i = 0; shape && i < n; i++) shape = t[i].kind == (i % 2 ? T_COMMA : T_NUMBER);
+    for (size_t i = 0; shape && i < n; i++) shape = i % 2 ? t[i].kind == T_COMMA : (t[i].kind == T_NUMBER || t[i].kind == T_RADIX);
     if (!shape)
         diag_fail(c->d, E_SYNTAX, s->loc, "this word is data: its block begins at a label that is used as data or stands on numbers only. "
-                  "A data word is '(n)' or '(op, a1, a2, a3)' with octal numbers only; "
+                  "A data word is '(n)' or '(op, a1, a2, a3)' with numbers only, octal unless they have a prefix; "
                   "a command after a table needs another statement between them");
     uint64_t word = 0;
     for (size_t f = 0; f < fields; f++) {
         const Token *num = &t[2 * f];
         unsigned bits = fields == 1 ? c->machine->word_bits : four[f];
         uint64_t v = 0;
-        for (uint32_t i = 0; i < num->len; i++) {
+        if (num->kind == T_RADIX && !radix_value(num, (UINT64_C(1) << bits) - 1, &v))
+            diag_fail(c->d, E_NUM_RANGE, num->loc, "%s does not fit in the %u bits of its place in a data word", num->text, bits);
+        for (uint32_t i = 0; num->kind == T_NUMBER && i < num->len; i++) {
             unsigned digit = (unsigned)(num->text[i] - '0');
-            if (digit > 7) diag_fail(c->d, E_SYNTAX, num->loc, "%s is not octal; the numbers of a data word are octal", num->text);
+            if (digit > 7) diag_fail(c->d, E_SYNTAX, num->loc, "%s is not octal; a number of a data word is octal unless it has a prefix, as 0d%s", num->text, num->text);
             if (v >> (bits - 3))
                 diag_fail(c->d, E_NUM_RANGE, num->loc, "%s does not fit in the %u bits of its place in a data word", num->text, bits);
             v = v << 3 | digit;
@@ -429,7 +431,13 @@ static void check_stmt(Checker *c, const Stmt *s) {
         else if (c->machine->commands.kind == CS_DEFINED && !as_call(s)->nargs)
             diag_fail(c->d, M_COMMAND, s->loc, "'(%s)' is not a command of machine %s, and %s", as_call(s)->raw.data[0].text, c->machine->id,
                       s->label ? "its label is a jump target, so it is not a data word" : "no label makes it a data word");
-        else if (c->machine->commands.kind == CS_DEFINED) check_command(c, s);
+        else if (c->machine->commands.kind == CS_DEFINED) {
+            const Token *op = &as_call(s)->raw.data[0];
+            check_command(c, s);
+            if (op->kind == T_NUMBER && as_call(s)->value > 7)      /* a command the machine has, not a data word: only here is the reading in doubt */
+                diag_warn(c->d, W_OCTAL, op->loc, "operation code %s is read as octal, %" PRIu64 " in decimal; write 0o%s to say so, or 0d%" PRIu64,
+                          op->text, as_call(s)->value, op->text, as_call(s)->value);
+        }
         else if (c->machine->commands.kind != CS_OPAQUE)
             diag_fail(c->d, M_COMMAND, s->loc, "raw machine commands are not available on this machine");
         break;
@@ -494,7 +502,7 @@ static void mark_uses(Checker *c, const StmtVec *v) {
 
 static bool numbers_only(const Stmt *s) {
     for (size_t i = 0; i < as_call(s)->raw.len; i++)
-        if (as_call(s)->raw.data[i].kind != T_NUMBER && as_call(s)->raw.data[i].kind != T_COMMA) return false;
+        if (as_call(s)->raw.data[i].kind != T_NUMBER && as_call(s)->raw.data[i].kind != T_RADIX && as_call(s)->raw.data[i].kind != T_COMMA) return false;
     return true;
 }
 

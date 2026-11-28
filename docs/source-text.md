@@ -195,6 +195,68 @@ consequences:
 
 The letter `x` is a name, never `×`; the ASCII spelling of `×` is `*`.
 
+## Numbers in another radix
+
+An unquoted number is decimal (LS §3.4). Ours in addition: a number may be
+written with a prefix that names its radix.
+
+| Prefix | Radix | Digits | Example |
+|---|---|---|---|
+| `0b` | 2 | `0` `1` | `0b1010` is 10 |
+| `0o` | 8 | `0` to `7` | `0o377` is 255 |
+| `0d` | 10 | `0` to `9` | `0d255` is 255 |
+| `0x` | 16 | `0` to `9`, `A` to `F` or `a` to `f` | `0xFF` is 255 |
+
+- **Where.** Anywhere a decimal number may stand: an operand, a subscript,
+  the length and the widths of a declaration, an actual parameter. The
+  value must fit in a word, as a decimal one must (`E_NUM_RANGE`).
+- **In `константа` and `код`** (LS §3.4, §4.3) the old forms keep their
+  meaning: digits without a prefix are binary, and a quoted body is octal.
+  A number with a prefix is read as its prefix says, so `0d` is how a
+  decimal value is written there.
+
+  | Written | Read as | Value |
+  |---|---|---|
+  | `константа к = 1010` | binary | 10 |
+  | `константа к = '12'` | octal | 10 |
+  | `константа к = 0d10`, `0xA`, `0o12`, `0b1010` | as prefixed | 10 |
+
+- **A code with `*`** is written in binary only, without a prefix or with
+  `0b`: `код 'м' = 0b10**`. A `*` after any other prefix is `E_BAD_BITS`. A
+  code written with `0o`, `0d` or `0x` is a whole word, and so may be either
+  end of a range (`код 'цифры' = 0d48:0d57`); the other end is then read as a
+  number too and may hold no `*`.
+- **In a machine command and a data word** (`docs/fesm.md`) the old
+  readings stay: the operation code and every number of a data word are
+  octal without a prefix, and the other fields of a command are ordinary
+  operands, decimal. A number with a prefix is read as its prefix says in
+  all of them.
+
+**Where the reading without a prefix is not decimal:**
+
+| Place | Without a prefix | Warning |
+|---|---|---|
+| The right side of `константа` and `код` | Binary | None: a digit above 1 is `E_BAD_BITS` |
+| The operation code of a machine command | Octal | `W_OCTAL` when the code is above 7, so that decimal would be another number |
+| A number of a data word | Octal | None: a digit above 7 is `E_SYNTAX` |
+- **Such a token is always a number.** LS §3.5 lets a program name, a label
+  or a procedure, begin with a digit, so `0x1F` used to be a legal label. It
+  no longer is: a name beginning `0b`, `0o`, `0d` or `0x` is a number, and one with
+  no digits or with a character that is not a digit of its radix is
+  `E_BAD_DIGIT`, not a name. Other names beginning with a digit, such as
+  `2Р1`, are untouched.
+- **The prefix is Latin and lower case.** `0х` and `0о` with the Cyrillic
+  letter are `E_BAD_DIGIT` with a message that says so, as is a Cyrillic
+  `А`, `В`, `С` or `Е` among hexadecimal digits. `0X1F` is not a number.
+- **Spaces inside** work as in a decimal number: `0b 1010 1100` and
+  `0x FF FF` are one number each. The zero and its letter stay together.
+  Because a name absorbs what follows it, `x := 0xFF a` is the number
+  `0xFFa`; `W_JOINED_NUMBER` is given unless the groups are of one length,
+  the first allowed to be shorter.
+- **`--strict-1972`** has none of this: the token is a program name, as in
+  1972, and a constant or a code takes only the forms of LS.
+- `epsilon tokens` shows the token as `RADIX`.
+
 No extension syntax is accepted unless a feature selects it: no
 nested expressions, no negative literals (LS §3.6, App. A item 5; PE §3). A
 double-quoted string lexes as a token so that the header can use one; from

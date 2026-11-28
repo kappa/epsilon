@@ -1,0 +1,7 @@
+source: docs/fesm.md
+args: run --dump а,б,г,е
+exit: 0
+stdout: а=255
+stdout: б=10
+stdout: г=8
+stdout: е=1030808936451

@@ -1,0 +1,6 @@
+source: docs/fesm.md
+args: run --dump r,одно
+exit: 0
+stdout: A
+stdout: r=0
+stdout: одно=1

@@ -21,7 +21,7 @@ from its reference manual. It checks source and runs it on a deterministic
 | `docs/cells-words-characters.md` | The four terms that get mixed up in input and output (cell, word, character, byte), and what each means here |
 | `docs/machines.md` | What a machine is: command sets (none, opaque, defined), the four-field command form, backends belong to one machine |
 | `docs/fesm.md` | The machine ФЭСМ-4: arithmetic, memory, every case LS leaves undefined with its failure code; its machine commands; data words; what a ФЭСМ backend must provide |
-| `docs/source-text.md` | How source is read on every machine: encoding, letters, reserved words, English spellings, ASCII aliases, spaces inside names and numbers |
+| `docs/source-text.md` | How source is read on every machine: encoding, letters, reserved words, English spellings, ASCII aliases, spaces inside names and numbers, numbers with a radix prefix |
 | `docs/translator.md` | The translator whatever the machine: resolved configuration, its own rules and limits, diagnostics, exit codes |
 | `docs/ir.md` | The IR and the instructions a backend must implement |
 | `README.md` | CLI usage |
@@ -78,8 +78,8 @@ Done:
   input, 1 standard output, 2 standard error, 3–63 files. Four are for files:
   `(5, p, m, r)` opens the file named by the stored text at `p` in mode 1–4
   and gives its channel or 0; `(6, 0, k, r)` closes; `(7, n, k, r)` moves to byte `n` from the
-  start; `(10, 0, k, r)` tells. Operation codes are octal, so the eighth
-  command is written 10. No command fails for a condition of the outside world.
+  start; `(0o10, 0, k, r)` tells. Operation codes are octal unless prefixed, so
+  the eighth command is `0o10`; a bare `10` works and draws `W_OCTAL`. No command fails for a condition of the outside world.
   Mixing characters and bytes on one channel is not promised to work. A
   command lowers to the generic IR instruction `cmd`, which only the VM
   gives a meaning.
@@ -146,7 +146,7 @@ Done:
   assigned or under `↑`, or that stands on numbers only, makes the
   parenthesised statements from it onward a data block, unless it is a jump
   target. `(n)` is a whole word, `(op, a1, a2, a3)` packs 9+12+12+12 bits,
-  all octal. Sema finds the blocks (`Sema.words`, `Symbol.data`); lowering
+  all octal unless prefixed. Sema finds the blocks (`Sema.words`, `Symbol.data`); lowering
   puts the words in `IrProgram.data` after the string texts and one
   `trap R_DATA_EXECUTED` where each block stands.
 - The extension `строки-1` (`docs/strings.md`), a row of
@@ -157,7 +157,7 @@ Done:
   (`ndata` cells), placed after the named storage and before the heap, and
   replaces each string by the immediate address of its text; the VM fills
   them in before the first instruction.
-- CLI, conformance corpus (187 programs), docs.
+- CLI, conformance corpus (207 programs), docs.
 
 Not started:
 
@@ -226,7 +226,7 @@ Tests:
 | `tests/lib/c` | Needed files for `test_needed.c` and `test_cli.sh` |
 | `tests/lib/f` | The files of the features in `test_header.c`'s own feature table; its bare `строки.eps` also serves `test_lower.c` and `test_parser.c` |
 | `tests/lib/d`, `tests/lib/e` | `строки.eps` with a procedure, and one lacking `описание`: the file of a built-in feature, for the same two |
-| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `lib-vvodvyvod` the ВводВывод programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `source-text` comments, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names) and their whole ESEL compiler and interpreter (`docs/esel.md`; `test_cli.sh` checks that the compiler's output is the head of `esel-interpreter.in`), `sys72` examples from the 1972 monograph (`docs/sys72.md`), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
+| `tests/corpus/<group>/*.eps` + `.expect` | Conformance corpus (PE §7), run by `tests/run_corpus.sh` against `build/epsilon`, which finds `lib/` through its built-in default (the runner unsets `EPSILON_LIB`). Group `header` holds the header programs, `ext-strings` the `строки` extension programs, `lib-katun` the Katun programs, `lib-vvodvyvod` the ВводВывод programs, `machine-fesm` and `machine-m220` the machine-specific ones, `english` the English spellings, `source-text` comments and numbers with a radix prefix, `pr74` extracts from the authors' 1973 programs (as printed, English keywords and spaced names) and their whole ESEL compiler and interpreter (`docs/esel.md`; `test_cli.sh` checks that the compiler's output is the head of `esel-interpreter.in`), `sys72` examples from the 1972 monograph (`docs/sys72.md`), `kr72` examples taken from the 1972 manual (the `source:` line gives the page; misprints are fixed, the lines around each fragment are ours) |
 | `tests/test_cli.sh` | CLI behaviour and exit codes |
 
 A corpus `.expect` file:
@@ -292,6 +292,13 @@ one the input is empty.
 
 ## Things that will surprise you
 
+- **`0b…`, `0o…`, `0d…`, `0x…` are numbers, never names.** `join_spaced` turns a
+  name that begins so into a `T_RADIX` token after joining (so `0x FF FF` is
+  one number) and fails with `E_BAD_DIGIT` on a wrong digit; `number()` in the
+  parser gives its value. `константа` and `код` take one too (bare digits
+  there stay binary; a code with `*` is binary only, bare or `0b`), and so
+  do operation codes and data words (bare numbers there stay octal). Under
+  `--strict-1972` the token stays a program name (LS §3.5).
 - **Two adjacent names are one name.** `id list` is `idlist` and `50 000` is
   50000 (`docs/source-text.md`, "Spaces inside names and numbers"). A missing
   operator between two names is therefore not a syntax error; `W_JOINED_NAME`

@@ -1,0 +1,10 @@
+source: docs/source-text.md
+args: run --dump ра,рб,рв,рг,рд,ре,рж
+exit: 0
+stdout: ра=10
+stdout: рб=255
+stdout: рв=255
+stdout: рг=255
+stdout: рд=255
+stdout: ре=255
+stdout: рж=8191

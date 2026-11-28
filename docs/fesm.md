@@ -73,7 +73,7 @@ form of the M-220 (LS §7.11, `docs/machines.md`):
 
 | Field | Role |
 |---|---|
-| `op` | The operation code, written in octal |
+| `op` | The operation code. Octal when written without a prefix, as on the M-220; with a prefix, as the prefix says (`docs/source-text.md`, "Numbers in another radix") |
 | `a1`, `a2` | Inputs, read in this order before the command acts. A used input may be anything that can stand as an operand on the right of an assignment: a number, a value name, a vector element; not an expression such as `x+71`, `↑x` or `x←3` |
 | `a3` | Output, written when the command completes. A used output may be anything that can stand on the left of an assignment |
 
@@ -89,8 +89,11 @@ points and nothing else, and **bytes**, the 8-bit units of every present-day
 computer. A program needs both, and each has a command in each direction.
 The rest open, close and position files.
 
-The operation code is written in octal, so the eighth command is written
-`10`.
+The operation code is octal by default, so the eighth command written
+without a prefix is `10`. The fields after it are ordinary operands, where
+a number is decimal. Because the two readings meet in one statement, a
+code without a prefix that would be another number in decimal draws
+`W_OCTAL`; `0o10` or `0d8` says which is meant and is silent.
 
 | Command | Meaning | Result | Failure |
 |---|---|---|---|
@@ -101,7 +104,7 @@ The operation code is written in octal, so the eighth command is written
 | `(5, p, m, r)` | Opens the file whose name is the stored text at address `p`, in mode `m` | `r` is the new channel, 3 or more, or 0 if the file was not opened | `p` is not the address of readable cells: as any such read |
 | `(6, 0, k, r)` | Closes channel `k` | `r` is 0; 1 if `k` is not an opened file, and nothing has changed; 2 if it is closed but what it held could not be written | None |
 | `(7, n, k, r)` | The next transfer on channel `k` will be at byte `n` from the start of the file | `r` is 0, or 1 if that cannot be done | None |
-| `(10, 0, k, r)` | Tells where the next transfer on channel `k` will be | `r` is the byte number from the start, or a word of all ones, 35 184 372 088 831, if that cannot be told | None |
+| `(0o10, 0, k, r)` | Tells where the next transfer on channel `k` will be | `r` is the byte number from the start, or a word of all ones, 35 184 372 088 831, if that cannot be told | None |
 
 In every command the first field is an input or unused, the second an input,
 the third the output. No command ends the program for a condition of the
@@ -272,14 +275,16 @@ both. Which it is follows from how its label is used.
   memory (KR72 p. 37), which ФЭСМ is not.
 - A parenthesised statement of one field that is in no block is `M_COMMAND`.
 
-**The value.** All numbers in a data word are octal, as in both sources.
+**The value.** A number in a data word is octal, as in both sources,
+unless it has a prefix: `(0d10)` is ten, `(0xFF)` is 255, `(10)` is eight.
 
 | Form | Value |
 |---|---|
 | `(n)` | `n`, at most 45 bits (15 octal digits) |
 | `(op, a1, a2, a3)` | `op`·2³⁶ + `a1`·2²⁴ + `a2`·2¹² + `a3`; `op` at most 9 bits, each `a` at most 12, the M-220 layout |
 
-Any other shape, a name in a field, or a digit 8 or 9 is `E_SYNTAX`; a
+Any other shape, a name in a field, or a digit 8 or 9 in a number without a
+prefix is `E_SYNTAX`; a
 number too wide for its place is `E_NUM_RANGE`. Spaces inside a number mean
 nothing (`docs/source-text.md`), so `(210 026 222 141 120)` is one word.
 

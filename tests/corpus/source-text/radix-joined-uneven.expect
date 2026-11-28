@@ -1,0 +1,5 @@
+source: docs/source-text.md
+args: run --dump x
+exit: 0
+stdout: x=4090
+stderr: W_JOINED_NUMBER

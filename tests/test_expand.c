@@ -30,6 +30,17 @@ TEST(joined_number_warning) {
     CHECK(t_err("начало x := 12 34; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == W_JOINED_NUMBER);
     CHECK(t_err("начало x := 1234 567; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == W_JOINED_NUMBER);
 }
+TEST(radix_numbers) {                                  /* docs/source-text.md, "Numbers in another radix" */
+    CHECK_STR(t_expanded("начало x := 0x FF FF + 0b101; стоп конец*"), "начало x := 0xFFFF + 0b101 ; стоп конец *");
+    CHECK(t_err("начало x := 0b 1010 1100; y := 0xFF FF; z := 0x F FF; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == E_OK);
+    CHECK(t_err("начало a := 1; x := 0xFF a; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == W_JOINED_NUMBER && t_warn_loc().col == 21);
+    CHECK(t_err("начало x := 0o18; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_DIGIT && t_loc().col == 13);
+    CHECK(t_err("начало на 0b; 0b: стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_DIGIT);                /* no longer a program name */
+    CHECK(t_err("начало константа к = 0xFF; код 'м' = 0b**01, 'н' = 0d48:0d57; x := 0d 50 000; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_OK && t_warn() == E_OK);
+    CHECK(t_err("начало код 'м' = 0x1*; стоп конец*", "ФЭСМ", STAGE_SEMA) == E_BAD_BITS);          /* `*` is for binary patterns */
+    CHECK(t_err_strict("начало константа к = 0xFF; стоп конец*", STAGE_SEMA) == E_SYNTAX);
+    CHECK(t_err_strict("начало на 0b; 0b: стоп конец*", STAGE_SEMA) == E_OK);                        /* LS §3.5: it is one in 1972 */
+}
 TEST(book_example) {                                   /* KR72 p. 34 */
     CHECK_STR(t_expanded(P(SEL "выборка(i-1, i<1? да Г); стоп")),
               "начало ; i := i - 1 ; i < 1 ? да Г ; S := A [ i ] ; стоп конец *");
@@ -147,6 +158,7 @@ TEST(doubling_chain_hits_size_limit) {
 }
 
 int main(void) {
+    RUN(radix_numbers);
     RUN(book_example);
     RUN(actual_splitting);
     RUN(no_params_and_position);
