@@ -39,7 +39,7 @@ typedef struct {
     SrcLoc loc;        /* the whole location of the statement, expansion index included */
 } Instr;
 typedef struct { const char *name; uint64_t addr; bool hidden; } IrSym;   /* hidden: a private name of a needed file */
-typedef struct { uint32_t entry, end; } IrProc;   /* closed procedure body: first instruction, index of its I_RET */
+typedef struct { uint32_t entry, end; const char *name; } IrProc;   /* closed procedure body: first instruction, index of its I_RET; its name as written */
 typedef struct {
     const char *machine_id; unsigned word_bits, arith_bits;
     const char **features; size_t nfeatures;   /* "name-version", in Config order */
@@ -53,8 +53,12 @@ typedef struct {
     Expansion *exps; size_t nexps;     /* copied so runtime failures can print expansion notes */
 } IrProgram;
 
-/* One line per instruction, in the format of docs/ir.md. With a Diag, a line "; PATH:LINE" stands before the instructions of each source line, followed by
-   " from PATH:LINE" for each open procedure call or construct that put the text there. */
-void ir_print(const IrProgram *, const Diag *, FILE *);
+/* One line per instruction, in the format of docs/ir.md. With a Diag, comment lines say where the
+   instructions come from. lines false: "; FILE" where the code of each file begins, the text
+   of an open procedure or a construct counting for the file that called it. lines true:
+   "; PATH:LINE" before the instructions of each source line, followed by " from PATH:LINE" for each
+   open procedure call or construct that put the text there. Either way a call is followed by the
+   name of its procedure, and the first mention of a named cell by "@N name". */
+void ir_print(const IrProgram *, const Diag *, bool lines, FILE *);
 
 #endif

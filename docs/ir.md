@@ -100,7 +100,33 @@ Each cell also carries a mask of the bits that have been written; see
 | `data`, `ndata` | The stored texts of all strings, laid out from cell `static_cells`+1, in the order the strings occur in the program after splicing and expansion, so the texts of needed files come first; then the data words (`docs/fesm.md`, "Data words"), one cell each, in source order; then one cell for each distinct value whose address the program takes with `↑` of a number, a constant or a code, in order of first use. Empty when the program has none of the three |
 | `exps`, `nexps` | Open-procedure expansion table, indexed by `loc.exp`, for "expanded from" notes on runtime failures. The VM backend currently takes these from the `Diag` instead |
 
-`epsilon ir --lines FILE` adds the source of the instructions: a line
+**Comments.** `epsilon ir` adds what a reader needs to find their way.
+Everything from a `;` to the end of a line is a comment and no part of the
+instruction; instruction numbers do not count comment lines.
+
+```
+; ВводВывод.eps
+0000 move @1 <- #0  ; @1 СВВ
+…
+; program.eps
+0273 move @73 <- #0  ; @73 сумма
+0275 call ->0006  ; ьВвСимв
+0276 move @75 <- @6  ; @75 знак
+```
+
+- **A line `; FILE`** stands where the code of each file begins. Needed
+  files come first, in the order they were loaded, under their file names
+  alone; the program is last, under the path it was given as. The
+  instructions of an open procedure or of a construct belong to the file
+  that called it, so a library's open procedure used by the program does
+  not interrupt the program's part.
+- **`; @N name`** follows an instruction that mentions the cell of a named
+  scalar, word or vector head for the first time in the listing. A name
+  written with spaces is shown joined.
+- **`; name`** follows a `call`: the closed procedure called.
+
+`epsilon ir --lines FILE` shows each source line in place of the file
+lines: a line
 `; PATH:LINE` stands before the first instruction of each run that comes
 from one line of one file. Needed files appear under their own paths.
 The instructions of an open procedure stand under the line of its body,
@@ -137,7 +163,7 @@ as an operand it is lowered to the immediate `lo`.
 ### Procedure range
 
 ```c
-typedef struct { uint32_t entry, end; } IrProc;
+typedef struct { uint32_t entry, end; const char *name; } IrProc;
 ```
 
 `entry` is the first instruction of the body and `end` is the index of its

@@ -204,7 +204,7 @@ static void lower_stmt(Lowerer *l, const Stmt *s) {
         jump = push(l, (Instr){ .op = I_JUMP, .loc = s->loc });
         mark(l, s->name, jump + 1);
         proc = l->procs.len;
-        VEC_PUSH(l->a, l->procs, (IrProc){ jump + 1, 0 });
+        VEC_PUSH(l->a, l->procs, (IrProc){ jump + 1, 0, arena_strndup(l->a, s->name, name_shown_len(s->name)) });
         lower_stmts(l, &as_proc(s)->body);
         l->procs.data[proc].end = push(l, (Instr){ .op = I_RET, .loc = s->loc });
         l->code.data[jump].target = (uint32_t)l->code.len;

@@ -19,7 +19,7 @@ enum { EXIT_TRANSLATION = 1, EXIT_WRITE_ERROR = 2, EXIT_USAGE = 64 };
 static const char usage_text[] =
     "usage: epsilon check  [options] FILE      translate and check; print nothing on success\n"
     "       epsilon run    [options] FILE      translate and execute\n"
-    "       epsilon ir     [--lines] [options] FILE      print the IR; --lines: with the source file and line of each statement\n"
+    "       epsilon ir     [--lines] [options] FILE      print the IR, marked with the file each part comes from; --lines: with each line\n"
     "       epsilon tokens [--expanded] [options] FILE\n"
     "       epsilon --print-config [options] [FILE]\n"
     "options: --machine ID (default ФЭСМ)  --need ID  --library-path DIR  --strict-1972\n"
@@ -237,7 +237,7 @@ static int translate_file(const Args *a, const char *file, Subcommand cmd, const
     } else if (cmd == CMD_TOKENS) {
         print_tokens(&d, a->expanded ? &t.expanded.tokens : &t.tokens);
     } else if (cmd == CMD_IR) {
-        ir_print(t.ir, a->lines ? &d : NULL, stdout);
+        ir_print(t.ir, &d, a->lines, stdout);
     } else if (cmd == CMD_RUN) {
         /* NOLINTNEXTLINE(clang-analyzer-core.NullDereference) -- lower succeeded, so the machine has a default backend, and pick_backend set b */
         status = b->run(t.ir, ro, stdout, &d);

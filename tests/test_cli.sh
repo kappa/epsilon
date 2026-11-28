@@ -450,14 +450,22 @@ else
     failed=$((failed + 1))
 fi
 
-# ir --lines: a line "; PATH:LINE" before the instructions of each source line, a needed file's among them.
+# ir --lines: a line "; PATH:LINE" before the instructions of each source line, a needed file's among them
+# under its file name alone; an open procedure's line says where it was called from.
 printf 'нужно ВводВывод;\nначало\n    x:=1;\n    ВЫВОД СИМВОЛА(65);\n    ВВОД СИМВОЛА(y);\n    стоп\nконец*\n' > "$tmp/lines.eps"
 expect ir-lines 0 ir --lines "$tmp/lines.eps" &&
-    has_line ir-lines "; $tmp/lines.eps:3" && has ir-lines out '/lib/ВводВывод.eps:' &&
-    if grep -q "/lib/ВводВывод.eps:[0-9]* from $tmp/lines.eps:5\$" "$tmp/out"; then passed=$((passed + 1)); else
+    has_line ir-lines "; $tmp/lines.eps:3" &&
+    if grep -q "^; ВводВывод.eps:[0-9]* from $tmp/lines.eps:5\$" "$tmp/out"; then passed=$((passed + 1)); else
         echo "FAIL ir-lines: no call site"; failed=$((failed + 1)); fi
-expect ir-no-lines 0 ir "$tmp/lines.eps" &&
-    if grep -q '^;' "$tmp/out"; then echo "FAIL ir-no-lines: locations without --lines"; failed=$((failed + 1)); else passed=$((passed + 1)); fi
+# Plain ir: one comment line where the code of each file begins, an open procedure's text counting for
+# the file that called it; a closed procedure's name on its call; a variable's name where its cell first appears.
+expect ir-files 0 ir "$tmp/lines.eps" &&
+    has_line ir-files "; ВводВывод.eps" && has_line ir-files "; $tmp/lines.eps" &&
+    if [ "$(grep -c '^;' "$tmp/out")" = 2 ]; then passed=$((passed + 1)); else
+        echo "FAIL ir-files: want 2 comment lines, got $(grep -c '^;' "$tmp/out")"; failed=$((failed + 1)); fi
+if grep -q '^[0-9]* call ->[0-9]*  ; ВЫВОДСИМВОЛА$' "$tmp/out" && [ "$(grep -c '@[0-9]* x$' "$tmp/out")" = 1 ] &&
+   grep -q '^[0-9]* move @[0-9]* <- #1  ; @[0-9]* x$' "$tmp/out"; then passed=$((passed + 1)); else
+    echo "FAIL ir-names: $(grep 'call\| x$' "$tmp/out" | tail -4)"; failed=$((failed + 1)); fi
 expect lines-only-ir 64 run --lines "$sum"
 
 # Limits that end in a code, not in exhausted memory (docs/translator.md, "Limits").
