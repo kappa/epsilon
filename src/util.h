@@ -33,4 +33,7 @@ void *vec_grow(Arena *, void *data, size_t *cap, size_t elem_size);
     (vec).data[(vec).len++] = (__VA_ARGS__); \
 } while (0)
 
+/* The most syllables a word or a word of a vector may be declared with: no machine word is wider. */
+enum { SYLLABLES_MAX = 48 };
+
 #endif

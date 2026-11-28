@@ -66,7 +66,7 @@ const CodeSym *sema_code(const Sema *s, const char *key) {
 
 static Symbol *find(Checker *c, const char *key) { return (Symbol *)sema_lookup(&c->t->pub, key); }
 
-/* Cyrillic letters that look like Latin ones, folded to Latin (Review Focus 1). */
+/* Cyrillic letters that look like Latin ones, folded to Latin. */
 static const char *skeleton(Arena *a, const char *key) {
     static const char *const cyr[] = { "А", "В", "Е", "К", "М", "Н", "О", "Р", "С", "Т", "Х",
                                        "а", "е", "о", "р", "с", "у", "х" };
@@ -83,13 +83,12 @@ static const char *skeleton(Arena *a, const char *key) {
     return out;
 }
 
-static bool has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_VECTOR || k == SY_WORDVECTOR; }
 
 static Symbol *add_sym(Checker *c, const char *key, SymKind kind, SrcLoc loc, const char *skel) {
     Table *t = c->t;
     Symbol *s = arena_alloc(c->a, sizeof *s);
     s->key = key; s->kind = kind; s->loc = loc;
-    if (has_storage(kind)) s->storage = t->pub.nstorage++;
+    if (symkind_has_storage(kind)) s->storage = t->pub.nstorage++;
     map_put(c->a, &t->syms, key, t->symv.len);
     if (!skel) skel = skeleton(c->a, key);
     if (!map_get(&t->skeletons, skel)) map_put(c->a, &t->skeletons, skel, t->symv.len);
@@ -310,7 +309,7 @@ static void check_formals(Checker *c, const Stmt *s) {
                 diag_fail(c->d, E_DUP_NAME, f->loc, "formal '%s' is repeated", f->name);
         Symbol *old = find(c, f->name);
         if (!old) { new_scalar(c, f->name, f->loc, false); continue; }
-        if (has_storage(old->kind)) continue;
+        if (symkind_has_storage(old->kind)) continue;
         clash(c, f->name, f->loc, SY_SCALAR, old);
         diag_fail(c->d, E_KIND, f->loc, "%s '%s' cannot be a formal", kind_word(old->kind), f->name);
     }

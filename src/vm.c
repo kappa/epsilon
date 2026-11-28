@@ -234,7 +234,7 @@ static ErrCode select_syllable(Vm *vm, const Layout *l, const Index *ix, Place *
     return E_OK;
 }
 
-/* Global constraints, element / syllable access: head defined → element number
+/* Element and syllable access, in this order: head defined → element number
    non-zero → syllable number in range → cell in 1…heap top. */
 static ErrCode locate(Vm *vm, const Operand *o, Place *pl) {
     unsigned wb = vm->p->word_bits;
@@ -513,7 +513,7 @@ static ErrCode move_channel(Vm *vm, const Instr *in) {
     return write_opd(vm, &in->dst, 0);
 }
 
-/* ФЭСМ (8, 0, k, r), docs/fesm.md: the byte at which the next transfer on channel k will be,
+/* ФЭСМ (10, 0, k, r), operation code 8 written in octal, docs/fesm.md: the byte at which the next transfer on channel k will be,
    or a word of all ones if that cannot be told. */
 static ErrCode tell_channel(Vm *vm, const Instr *in) {
     Channel *ch;

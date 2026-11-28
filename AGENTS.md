@@ -2,7 +2,7 @@
 
 `epsilon` is a translator for EPSILON, a 1972 systems language reconstructed
 from its reference manual. It checks source and runs it on a deterministic
-45-bit virtual machine. Pure C11 with libc and POSIX, about 4,000 lines.
+45-bit virtual machine. Pure C11 with libc and POSIX, about 4,900 lines.
 
 ## Read first
 

@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "util.h"
 #include "diag.h"
 
 /* The backend-neutral program. Nothing in an IrProgram points into the AST,
@@ -23,7 +24,7 @@ typedef struct {
     Index    ix;       /* SYLLABLE: syllable number. ELEM, WCELL, WSYLLABLE: element number */
     Index    ix2;      /* WSYLLABLE: syllable number */
 } Operand;
-typedef struct { unsigned nsyllables; uint8_t shift[48], width[48]; } Layout;   /* shift: bit position of the syllable's lowest bit */
+typedef struct { unsigned nsyllables; uint8_t shift[SYLLABLES_MAX], width[SYLLABLES_MAX]; } Layout;   /* shift: bit position of the syllable's lowest bit */
 typedef struct { unsigned nbits; uint64_t mask, lo, hi; } IrCodeSet;
 typedef enum { I_MOVE, I_BIN, I_SHL, I_SHR, I_ADDR, I_JUMP, I_BR, I_BR_IN,
                I_ALLOC, I_CALL, I_RET, I_STOP, I_TRAP, I_CMD } IrOp;
@@ -31,7 +32,7 @@ typedef struct {
     IrOp op;
     char sub;          /* I_BIN: + - * / & | ^   I_BR: < > = n(≠) l(≤) g(≥)   I_BR_IN: 'n' if negated, else 0 */
     Operand dst, a, b; /* I_MOVE dst←a. I_BIN dst←a sub b. I_SHL/I_SHR dst←a by b. I_ADDR dst←address of a.
-                          I_BR compares a, b. I_BR_IN tests a. I_ALLOC: dst = header cell, a = length.
+                          I_BR compares a, b. I_BR_IN tests a. I_ALLOC: dst = vector head, a = length.
                           I_CMD: a, b inputs (unused: #0), dst output (unused: OPD_NONE); meaning given by the backend */
     uint32_t target;   /* I_JUMP, I_BR, I_BR_IN, I_CALL: instruction index */
     uint32_t aux;      /* I_BR_IN: codeset index. I_ALLOC: element width, 0 = one cell per element. I_TRAP: ErrCode. I_CMD: operation code */
@@ -52,8 +53,7 @@ typedef struct {
     Expansion *exps; size_t nexps;     /* copied so runtime failures can print expansion notes */
 } IrProgram;
 
-/* One line per instruction, in the format of the plan's Task 6. */
-/* With a Diag, a line "; PATH:LINE" stands before the instructions of each source line, followed by
+/* One line per instruction, in the format of docs/ir.md. With a Diag, a line "; PATH:LINE" stands before the instructions of each source line, followed by
    " from PATH:LINE" for each open procedure call or construct that put the text there. */
 void ir_print(const IrProgram *, const Diag *, FILE *);
 

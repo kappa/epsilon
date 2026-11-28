@@ -337,7 +337,7 @@ and `ВЫВОД (v, n)`:
   width, on the machine's byte commands. With the public `СВВ` and `СЧВВ`
   they are the contract between the two parts of the feature: change them in
   both or in neither.
-- The width is passed as written in the declaration, a number or a constant.
+- The width is passed as written in the declaration, a number.
 - For a vector of words the middle line is repeated for each syllable, on
   `v[и, 1]`, `v[и, 2]` and so on, each with its own width. For an address
   the loop starts with `список в[0×45]; в:=v;` and works on `в[и]` with the

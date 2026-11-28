@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+/* The operation codes here are decimal; a program writes them in octal, so 8 is (10, …). */
 static const Command fesm_commands[] = {
     /* op a1    a2     a3 */
     { 1, true, true, true },      /* a character out;  a2: the channel */
@@ -40,6 +41,8 @@ const Command *command_find(const Machine *p, unsigned op) {
 }
 
 bool name_private(const char *utf8) { return strncmp(utf8, "ь", 2) == 0 || strncmp(utf8, "Ь", 2) == 0; }
+
+uint32_t name_scope(const Token *t) { return name_private(t->text) ? t->loc.file : 0; }
 
 const char *name_key(Arena *a, const Machine *p, const char *utf8, size_t len, uint32_t file) {
     const char *s = utf8, *end = utf8 + len;

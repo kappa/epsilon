@@ -12,11 +12,13 @@
 #include "ast.h"
 
 typedef enum { SY_SCALAR, SY_CONST, SY_WORD, SY_VECTOR, SY_WORDVECTOR, SY_LABEL, SY_CLOSED, SY_OPEN } SymKind;
+
+static inline bool symkind_has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_VECTOR || k == SY_WORDVECTOR; }
 typedef struct {
     const char *key; SymKind kind; SrcLoc loc;
     uint32_t storage;                    /* SCALAR, WORD, VECTOR, WORDVECTOR: 0-based ordinal in creation order */
     uint64_t value;                      /* SY_CONST */
-    unsigned nwidths, widths[48];        /* WORD, WORDVECTOR syllables; VECTOR: widths[0] */
+    unsigned nwidths, widths[SYLLABLES_MAX];        /* WORD, WORDVECTOR syllables; VECTOR: widths[0] */
     const Stmt *decl;                    /* SY_CLOSED: its ST_PROC; SY_LABEL: the labelled statement */
     bool as_data, jumped;                /* SY_LABEL: read, assigned or under ↑ somewhere in the program; a jump target somewhere */
     uint32_t data;                       /* SY_LABEL: 1 + its index in Sema.words; 0 if it labels no data word */

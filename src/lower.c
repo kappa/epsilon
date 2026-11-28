@@ -271,7 +271,6 @@ static void finish_data(Lowerer *l, IrProgram *p) {
     p->ndata += l->fixed.len;
 }
 
-static bool has_storage(SymKind k) { return k == SY_SCALAR || k == SY_WORD || k == SY_VECTOR || k == SY_WORDVECTOR; }
 
 /* Named storage in address order, and one layout per word or vector of words in declaration order. */
 static void lower_storage(Lowerer *l, IrProgram *p, unsigned word_bits) {
@@ -282,7 +281,7 @@ static void lower_storage(Lowerer *l, IrProgram *p, unsigned word_bits) {
     l->layout_of = arena_alloc(l->a, (s->nstorage ? s->nstorage : 1) * sizeof *l->layout_of);
     for (size_t i = 0; i < s->nsyms; i++) {
         const Symbol *y = s->syms[i];
-        if (!has_storage(y->kind)) continue;
+        if (!symkind_has_storage(y->kind)) continue;
         size_t shown = name_shown_len(y->key);
         p->syms[y->storage] = (IrSym){ arena_strndup(l->a, y->key, shown), addr(y), y->key[shown] != '\0' };
         if (y->kind != SY_WORD && y->kind != SY_WORDVECTOR) continue;

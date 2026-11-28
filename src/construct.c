@@ -12,20 +12,16 @@ static const char FEATURE[] = "ВводВывод";
 typedef struct { const Token *t; size_t n; } Run;
 
 /* A declared vector. widths: one run of tokens for a plain vector, one per syllable for a
-   vector of words; an empty run is a width of 45 bits, which every character fits. */
+   vector of words. An empty run, used for cells reached through an address, is the whole word. */
 typedef struct { const char *name; uint32_t scope; bool words; Run *widths; size_t nwidths; } Vec;
 
 typedef struct {
-    Arena *a; Diag *d; const Config *c;
+    Arena *a; Diag *d;
     const Needed *lib;                                  /* the library part; NULL when the main file is it */
     struct { Vec *data; size_t len, cap; } vecs;
     TokenVec out;
     unsigned serial;
 } Maker;
-
-enum { SYLLABLES_MAX = 45 };
-
-static uint32_t scope(const Token *t) { return name_private(t->text) ? t->loc.file : 0; }
 
 /* The index of the bracket closing the one at t[i], or 0. */
 static size_t closer(const Token *t, size_t i) {
@@ -36,8 +32,6 @@ static size_t closer(const Token *t, size_t i) {
         if ((t[i].kind == T_RPAREN || t[i].kind == T_RBRACK) && --depth == 0) return i;
     }
 }
-
-static bool is_45(Run r) { return r.n == 1 && r.t[0].kind == T_NUMBER && strcmp(r.t[0].text, "45") == 0; }
 
 static void scan_vectors(Maker *m, const Token *t) {
     for (size_t i = 0; t[i].kind != T_EOF; i++) {
@@ -52,12 +46,11 @@ static void scan_vectors(Maker *m, const Token *t) {
                 if (t[k].kind == T_TIMES || t[k].kind == T_STAR) times = k;
                 if (t[k].kind == T_COLON) colon = k;
             }
-            Vec v = { t[j].text, scope(&t[j]), of_words, arena_alloc(m->a, SYLLABLES_MAX * sizeof(Run)), 0 };
+            Vec v = { t[j].text, name_scope(&t[j]), of_words, arena_alloc(m->a, SYLLABLES_MAX * sizeof(Run)), 0 };
             for (size_t from = times + 1, k = from; times && k <= end; k++) {
                 if (k < end && t[k].kind != T_COLON) continue;
                 if (v.nwidths == SYLLABLES_MAX) { times = 0; break; }
                 Run w = { &t[from], k - from };
-                if (is_45(w)) w.n = 0;
                 v.widths[v.nwidths++] = w;
                 from = k + 1;
             }
@@ -71,15 +64,8 @@ static void scan_vectors(Maker *m, const Token *t) {
 
 static const Vec *find_vec(const Maker *m, const Token *t) {
     for (size_t i = m->vecs.len; i-- > 0;)
-        if (m->vecs.data[i].scope == scope(t) && strcmp(m->vecs.data[i].name, t->text) == 0) return &m->vecs.data[i];
+        if (m->vecs.data[i].scope == name_scope(t) && strcmp(m->vecs.data[i].name, t->text) == 0) return &m->vecs.data[i];
     return NULL;
-}
-
-static bool file_has(const Config *c, uint32_t file) {
-    if (file == 0) return config_has(c, FEATURE);
-    for (size_t k = 0; k < c->nneeded; k++)
-        if (c->needed[k].file == file) return features_have(c->needed[k].features, c->needed[k].nfeatures, FEATURE);
-    return false;
 }
 
 static const struct { const char *text; TokKind kind; } spellings[] = {
@@ -171,7 +157,7 @@ static const struct { const char *name; bool in; } constructs[] = {
 };
 
 TokenVec construct_expand(Arena *a, Diag *d, const Config *c, TokenVec in) {
-    Maker m = { .a = a, .d = d, .c = c };
+    Maker m = { .a = a, .d = d };
     bool any = config_has(c, FEATURE);
     for (size_t k = 0; k < c->nneeded; k++) {
         if (strcmp(c->needed[k].name, FEATURE) == 0) m.lib = &c->needed[k];
@@ -183,7 +169,7 @@ TokenVec construct_expand(Arena *a, Diag *d, const Config *c, TokenVec in) {
     scan_vectors(&m, t);
     for (size_t i = 0; i < in.len;) {
         size_t which = sizeof constructs / sizeof *constructs;
-        if (t[i].kind == T_NAME && t[i + 1].kind == T_LPAREN && file_has(c, t[i].loc.file))
+        if (t[i].kind == T_NAME && t[i + 1].kind == T_LPAREN && config_file_has(c, t[i].loc.file, FEATURE))
             for (which = 0; which < sizeof constructs / sizeof *constructs; which++)
                 if (strcmp(t[i].text, constructs[which].name) == 0) break;
         if (which < sizeof constructs / sizeof *constructs && i > 0 && t[i - 1].kind == T_PROC)

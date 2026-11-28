@@ -31,7 +31,7 @@ struct Stmt {
     Primary lhs, rhs; TokKind relop;         /* ST_COND; for T_IN/T_NOTIN rhs.kind == PR_CODE */
     uint64_t value;                          /* ST_CONST; ST_MACHINE (defined set): operation code */
     CodeSet code;                            /* ST_CODE */
-    unsigned nwidths, widths[48];            /* ST_WORD, ST_WORDVECTOR syllables; ST_VECTOR: widths[0] = element width */
+    unsigned nwidths, widths[SYLLABLES_MAX];            /* ST_WORD, ST_WORDVECTOR syllables; ST_VECTOR: widths[0] = element width */
     Atom length;                             /* ST_VECTOR, ST_WORDVECTOR */
     Atom *formals; size_t nformals; StmtVec body;   /* ST_PROC (closed only) */
     Primary *args; size_t nargs;             /* ST_CALL; ST_MACHINE (defined set): a1, a2, a3, or none for the one-field form `(n)` */

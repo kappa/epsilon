@@ -38,7 +38,7 @@ meaning does not depend on anything the two machines answer differently
 | Part | Answers | Present state |
 |---|---|---|
 | **Rules** | Word size; arithmetic range; how many characters of a name are significant; which language forms are restricted | One row per machine in `src/machine.c` |
-| **Command set** | Which raw machine commands (LS §7.11) exist and what they do | None, opaque or defined, in the machine's row in `src/machine.c`; `ФЭСМ-4` defines two commands |
+| **Command set** | Which raw machine commands (LS §7.11) exist and what they do | None, opaque or defined, in the machine's row in `src/machine.c`; `ФЭСМ-4` defines eight commands |
 | **Memory representation** | How cells are addressed; how syllables and vector elements are packed into words | The same for every machine, fixed in the translator |
 | **Execution policy** | What happens in every case the language leaves undefined: overflow, a negative result, an uninitialised read, a bad address, exhausted memory | Fixed in the VM; documented in `docs/fesm.md` |
 | **Program representation** | Whether the program itself is in the machine's memory | *Outside memory* on `ФЭСМ-4`; *in memory* on the historical machines |
@@ -264,7 +264,7 @@ On the standard channels the printer works by lines:
 - The behaviour is the same whether the output goes to a terminal, a file or
   a pipe.
 
-These four commands are the only way anything leaves or enters the machine.
+The four data commands are the only way anything leaves or enters the machine.
 Katun (`docs/katun.md`) and ВводВывод (`docs/vvodvyvod.md`) are written in
 EPSILON on top of them. The readers report the outside world and never end
 the program.

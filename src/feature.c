@@ -85,9 +85,9 @@ _Noreturn static void no_file(Loader *L, const Id *id, const char *by, const cha
     const char *q = by ? "'" : "", *who = by ? by : "", *needs = by ? "' needs " : "";
     const char *hint1 = near ? " — did you mean '" : "", *hint = near ? near : "", *hint2 = near ? "'?" : "";
     if (built_in)
-        diag_fail(L->d, E_LIBRARY, id->loc, "%s%s%sfeature '%s' is built in, but its file '%s.eps' or '%s.эпс' is %s%s%s%s",
+        diag_fail(L->d, E_LIBRARY, id->loc, "%s%s%sfeature '%s' is built in, but its file '%s.eps' or '%s.эпс' is %s%s",
                   q, who, needs, id->name, id->name, id->name, odd ? "not a regular file: " : ndirs ? "not in " : "missing: there is no library directory to search",
-                  odd ? diag_path(L->a, odd) : dirs, odd || !near ? "" : " — did you mean '", odd || !near ? "" : near);
+                  odd ? diag_path(L->a, odd) : dirs);
     if (odd)
         diag_fail(L->d, code, id->loc, "%s%s%sunknown feature '%s': not built in, and '%s' is not a regular file%s%s%s",
                   q, who, needs, id->name, diag_path(L->a, odd), hint1, hint, hint2);
@@ -295,6 +295,13 @@ bool features_have(const Feature *const *fs, size_t n, const char *name) {
 }
 
 bool config_has(const Config *c, const char *name) { return features_have(c->features, c->nfeatures, name); }
+
+bool config_file_has(const Config *c, uint32_t file, const char *name) {
+    if (file == 0) return config_has(c, name);
+    for (size_t k = 0; k < c->nneeded; k++)
+        if (c->needed[k].file == file) return features_have(c->needed[k].features, c->needed[k].nfeatures, name);
+    return false;
+}
 
 const char *feature_id(Arena *a, const Feature *f) {
     size_t len = strlen(f->name) + 12;

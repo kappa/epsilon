@@ -6,6 +6,7 @@
 
 #include "util.h"
 #include "diag.h"
+#include "token.h"
 
 typedef enum { CS_NONE, CS_OPAQUE, CS_DEFINED } CommandSetKind;
 typedef struct { unsigned op; bool a1, a2, a3; } Command;      /* which fields the command uses */
@@ -24,6 +25,8 @@ extern const size_t machine_count;
 
 /* A name beginning with 'ь' or 'Ь' (docs/program-header.md, "Private names"). */
 bool name_private(const char *utf8);
+/* The file a private name belongs to, 0 for every other name: names are equal only within one scope. */
+uint32_t name_scope(const Token *);
 
 /* First sig_chars code points of a valid UTF-8 name, NUL-terminated, in the arena.
    For a private name written in a file other than file 0, NAME_MARK and the file

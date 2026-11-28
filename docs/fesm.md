@@ -329,6 +329,6 @@ failures of this document. It must provide:
 - Failure reports at the instruction's `loc`.
 
 The backend interface is `Backend` in `src/backend.h`: a name, the machine
-and version it implements (`ФЭСМ`, 3), and a `run` function taking the
+and version it implements (`ФЭСМ`, 4), and a `run` function taking the
 `IrProgram`, the run options and an output stream. A backend is registered in
 the table in `src/backend.c`; `backend_find` looks it up by machine and name.

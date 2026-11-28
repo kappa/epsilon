@@ -32,6 +32,7 @@ typedef struct {
 
 bool features_have(const Feature *const *, size_t n, const char *name);
 bool config_has(const Config *, const char *name);
+bool config_file_has(const Config *, uint32_t file, const char *name);   /* whether that file's own header selects the feature; 0 = the main file */
 
 /* "name-version", in the arena. */
 const char *feature_id(Arena *, const Feature *);

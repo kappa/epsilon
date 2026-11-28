@@ -31,10 +31,7 @@ static void check_strings(Diag *d, TokenVec prog, const Config *c) {
     for (size_t i = 0; i < prog.len; i++) {
         const Token *t = &prog.data[i];
         if (t->kind != T_STRING) continue;
-        bool allowed = t->loc.file == 0 && config_has(c, "строки");
-        for (size_t k = 0; k < c->nneeded && !allowed; k++)
-            allowed = c->needed[k].file == t->loc.file && features_have(c->needed[k].features, c->needed[k].nfeatures, "строки");
-        if (!allowed) diag_fail(d, E_BAD_CHAR, t->loc, "the character '\"' is not an EPSILON symbol");
+        if (!config_file_has(c, t->loc.file, "строки")) diag_fail(d, E_BAD_CHAR, t->loc, "the character '\"' is not an EPSILON symbol");
     }
 }
 
@@ -86,7 +83,5 @@ bool translate(Arena *a, Diag *d, const Selection *sel, const char *src, size_t 
     if (upto == STAGE_SEMA) return true;
 
     out->ir = lower(a, d, &out->config, out->ast, out->sema);
-    if (upto == STAGE_LOWER) return true;
-
     return true;
 }
